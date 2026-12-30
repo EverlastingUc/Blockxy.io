@@ -29,7 +29,7 @@ workerScope.addEventListener("message", (event) => {
     const py = y + 1;
     const pz = z + 1;
     return blocks[px + width * (pz + depth * py)] as import("../world/registry").BlockId;
-  }, new Map(atlas));
+  }, new Map(atlas), true);
 
   const transfer: Transferable[] = [];
   for (const layer of ["opaque", "cutout", "translucent"] as const) {
@@ -39,6 +39,8 @@ workerScope.addEventListener("message", (event) => {
       mesh[layer].uvs.buffer,
       mesh[layer].colors.buffer,
       mesh[layer].indices.buffer,
+      mesh[layer].repeatUvs.buffer,
+      mesh[layer].atlasRects.buffer,
     );
   }
   workerScope.postMessage({ id, mesh }, transfer);

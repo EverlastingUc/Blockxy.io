@@ -17,12 +17,12 @@ describe("texture atlas layout", () => {
     expect(result.layout.get("log_end")?.v0).toBe(19 / 36);
   });
 
-  it("allocates a distinct atlas tile for every face of all twenty blocks", () => {
+  it("allocates a distinct atlas tile for every unique material face", () => {
     const faces: readonly BlockFace[] = ["right", "left", "top", "bottom", "front", "back"];
-    const keys = BLOCKS.flatMap((block) => faces.map((face) => block.texture[face]));
+    const keys = [...new Set(BLOCKS.flatMap((block) => faces.map((face) => block.texture[face])))];
     const result = buildAtlasLayout(keys);
-    expect(keys).toHaveLength(120);
-    expect(result.layout.size).toBe(120);
+    expect(keys).toHaveLength(144);
+    expect(result.layout.size).toBe(144);
     for (const key of keys) expect(result.layout.has(key)).toBe(true);
   });
 

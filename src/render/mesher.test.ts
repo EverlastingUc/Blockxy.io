@@ -56,3 +56,18 @@ describe("exposed-face mesher", () => {
     expect(CHUNK_DEPTH).toBe(16);
   });
 });
+
+describe("greedy voxel geometry",()=>{
+  it("merges a solid rectangular structure into six quads preserving texture repeat",()=>{
+    const sample=(x:number,y:number,z:number)=>x>=0&&x<4&&y>=0&&y<3&&z>=0&&z<2?BlockId.Stone:BlockId.Air;
+    const original=buildChunkMesh(sample,atlas),greedy=buildChunkMesh(sample,atlas,true);
+    expect(original.opaque.faceCount).toBe(52);
+    expect(greedy.opaque.faceCount).toBe(6);
+    expect(Math.max(...greedy.opaque.repeatUvs)).toBe(4);
+    expect(greedy.opaque.atlasRects.length).toBe(6*4*4);
+  });
+  it("does not merge across different block IDs",()=>{
+    const mesh=buildChunkMesh(sampleWith(new Map([["0,0,0",BlockId.Stone],["1,0,0",BlockId.Dirt]])),atlas,true);
+    expect(mesh.opaque.faceCount).toBe(10);
+  });
+});

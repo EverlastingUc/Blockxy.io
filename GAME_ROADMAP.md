@@ -44,7 +44,7 @@ This section records what exists in the repository now. It is not a claim that t
 - [x] Block placement and removal.
 - [x] Procedurally generated 16×16 pixel-art block textures, cached for reuse.
 - [x] Face-specific texture variations.
-- [x] Twenty current block types: grass, dirt, stone, cobblestone, bedrock, sand, sandstone, oak log, oak planks, leaves, bricks, glass, water, coal ore, iron ore, gold ore, diamond ore, snow, ice, and wool.
+- [x] Twenty original block types: grass, dirt, stone, cobblestone, bedrock, sand, sandstone, oak log, oak planks, leaves, bricks, glass, water, coal ore, iron ore, gold ore, diamond ore, snow, ice, and wool.
 
 ### Creative and Survival prototypes
 
@@ -54,7 +54,7 @@ This section records what exists in the repository now. It is not a claim that t
 - [x] Number keys 1–9 and mouse-wheel hotbar selection.
 - [x] Inventory opened with E, with category filters.
 - [x] Left click breaks a block; right click places the selected block.
-- [~] G toggles Creative / Survival; Survival currently has an early gravity and jumping prototype, not a finished survival system.
+- [~] G toggles Creative / Survival; the local controller now includes fixed-step gravity, collision, jump buffering, stances, fluid movement and fall damage. The complete survival loop is still planned.
 
 ### Saving and interface
 
@@ -68,12 +68,12 @@ This section records what exists in the repository now. It is not a claim that t
 - [x] Vite + TypeScript build setup.
 - [x] GitHub Actions build workflow.
 - [~] Rust and C++ project scaffolds exist.
-- [ ] Rust is not yet integrated into the browser runtime.
-- [ ] C++/WASM is not yet integrated into the browser runtime.
+- [ ] Repository-owned Rust core is not yet integrated into the browser runtime.
+- [ ] Repository-owned C++/WASM core is not yet integrated; Rapier currently supplies a lazy-loaded WASM rigid-body solver.
 - [x] The chunk mesher is connected to the scene.
 - [ ] No online accounts, cloud saves, multiplayer, public world browser, or implemented achievement/profile backend yet.
 
-**Current reality:** Blockxy remains an early playable Creative sandbox prototype. New TypeScript world-core modules now cover numeric block IDs, chunk storage, coordinates, exposed-face meshing, dirty tracking, streaming calculations, versioned save conversion, and edit history. These modules are not yet integrated into the existing playable scene. The live renderer still creates one mesh per block, and the live save path still uses v1. The next milestone is integration and end-to-end verification—not claiming the scalable engine is already running.
+**Current reality:** Blockxy is an early playable Creative sandbox with chunk rendering, v2 saves, fixed-step player physics and integrated medium-grade fluids, traversal, weather, rigid-body demonstrations and greedy meshing. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for scope, controls and known limits. The next milestone is finishing core gameplay and eventually the interface. Multiplayer and advanced experimental physics remain planned.
 
 ---
 
@@ -118,7 +118,7 @@ Survival should be a coherent loop rather than simply Creative with gravity enab
 
 **Systems**
 - [~] Basic gravity and jumping prototype.
-- [ ] Reliable player collision and terrain interaction.
+- [~] Local player collision, step/ramp movement, material traction and moving surfaces are implemented; broader regression testing remains.
 - [ ] Health, damage, respawn, and difficulty settings.
 - [ ] Mining time, tool tiers, and block drops.
 - [ ] Resource gathering and stack-based inventory.
@@ -153,21 +153,21 @@ A structured mode built around authored objectives and community maps.
 ## 4. World generation and exploration
 
 ### World foundation
-- [ ] Chunk-based world storage, initially 16×16 horizontal columns with a defined vertical section size.
+- [x] Chunk-based world storage using 16×16×64 sections.
 - [ ] Deterministic world seed: the same seed and generator version reproduce the same terrain.
-- [ ] Chunk loading and unloading around the player.
-- [ ] Exposed-face meshing so hidden block faces are not sent to the GPU.
-- [ ] Greedy meshing after correctness and profiling of the simpler mesher.
-- [ ] Background chunk generation using Web Workers.
-- [ ] Level-of-detail and render-distance settings where appropriate.
-- [ ] Save only changed chunks where practical.
+- [x] Chunk loading and unloading around the player.
+- [x] Exposed-face meshing culls hidden block faces.
+- [x] Greedy meshing with repeating atlas coordinates for compatible opaque/cutout faces.
+- [~] Web Workers build chunk meshes; procedural world generation in workers remains planned.
+- [~] Render-distance setting is implemented; mesh LOD remains planned.
+- [x] Changed-chunk merging is implemented for local saves.
 
 ### World variety
 - [ ] Biomes with distinct terrain, vegetation, colour palettes, and resources.
 - [ ] Mountains, plains, forests, deserts, frozen regions, oceans, caves, and rare formations.
 - [ ] Natural structures and points of interest.
-- [ ] Rivers, lakes, and more convincing water behaviour.
-- [ ] Weather and environmental ambience.
+- [~] Source-based water and lava flow, swimming and waterfalls are implemented; generated rivers and lakes remain planned.
+- [~] Clear, rain, snow, hail and storm weather with wind and ambience foundation; full weather settings remain planned.
 - [ ] World presets: floating islands, flat world, survival world, creative plot, and challenge arena.
 
 ### World identity
@@ -442,12 +442,12 @@ The sequence is deliberate. Do not jump to public multiplayer while the world mo
 - [~] Chunk data, coordinate conversion, and dirty tracking now drive the playable scene instead of the legacy per-block voxel map; browser regression testing remains.
 - [~] Render-distance streaming is connected to player movement, with vertical chunk coverage, unload cleanup, and keyboard-adjustable 1–12 chunk distance.
 - [~] Exposed-face meshing and padded neighbour sampling are connected to the live chunk renderer; boundary behaviour has automated tests.
-- [~] Runtime atlas packing now consumes the original 120 face-specific canvas textures and supplies the chunk renderer.
-- [~] Worker meshing with main-thread fallback is connected to the live renderer; actual browser worker behaviour still needs manual verification.
+- [x] Runtime atlas packing consumes 144 unique face-specific textures across the existing and added materials and supplies the chunk renderer.
+- [x] Worker meshing with main-thread fallback and greedy atlas rendering are active; a headless Chromium smoke test rendered eight chunks.
 - [~] F3 performance overlay reports FPS, stored blocks, rendered/stored chunks, and render distance; browser FPS and large-world measurements remain outstanding.
 - [~] Vitest unit suites and a deterministic mesher benchmark run in CI; recent CI samples range from 0.71–1.17 ms per 16×64×16 chunk (about 855–1,407 chunks/second; runner load varies).
-- [~] Runtime chunk-render manager now converts world chunks to Three.js layer geometry, builds padded neighbour samples, and remeshes active dirty chunks; it is not yet connected to the live game scene.
-- [~] Runtime texture-atlas packing now creates a single nearest-filtered atlas with edge gutters; the current canvas texture cache is not yet passed into it.
+- [x] The connected chunk-render manager converts world chunks to Three.js layer geometry, builds padded neighbour samples, and remeshes active dirty chunks with border revision tracking.
+- [x] Runtime texture-atlas packing creates a nearest-filtered atlas with edge gutters and repeating coordinates for greedy faces.
 - [~] Version 2 chunk-save serialization, dirty-chunk merge, validation, and legacy array migration are integrated with Ctrl+S/Ctrl+L.
 
 **Exit condition:** The world can expand beyond the starter island without one mesh per block or full-scene rebuilds.
@@ -456,7 +456,7 @@ The sequence is deliberate. Do not jump to public multiplayer while the world mo
 - [ ] Full material registry and block catalogue.
 - [ ] Block orientation and variants.
 - [~] Bounded selection, fill, replace, copy, and paste logic exists with blueprint validation; it is not yet connected to in-game selection controls.
-- [~] Grouped undo / redo supports atomic multi-block edits; the active game scene still does not expose undo/redo controls.
+- [~] Grouped undo/redo supports atomic multi-block edits; single-block undo/redo is exposed, while grouped tools remain planned.
 - [ ] Blueprint save and placement.
 - [ ] World settings and environment controls.
 - [ ] Build gallery screenshots and local world management.
@@ -466,7 +466,7 @@ The sequence is deliberate. Do not jump to public multiplayer while the world mo
 ### Phase 3 — Exploration and Survival
 - [ ] Seeded terrain and biome generation.
 - [ ] Caves, resources, and structures.
-- [ ] Collision, gravity, and reliable movement.
+- [~] Fixed-step collision, gravity, movement and local traversal are implemented; full survival gameplay and broad regression testing remain.
 - [ ] Mining, drops, tools, inventory, and crafting.
 - [ ] Health, respawn, day/night, and optional creatures.
 - [ ] Survival world save/load and difficulty settings.

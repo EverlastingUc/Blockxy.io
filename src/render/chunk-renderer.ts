@@ -31,6 +31,8 @@ function geometryFromBuffers(buffers: MeshBuffers): THREE.BufferGeometry {
   geometry.setAttribute("normal", new THREE.BufferAttribute(buffers.normals, 3));
   geometry.setAttribute("uv", new THREE.BufferAttribute(buffers.uvs, 2));
   geometry.setAttribute("color", new THREE.BufferAttribute(buffers.colors, 4));
+  geometry.setAttribute("repeatUv",new THREE.BufferAttribute(buffers.repeatUvs,2));
+  geometry.setAttribute("atlasRect",new THREE.BufferAttribute(buffers.atlasRects,4));
   geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
   geometry.computeBoundingSphere();
   return geometry;
@@ -51,6 +53,7 @@ export class ChunkRenderManager {
   private readonly materials: Record<(typeof LAYERS)[number], THREE.MeshStandardMaterial>;
   private readonly executor: MeshingExecutor;
   private disposed = false;
+  private generation=0;
   private lastCenterKey = "";
   private lastRenderDistance = 0;
 
@@ -66,9 +69,18 @@ export class ChunkRenderManager {
       opaque: new THREE.MeshStandardMaterial({ map: atlasTexture, roughness: 1, vertexColors: true }),
       cutout: new THREE.MeshStandardMaterial({ map: atlasTexture, roughness: 1, alphaTest: 0.35, vertexColors: true }),
       translucent: new THREE.MeshStandardMaterial({
-        map: atlasTexture, roughness: 0.25, transparent: true, opacity: 1, vertexColors: true, depthWrite: false,
+        map: atlasTexture, roughness: 0.25, metalness: 0.12, transparent: true, opacity: 1, vertexColors: true, depthWrite: false,
       }),
     };
+    for(const material of Object.values(this.materials)){
+      material.onBeforeCompile=shader=>{
+        shader.vertexShader="attribute vec2 repeatUv; attribute vec4 atlasRect; varying vec2 vRepeatUv; varying vec4 vAtlasRect;\n"+shader.vertexShader;
+        shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>","#include <uv_vertex>\nvRepeatUv=repeatUv; vAtlasRect=atlasRect;");
+        shader.fragmentShader="varying vec2 vRepeatUv; varying vec4 vAtlasRect;\n"+shader.fragmentShader;
+        shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",THREE.ShaderChunk.map_fragment.replace("vMapUv","mix(vAtlasRect.xy,vAtlasRect.zw,fract(vRepeatUv))"));
+      };
+      material.customProgramCacheKey=()=>"blockxy-repeat-atlas-v1";
+    }
   }
 
   /** Reconciles visible chunk visuals around the player's current voxel position. */
@@ -123,6 +135,7 @@ export class ChunkRenderManager {
     if (this.disposed || !this.world.getChunk(position)) return;
     const key = chunkKey(position);
     const revision = this.world.getChunk(position)!.revision;
+    const generation=this.generation;
     if (this.pendingRevisions.get(key) === revision) return;
     this.pendingRevisions.set(key, revision);
     const padded = createPaddedChunk(this.world, position);
@@ -133,9 +146,11 @@ export class ChunkRenderManager {
         this.world.getBlock({ x: origin.x + x, y: origin.y + y, z: origin.z + z }),
       );
     } catch {
+      if(generation!==this.generation)return;
       if (this.pendingRevisions.get(key) === revision) this.pendingRevisions.delete(key);
       return;
     }
+    if(generation!==this.generation)return;
     if (this.pendingRevisions.get(key) === revision) this.pendingRevisions.delete(key);
     if (this.disposed || !this.activeKeys.has(key) || !this.world.getChunk(position)) return;
     const currentRevision = this.world.getChunk(position)!.revision;
@@ -195,6 +210,7 @@ export class ChunkRenderManager {
 
   clear(): void {
     for (const key of [...this.rendered.keys()]) this.removeRendered(key);
+    this.generation++;
     this.streamer.clear();
     this.activeKeys.clear();
     this.pendingRevisions.clear();

@@ -17,4 +17,5 @@ describe("chunk mesher benchmark", () => {
   bench("mesh a deterministic 16x64x16 terrain sample", () => {
     buildChunkMesh(sample, atlas);
   });
+  bench("greedy merge the same terrain",()=>{buildChunkMesh(sample,atlas,true);});
 });

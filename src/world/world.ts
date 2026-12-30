@@ -12,6 +12,11 @@ export interface BlockChange {
 export class VoxelWorld {
   private readonly chunks = new Map<string, Chunk>();
   private readonly dirtyChunks = new Set<string>();
+  private readonly listeners = new Set<(change: BlockChange) => void>();
+  onChange(listener: (change: BlockChange) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
   getChunk(position: ChunkPosition): Chunk | undefined {
     return this.chunks.get(chunkKey(position));
@@ -53,10 +58,13 @@ export class VoxelWorld {
 
     for (const neighbour of neighbours) {
       const key = chunkKey(neighbour);
-      if (this.chunks.has(key)) this.dirtyChunks.add(key);
+      const adjacent = this.chunks.get(key);
+      if (adjacent) { adjacent.revision++; this.dirtyChunks.add(key); }
     }
 
-    return { position, previous, current: id };
+    const change = { position, previous, current: id };
+    for (const listener of this.listeners) listener(change);
+    return change;
   }
 
   deleteChunk(position: ChunkPosition): boolean {

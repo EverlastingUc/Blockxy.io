@@ -30,3 +30,15 @@ export function cameraArmDistance(eye: Vec3, direction: Vec3, distance: number, 
   }
   return distance;
 }
+
+/** Inertia uses exponential response and resets when reduced motion is selected. */
+export class CameraInertia {
+  private position?:Vec3;
+  reset():void {this.position=undefined;}
+  update(target:Vec3,dt:number,rate=18):Vec3 {
+    if(!this.position){this.position={...target};return {...target};}
+    const t=1-Math.exp(-rate*Math.max(0,dt));
+    for(const axis of ["x","y","z"] as const)this.position[axis]+=(target[axis]-this.position[axis])*t;
+    return {...this.position};
+  }
+}

@@ -169,7 +169,7 @@ export function pasteSelection(
         block.x < 0 || block.x >= blueprint.size.x ||
         block.y < 0 || block.y >= blueprint.size.y ||
         block.z < 0 || block.z >= blueprint.size.z ||
-        !Number.isInteger(block.id) || block.id <= BlockId.Air || block.id > BlockId.Wool) {
+        !Number.isInteger(block.id) || block.id <= BlockId.Air || block.id > BlockId.Fire) {
       throw new TypeError("Blueprint contains an invalid block");
     }
     const key = `${block.x},${block.y},${block.z}`;

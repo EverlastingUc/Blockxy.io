@@ -24,6 +24,12 @@ export enum BlockId {
   Snow = 18,
   Ice = 19,
   Wool = 20,
+  Lava = 21,
+  FlowingWater = 22,
+  FlowingLava = 23,
+  Ladder = 24,
+  Conveyor = 25,
+  Fire = 26,
 }
 
 export type RenderLayer = "opaque" | "cutout" | "translucent";
@@ -72,6 +78,12 @@ const definitions: readonly BlockDefinition[] = [
   { id: BlockId.Snow, key: "snow", label: "Snow", category: "Nature", texture: cube("snow"), renderLayer: "opaque", transparent: false, collidable: true, hardness: 0.2 },
   { id: BlockId.Ice, key: "ice", label: "Ice", category: "Nature", texture: cube("ice"), renderLayer: "translucent", transparent: true, collidable: true, hardness: 0.5, opacity: 1 },
   { id: BlockId.Wool, key: "wool", label: "Wool", category: "Building", texture: cube("wool"), renderLayer: "opaque", transparent: false, collidable: true, hardness: 0.8 },
+  { id: BlockId.Lava, key: "lava", label: "Lava Source", category: "Nature", texture: cube("lava"), renderLayer: "opaque", transparent: false, collidable: false, hardness: 100 },
+  { id: BlockId.FlowingWater, key: "flowing_water", label: "Flowing Water", category: "Nature", texture: cube("water"), renderLayer: "translucent", transparent: true, collidable: false, hardness: 100, opacity: 0.72 },
+  { id: BlockId.FlowingLava, key: "flowing_lava", label: "Flowing Lava", category: "Nature", texture: cube("lava"), renderLayer: "opaque", transparent: false, collidable: false, hardness: 100 },
+  { id: BlockId.Ladder, key: "ladder", label: "Climbing Block", category: "Building", texture: cube("ladder"), renderLayer: "cutout", transparent: true, collidable: false, hardness: 1 },
+  { id: BlockId.Conveyor, key: "conveyor", label: "Conveyor (+X)", category: "Building", texture: cube("conveyor"), renderLayer: "opaque", transparent: false, collidable: true, hardness: 2 },
+  { id: BlockId.Fire, key: "fire", label: "Fire", category: "Nature", texture: cube("fire"), renderLayer: "translucent", transparent: true, collidable: false, hardness: 0, opacity: 0.65 },
 ];
 
 export const BLOCK_REGISTRY: ReadonlyMap<BlockId, BlockDefinition> = new Map(
@@ -81,7 +93,7 @@ export const BLOCK_REGISTRY: ReadonlyMap<BlockId, BlockDefinition> = new Map(
 export const BLOCKS: readonly BlockDefinition[] = definitions;
 
 export function getBlockDefinition(id: number): BlockDefinition {
-  if (!Number.isInteger(id) || id <= BlockId.Air || id > BlockId.Wool) {
+  if (!Number.isInteger(id) || id <= BlockId.Air || id > BlockId.Fire) {
     throw new RangeError(`Unknown block ID: ${id}`);
   }
   const definition = BLOCK_REGISTRY.get(id as BlockId);

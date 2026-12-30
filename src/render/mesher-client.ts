@@ -57,9 +57,11 @@ export class MeshingExecutor {
   build(
     blocks: PaddedChunk,
     atlas: TextureAtlasLayout,
-    fallbackSample: (x: number, y: number, z: number) => BlockId,
+    _fallbackSample: (x: number, y: number, z: number) => BlockId,
   ): Promise<ChunkMesh> {
-    const fallback = (): ChunkMesh => buildChunkMesh(fallbackSample, atlas);
+    const fallback = (): ChunkMesh => buildChunkMesh((x,y,z)=>
+      blocks[x+1+PADDED_CHUNK_WIDTH*(z+1+PADDED_CHUNK_DEPTH*(y+1))] as BlockId,atlas,true);
+    void _fallbackSample;
     if (!this.activeWorker) return Promise.resolve(fallback());
 
     const id = this.nextId++;

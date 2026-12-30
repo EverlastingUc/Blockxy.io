@@ -25,6 +25,8 @@ The current milestone focuses on game-grade foundations. One block equals one wo
 | Voxel and chunk meshes | Exposed faces, layers, chunk worker and render manager | Mesher and renderer tests |
 | Instancing | Repeated avatar limbs use an instanced mesh | Browser review pending |
 
+The next implementation stage is documented in [Medium physics and geometry](PHYSICS_MEDIUM.md).
+
 ## Timing and limits
 
 The simulation uses 1/60 second ticks and caps catch-up at five steps. Long pauses discard excess elapsed time to keep the client responsive. The player controller is local and is not yet an authoritative multiplayer simulation. Collision uses axis-aligned voxel checks. The camera arm uses sampled voxel checks. Visual weather is local to the camera and does not simulate fluid dynamics.

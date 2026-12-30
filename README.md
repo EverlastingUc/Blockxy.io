@@ -6,7 +6,7 @@
 
 - First-person creative voxel world with a generated starter island and trees.
 - Creative flight, with a prototype Survival mode enabled using **G**.
-- Twenty block types with generated 16×16 textures and six directional texture tiles per block.
+- Twenty original block types plus lava, climbing, conveyor and fire blocks, with generated 16×16 textures and six directional texture tiles per material.
 - Nine-slot hotbar, number-key selection, and mouse-wheel switching.
 - Block inventory opened with **E**.
 - Left click breaks blocks; right click places the selected block.
@@ -20,7 +20,7 @@
 The live scene now uses the TypeScript voxel world and chunk renderer:
 
 - World data is stored as numeric block IDs in 16×16×64 chunks, independently of Three.js.
-- Exposed-face meshing removes internal block faces and samples neighbour borders.
+- Greedy chunk meshing removes internal block faces and merges matching opaque/cutout rectangles, with repeating atlas textures and neighbour borders.
 - A runtime texture atlas packs the existing face-specific textures.
 - Chunk visuals are streamed around the player and rebuilt when active chunks become dirty.
 - Meshing runs through a Web Worker when available, with a main-thread fallback.
@@ -44,9 +44,13 @@ The client runs player movement at a fixed 60 Hz simulation step with bounded ca
 
 `src/physics/kinematics.ts` provides vector operations, mass and force integration, momentum, impulse, friction and energy helpers. `src/physics/environment.ts` provides basic angular, restitution and weather parameters. Rain and snow are visual particles; temperature is a configuration value. These helpers do not constitute a full rigid-body or thermal solver.
 
-`src/geometry/mesh.ts` builds indexed quads with normals, UVs and vertex colors and computes bounds. The chunk mesher uses it to emit exposed voxel faces by render layer. Geometry coordinates are local to the chunk. Greedy meshing and advanced simulations remain future work.
+`src/geometry/mesh.ts` builds indexed quads with normals, UVs and vertex colors and computes bounds. The chunk mesher uses it to emit exposed voxel faces by render layer. Geometry coordinates are local to the chunk. Greedy meshing is active in the chunk renderer. Advanced and experimental simulations remain future work.
 
 See [the foundation checklist](docs/PHYSICS_AND_MESH.md) for the scope and validation details.
+
+## Medium physics
+
+The sandbox supports water and lava source flow, fluid movement, climbing, sliding, gliding, moving decks, conveyors, material traction, weather, fire, smoke and surface-dependent spatial sound. Rapier is lazy-loaded for rigid bodies, rolling, stacking, springs, hinges and lever demonstrations. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for the 60-system scope, controls, and limitations.
 
 ## Controls
 
@@ -58,7 +62,12 @@ See [the foundation checklist](docs/PHYSICS_AND_MESH.md) for the scope and valid
 | Shift / C in Survival | Crouch / crawl |
 | V | Toggle first/third-person camera |
 | M | Toggle reduced camera motion |
-| T | Cycle clear/rain/snow weather |
+| T | Cycle clear/rain/snow/hail/storm weather |
+| Q / R in Survival | Slide / glide |
+| Space / Shift in liquid | Swim up / dive |
+| B / Shift+B | Spawn dynamic box / ball |
+| Alt+B / Ctrl+B | Spawn spring / lever demonstration |
+| P / Shift+P / X | Spawn moving deck / ramp / clear transient physics objects |
 | Space / Shift | Fly up / down in Creative |
 | Left click | Break block |
 | Right click | Place selected block |
@@ -93,15 +102,17 @@ npm run benchmark
 
 Automated CI checks validate the code and unit tests. Manual browser gameplay regression testing and representative in-game performance measurements are still required before calling the engine migration complete.
 
-Recent CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71–1.17 ms per 16×64×16 chunk** (about **855–1,407 chunks/second**, depending on runner load). Individual runs used 428–704 samples with 1.10–1.45% relative margin of error. Treat this as a CPU microbenchmark, not a browser FPS or full-world throughput claim.
+Historical pre-greedy CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71–1.17 ms per 16×64×16 chunk** (about **855–1,407 chunks/second**, depending on runner load). Individual runs used 428–704 samples with 1.10–1.45% relative margin of error. The medium-phase local benchmark measured 2.22 ms for the exposed-face path and 1.37 ms for the greedy path on the same sample (1.61× throughput). These CPU microbenchmarks do not measure browser FPS or full-world throughput.
 
 ## Technology direction
 
 - **TypeScript + Three.js:** browser client, world orchestration, rendering, input, and UI.
-- **Web Workers:** background chunk meshing with a tested main-thread fallback.
+- **Web Workers:** background greedy chunk meshing with a main-thread fallback.
+- **Rapier 3D (WebAssembly):** lazy-loaded rigid-body simulation.
+- **Web Audio:** positional procedural effects.
 - **Rust / WebAssembly:** planned for deterministic world generation and simulation after the TypeScript world API stabilizes.
 - **C++ / WebAssembly:** only for performance-critical algorithms if benchmarks demonstrate a measurable benefit.
 
-Rust, C++, and WASM are not yet integrated. Public multiplayer, cloud saves, advanced Survival mechanics, and creator publishing remain future milestones.
+The repository’s own Rust and C++ modules are not yet integrated. Rapier supplies a separately packaged WASM physics solver. Public multiplayer, cloud saves, advanced Survival mechanics, and creator publishing remain future milestones.
 
 See [GAME_ROADMAP.md](./GAME_ROADMAP.md) for the master implementation plan.

@@ -10,14 +10,18 @@ import { createTextureAtlas } from "./render/atlas-builder";
 import { ChunkRenderManager } from "./render/chunk-renderer";
 import { FixedClock } from "./physics/kinematics";
 import { createPlayer, stepPlayer, PLAYER } from "./physics/player";
-import { CameraMotion, cameraArmDistance } from "./camera/motion";
-import { nextWeather, DEFAULT_ENVIRONMENT } from "./physics/environment";
+import { CameraMotion, cameraArmDistance, CameraInertia } from "./camera/motion";
+import { FluidSimulator } from "./physics/fluids";
+import type { MechanicsWorld } from "./physics/mechanics";
+import { MovingPlatform, RampSurface, sampleMovement, voxelAt } from "./physics/terrain";
+import { FireSimulator, WEATHER, cycleWeather, type WeatherKind } from "./physics/weather";
+import { SpatialSound, surfaceSound } from "./audio/spatial";
 
 type BlockKind =
   | "grass" | "dirt" | "stone" | "cobblestone" | "bedrock"
   | "sand" | "sandstone" | "oak_log" | "oak_planks" | "leaves"
   | "bricks" | "glass" | "water" | "coal_ore" | "iron_ore"
-  | "gold_ore" | "diamond_ore" | "snow" | "ice" | "wool";
+  | "gold_ore" | "diamond_ore" | "snow" | "ice" | "wool" | "lava" | "ladder" | "conveyor" | "fire";
 type BlockDefinition = { kind: BlockKind; label: string; color: number; category: string };
 
 
@@ -42,6 +46,10 @@ const blocks: BlockDefinition[] = [
   { kind: "snow", label: "Snow Block", color: 0xe8f1f2, category: "Nature" },
   { kind: "ice", label: "Ice", color: 0x9bd5e8, category: "Nature" },
   { kind: "wool", label: "White Wool", color: 0xe4e0d5, category: "Building" },
+  { kind:"lava",label:"Lava Source",color:0xe85b12,category:"Nature" },
+  { kind:"ladder",label:"Climbing Block",color:0x9a773e,category:"Building" },
+  { kind:"conveyor",label:"Conveyor (+X)",color:0x535961,category:"Building" },
+  { kind:"fire",label:"Fire",color:0xffb52d,category:"Nature" },
 ];
 const blockByKind = new Map(blocks.map((block) => [block.kind, block]));
 const scene = new THREE.Scene();
@@ -49,6 +57,7 @@ scene.background = new THREE.Color(0x91c7e4);
 scene.fog = new THREE.Fog(0x91c7e4, 42, 115);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 220);
 camera.position.set(0, 5, 10);
+camera.rotation.order="YXZ";
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -59,6 +68,18 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 document.querySelector("#game")!.prepend(renderer.domElement);
+
+// Low-resolution environment reflection for translucent materials. Generated locally.
+const skyFaces=Array.from({length:6},(_,face)=>{
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=32;
+  const context=canvas.getContext("2d")!;
+  const gradient=context.createLinearGradient(0,0,0,32);
+  gradient.addColorStop(0,face===3?"#65724c":"#6b9dce");gradient.addColorStop(1,face===2?"#b2dbf4":"#dce8de");
+  context.fillStyle=gradient;context.fillRect(0,0,32,32);return canvas;
+});
+const reflectionCube=new THREE.CubeTexture(skyFaces as unknown as HTMLImageElement[]);reflectionCube.colorSpace=THREE.SRGBColorSpace;reflectionCube.needsUpdate=true;
+scene.environment=reflectionCube;scene.environmentIntensity=.25;
+
 
 const controls = new PointerLockControls(camera, renderer.domElement);
 controls.pointerSpeed = 0.8;
@@ -160,6 +181,15 @@ function makeTexture(kind: BlockKind, face: number): THREE.CanvasTexture {
   } else if (kind === "water") {
     ctx.fillStyle="#397fc1";ctx.fillRect(0,0,16,16);ctx.fillStyle="#68b5e0";
     for(let y=2;y<16;y+=5)for(let x=(y%2?1:4);x<16;x+=7)ctx.fillRect(x,y,3,1);
+  } else if(kind==="lava"||kind==="fire"){
+    speckles(50,38);ctx.fillStyle="#ffd15a";
+    for(let i=0;i<15;i++)ctx.fillRect(Math.floor(random()*16),Math.floor(random()*16),2,3);
+  } else if(kind==="ladder"){
+    ctx.clearRect(0,0,16,16);ctx.fillStyle="#936731";ctx.fillRect(2,0,2,16);ctx.fillRect(12,0,2,16);
+    for(let y=1;y<16;y+=5)ctx.fillRect(3,y,10,2);
+  } else if(kind==="conveyor"){
+    ctx.fillStyle="#242a32";ctx.fillRect(0,0,16,16);ctx.fillStyle="#dab049";
+    for(let x=2;x<16;x+=5){ctx.fillRect(x,3,2,10);}
   } else if (kind.endsWith("_ore")) {
     speckles(28,20);
     const ore = kind === "coal_ore" ? "#292d2e" : kind === "iron_ore" ? "#d4b49b" : kind === "gold_ore" ? "#f3cb38" : "#4de5df";
@@ -343,6 +373,7 @@ document.querySelector("#play-button")!.addEventListener("click",()=>controls.lo
 document.querySelector("#resume-button")!.addEventListener("click",()=>controls.lock());
 document.querySelector("#inventory-close")!.addEventListener("click",closeInventory);
 controls.addEventListener("lock",()=>{
+  void audio.enable().catch(()=>{});
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
@@ -359,7 +390,58 @@ const cameraMotion=new CameraMotion();
 const renderCamera=camera.clone();
 let jumpPressed=false, thirdPerson=false, reducedMotion=false;
 let landingEffect=0;
-const environment={ ...DEFAULT_ENVIRONMENT };
+let weather:WeatherKind="clear";
+const fluids=new FluidSimulator(voxelWorld), fire=new FireSimulator(voxelWorld);
+voxelWorld.onChange(({position})=>trackSaveChange(position));
+const audio=new SpatialSound();
+const cameraInertia=new CameraInertia();
+const previousEye=camera.position.clone();
+let physicsTicks=0, footstepTime=0;
+let mechanics:MechanicsWorld|undefined;
+const rigidVisuals=new Map<import("./physics/mechanics").RigidEntity,THREE.Mesh>();
+const platforms:{simulation:MovingPlatform;mesh:THREE.Mesh}[]=[];
+const ramps:{simulation:RampSurface;mesh:THREE.Mesh}[]=[];
+let physicsLoading=false;
+let physicsGeneration=0;
+const effectsGroup=new THREE.Group();scene.add(effectsGroup);
+const flameLight=new THREE.PointLight(0xffad44,0,8,2);scene.add(flameLight);
+const smokePositions=new Float32Array(32*3);
+const smokeGeo=new THREE.BufferGeometry();smokeGeo.setAttribute("position",new THREE.BufferAttribute(smokePositions,3));
+const smoke=new THREE.Points(smokeGeo,new THREE.PointsMaterial({color:0x59616b,size:.25,transparent:true,opacity:.35,depthWrite:false}));scene.add(smoke);
+const splashPositions=new Float32Array(24*3);
+const splashGeo=new THREE.BufferGeometry();splashGeo.setAttribute("position",new THREE.BufferAttribute(splashPositions,3));
+const splash=new THREE.Points(splashGeo,new THREE.PointsMaterial({color:0x8ecbf3,size:.07,transparent:true,opacity:.8,depthWrite:false}));scene.add(splash);
+let splashAge=10;
+const splashCenter=new THREE.Vector3();
+const splashMotion=Array.from({length:24},(_,i)=>({x:Math.cos(i*2.399)*1.7,y:1.7+(i%5)*.3,z:Math.sin(i*2.399)*1.7}));
+const lookDirection=new THREE.Vector3();
+async function spawnRigid(kind:"box"|"ball"|"spring"|"lever"):Promise<void>{
+  if(physicsLoading)return;
+  if((mechanics?.bodies.length??0)>=12){showToast("Physics object limit reached");return;}
+  physicsLoading=true;
+  const generation=physicsGeneration;
+  try{
+    const module=await import("./physics/mechanics");await module.initMechanics();if(generation!==physicsGeneration)return;mechanics??=new module.MechanicsWorld();
+    const p=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));p.y+=1;
+    const entity=kind==="lever"?mechanics.lever({x:p.x,y:p.y+.4,z:p.z},p,{x:0,y:0,z:1}):mechanics.spawn(p,kind==="ball"?"ball":"box");
+    if(kind==="spring")mechanics.spring(mechanics.anchor({...p,y:p.y+2}),entity.body,1.25,40,3);
+    if(kind==="lever")entity.body.applyTorqueImpulse({x:0,y:0,z:2},true);
+    const geometry=entity.kind==="ball"?new THREE.SphereGeometry(entity.size/2,16,12):new THREE.BoxGeometry(entity.size,entity.size,entity.size);
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:kind==="ball"?0x7faa64:0xd5a25d,roughness:.5}));
+    mesh.castShadow=true;mesh.receiveShadow=true;effectsGroup.add(mesh);rigidVisuals.set(entity,mesh);
+  }catch(error){console.error(error);showToast("Rigid-body initialization failed");}
+  finally{physicsLoading=false;}
+}
+function clearPhysicsObjects():void{
+  physicsGeneration++;
+  mechanics?.dispose();mechanics=undefined;
+  for(const mesh of rigidVisuals.values()){mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();effectsGroup.remove(mesh);}
+  rigidVisuals.clear();
+  for(const {mesh} of platforms){mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();effectsGroup.remove(mesh);}
+  platforms.length=0;
+  for(const {mesh} of ramps){mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();effectsGroup.remove(mesh);}
+  ramps.length=0;
+}
 const solidAt=(x:number,y:number,z:number):boolean=>{
   const id=voxelWorld.getBlock({x,y,z});
   return id!==BlockId.Air && getBlockDefinition(id).collidable;
@@ -403,7 +485,23 @@ window.addEventListener("keydown",event=>{
   if(event.code==="Space"&&!event.repeat&&controls.isLocked)jumpPressed=true;
   if(event.code==="KeyV"&&!event.repeat&&controls.isLocked){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
   if(event.code==="KeyM"&&!event.repeat&&controls.isLocked){reducedMotion=!reducedMotion;showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
-  if(event.code==="KeyT"&&!event.repeat&&controls.isLocked){environment.precipitation=nextWeather(environment.precipitation);showToast("Weather · "+environment.precipitation);}
+  if(event.code==="KeyT"&&!event.repeat&&controls.isLocked){weather=cycleWeather(weather);showToast("Weather · "+weather);}
+  if(event.code==="KeyB"&&!event.repeat&&controls.isLocked)void spawnRigid(event.shiftKey?"ball":event.altKey?"spring":event.ctrlKey?"lever":"box");
+  if(event.code==="KeyP"&&!event.repeat&&controls.isLocked&&event.shiftKey&&ramps.length<4){
+    const p=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));
+    const simulation=new RampSurface({x:p.x,y:camera.position.y-playerState.eyeHeight,z:p.z});
+    const data=simulation.geometry(),geometry=new THREE.BufferGeometry();
+    geometry.setAttribute("position",new THREE.BufferAttribute(data.positions,3));geometry.setIndex(new THREE.BufferAttribute(data.indices,1));
+    geometry.computeVertexNormals();
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xb99d75,roughness:.9,flatShading:true}));
+    mesh.castShadow=true;mesh.receiveShadow=true;effectsGroup.add(mesh);ramps.push({simulation,mesh});
+  }else if(event.code==="KeyP"&&!event.repeat&&controls.isLocked&&!event.shiftKey&&platforms.length<4){
+    const p=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));
+    const simulation=new MovingPlatform({x:p.x,y:p.y-1,z:p.z});
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(3,.3,3),new THREE.MeshStandardMaterial({color:0x748ea5}));
+    mesh.position.copy(simulation.position);mesh.castShadow=true;effectsGroup.add(mesh);platforms.push({simulation,mesh});
+  }
+  if(event.code==="KeyX"&&!event.repeat&&controls.isLocked&&!physicsLoading)clearPhysicsObjects();
   if(event.code==="KeyE"&&!event.repeat){if(inventoryOpen)closeInventory();else if(controls.isLocked)openInventory();}
   if(event.code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
   if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
@@ -478,6 +576,7 @@ function loadWorld():void{
         x:origin.x+local.x,y:origin.y+local.y,z:origin.z+local.z,
       },id));
     }
+    fluids.reset();fire.reset();clearPhysicsObjects();
     blockHistory.clear();
     pendingSaveChunks.clear();
     lastSaved=parsed;
@@ -498,29 +597,75 @@ function animate():void{
   const frameDelta=clock.getDelta();
   const delta=Math.min(frameDelta,.05);
   if(controls.isLocked&&!inventoryOpen){
-    simulationClock.advance(frameDelta,dt=>{
+    const interpolation=simulationClock.advance(frameDelta,dt=>{
+      previousEye.copy(playerState.position);
+      physicsTicks++;
+      if(physicsTicks%6===0)fluids.step();
+      if(physicsTicks%60===0){
+        fire.step(weather==="rain"||weather==="storm");
+        const p=voxelAt(playerState.position), near=[];
+        for(let x=p.x-5;x<=p.x+5;x++)for(let y=p.y-3;y<=p.y+3;y++)for(let z=p.z-5;z<=p.z+5;z++)near.push({x,y,z});
+        fluids.thermalStep(near,WEATHER[weather].temperature);
+      }
+      for(const platform of platforms)platform.simulation.advance(dt);
+      const movement=sampleMovement(voxelWorld,fluids,playerState);
+      if(!creativeMode&&!playerState.grounded&&keys.has("KeyR")){
+        playerState.velocity.x+=WEATHER[weather].wind.x*dt*.2;
+        playerState.velocity.z+=WEATHER[weather].wind.z*dt*.2;
+      }
+      for(const {simulation} of platforms){
+        if(simulation.supports(playerState.position,playerState.eyeHeight))movement.platformDelta=simulation.delta;
+        const h=simulation.supportHeight(playerState.position);
+        if(h!==undefined&&(movement.platformHeight===undefined||h>movement.platformHeight))movement.platformHeight=h;
+      }
+      if(ramps.length)movement.rampHeight=(x,z)=>{
+        let height:number|undefined;
+        for(const {simulation} of ramps){const h=simulation.heightAt(x,z);if(h!==undefined&&(height===undefined||h>height))height=h;}
+        return height;
+      };
+      const wasSwimming=playerState.swimming;
       stepPlayer(playerState,{
         forward:Number(keys.has("KeyW"))-Number(keys.has("KeyS")),
         right:Number(keys.has("KeyD"))-Number(keys.has("KeyA")),
         vertical:Number(keys.has("Space"))-Number(keys.has("ShiftLeft")||keys.has("ShiftRight")),
         yaw:camera.rotation.y,sprint:keys.has("ControlLeft")||keys.has("ControlRight"),
-        jumpPressed,flying:creativeMode,
+        jumpPressed,flying:creativeMode, glide:keys.has("KeyR"),slide:keys.has("KeyQ"),
         stance:keys.has("KeyC")?"crawling":keys.has("ShiftLeft")||keys.has("ShiftRight")?"crouching":"standing",
-      },dt,solidAt);
+      },dt,solidAt,movement);
+      if(!wasSwimming&&playerState.swimming){splashCenter.copy(playerState.position);splashAge=0;audio.play("water",playerState.position);}
+      footstepTime+=dt;
+      const speed=Math.hypot(playerState.velocity.x,playerState.velocity.z);
+      if(playerState.grounded&&speed>1&&footstepTime>(speed>6?.28:.43)){
+        const floor=voxelAt({...playerState.position,y:playerState.position.y-playerState.eyeHeight-.1});
+        audio.play(surfaceSound(voxelWorld.getBlock(floor)),playerState.position);footstepTime=0;
+      }
+      if(mechanics){
+        for(const {simulation} of platforms)mechanics.movePlatform(simulation,simulation.position,simulation.halfWidth);
+        for(const {simulation} of ramps)mechanics.addStaticMesh(simulation,simulation.geometry());
+        mechanics.step(dt,solidAt,WEATHER[weather].wind);
+      }
       if(playerState.landingSpeed>0)landingEffect=Math.min(.08,playerState.landingSpeed*.003);
       jumpPressed=false;
     });
-    camera.position.copy(playerState.position);
+    camera.position.copy(previousEye).lerp(playerState.position,interpolation);
   }else{
     simulationClock.reset();
+    previousEye.copy(playerState.position);camera.position.copy(playerState.position);
     jumpPressed=false;
   }
+  if(reducedMotion)cameraInertia.reset();
+  // Smooth vertical stance changes while the physical eye and raycast remain authoritative.
+  const inertial=cameraInertia.update(camera.position,delta);
   renderCamera.position.copy(camera.position);
+  if(!reducedMotion&&!thirdPerson&&!playerState.grounded)renderCamera.position.y=THREE.MathUtils.clamp(inertial.y,camera.position.y-.12,camera.position.y+.12);
+  for(const [entity,mesh] of rigidVisuals){mesh.position.copy(entity.body.translation());mesh.quaternion.copy(entity.body.rotation());}
+  for(const {simulation,mesh} of platforms)mesh.position.copy(simulation.position);
+  audio.listener(camera.position,camera.getWorldDirection(lookDirection));
   renderCamera.quaternion.copy(camera.quaternion);
   const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD"));
   const sprint=keys.has("ControlLeft")||keys.has("ControlRight");
   const effects=cameraMotion.update(delta,controls.isLocked?moving*PLAYER.walkSpeed:0,playerState.grounded&&!creativeMode,sprint);
-  renderCamera.fov=reducedMotion?75:effects.fov;
+  renderCamera.fov=reducedMotion?75:playerState.swimming?72:effects.fov;
   renderCamera.aspect=camera.aspect;
   renderCamera.updateProjectionMatrix();
   avatar.visible=thirdPerson;
@@ -540,16 +685,41 @@ function animate():void{
   healthLabel.textContent="Health · "+Math.ceil(playerState.health)+" / 100";
   if(!reducedMotion&&!thirdPerson)renderCamera.rotateZ(landingEffect*Math.sin(landingEffect*90));
   landingEffect*=Math.exp(-12*delta);
-  weatherParticles.visible=environment.precipitation!=="clear";
+  const climate=WEATHER[weather];
+  sun.intensity+=(climate.light-sun.intensity)*Math.min(1,delta*3);
+  weatherParticles.visible=weather!=="clear";
   if(weatherParticles.visible){
-    const fallSpeed=environment.precipitation==="rain"?12:2;
-    weatherParticles.material.size=environment.precipitation==="rain"?.035:.09;
+    weatherParticles.material.size=climate.size;
     for(let i=0;i<particleCount;i++){
-      const j=i*3+1;
-      particlePositions[j]=(particlePositions[j]-fallSpeed*delta+18)%18;
+      const j=i*3;
+      particlePositions[j]=((particlePositions[j]+climate.wind.x*delta+15)%30+30)%30-15;
+      particlePositions[j+1]=(particlePositions[j+1]-climate.fallSpeed*delta+18)%18;
+      particlePositions[j+2]=((particlePositions[j+2]+climate.wind.z*delta+15)%30+30)%30-15;
     }
     weatherGeometry.attributes.position.needsUpdate=true;
     weatherParticles.position.set(camera.position.x,camera.position.y-8,camera.position.z);
+  }
+  const nearest=fire.burning.reduce<import("./world/coordinates").VoxelPosition|undefined>((best,p)=>
+    !best||Math.hypot(camera.position.x-p.x,camera.position.y-p.y,camera.position.z-p.z)<Math.hypot(camera.position.x-best.x,camera.position.y-best.y,camera.position.z-best.z)?p:best,undefined);
+  smoke.visible=!!nearest;
+  flameLight.intensity=nearest?4:0;
+  if(nearest){
+    flameLight.position.copy(nearest);smoke.position.copy(nearest);
+    for(let i=0;i<32;i++){
+      const age=(clock.elapsedTime*.55+i/32)%1;
+      smokePositions[i*3]=Math.sin(i*2.399+age)*age*.6+climate.wind.x*age*.15;
+      smokePositions[i*3+1]=age*2.8;smokePositions[i*3+2]=Math.cos(i*2.399+age)*age*.6;
+    }
+    smokeGeo.attributes.position.needsUpdate=true;
+  }
+  splashAge+=delta;splash.visible=splashAge<.55;
+  if(splash.visible){
+    splash.position.copy(splashCenter);
+    for(let i=0;i<splashMotion.length;i++){
+      const v=splashMotion[i];splashPositions[i*3]=v.x*splashAge;splashPositions[i*3+1]=v.y*splashAge-4*splashAge*splashAge;
+      splashPositions[i*3+2]=v.z*splashAge;
+    }
+    splashGeo.attributes.position.needsUpdate=true;
   }
   chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
   updatePerformance(frameDelta);

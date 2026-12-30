@@ -19,12 +19,18 @@
 
 The fixed-step player simulation is independent of Three.js. The presentation layer supplies input and a voxel collision query, then copies the resulting eye position into the camera. Camera effects operate on a separate render camera. The geometry builder supplies indexed quad attributes to the chunk mesher. See [the foundation checklist](docs/PHYSICS_AND_MESH.md).
 
+## Medium runtime layers
+
+The fluid and fire simulators react to voxel changes and update through bounded tick budgets. Derived water/lava flow is regenerated from sources rather than persisted. Dynamic rigid bodies and joints run in a separately loaded Rapier world. The chunk renderer merges compatible voxel faces and repeats atlas textures. The player and presentation systems sample these local-world systems without introducing game-mode dependencies. See [the medium checklist](docs/PHYSICS_MEDIUM.md).
+
 ## Milestones
 
 - [x] Browser client and interactive voxel island.
 - [x] Chunk storage, exposed-face meshing and chunk rendering.
 - [x] Fixed-step player movement, basic voxel collision and camera effects.
-- [ ] Greedy meshing, fluid flow and advanced material simulation.
+- [x] Greedy meshing, source-based fluid flow and game-grade medium movement.
+- [x] Lazy-loaded Rapier rigid bodies, joints and moving platforms.
+- [ ] Advanced material simulation and full voxel lighting.
 - [ ] Rust world core and deterministic generation tests.
 - [ ] C++ chunk meshing benchmark and WASM boundary.
 - [x] Local save/load and edit history.

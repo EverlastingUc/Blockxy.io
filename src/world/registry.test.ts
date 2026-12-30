@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BLOCKS, BlockId, getBlockDefinition, blockIdFromKey } from "./registry";
 
 describe("block registry", () => {
-  it("assigns stable numeric IDs to all twenty existing blocks", () => {
-    expect(BLOCKS).toHaveLength(20);
+  it("assigns stable numeric IDs to original blocks and physics materials", () => {
+    expect(BLOCKS).toHaveLength(26);
     expect(blockIdFromKey("grass")).toBe(BlockId.Grass);
     expect(blockIdFromKey("wool")).toBe(BlockId.Wool);
     expect(getBlockDefinition(BlockId.OakLog).texture.top).toBe("oak_log_2");

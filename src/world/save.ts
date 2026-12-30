@@ -51,7 +51,7 @@ export function createSaveV2(world: VoxelWorld): WorldSaveV2 {
     const blocks: SavedBlock[] = [];
     for (let index = 0; index < chunk.blocks.length; index += 1) {
       const id = chunk.blocks[index] as BlockId;
-      if (id !== BlockId.Air) blocks.push({ index, id });
+      if (id !== BlockId.Air && id !== BlockId.FlowingWater && id !== BlockId.FlowingLava) blocks.push({ index, id });
     }
     if (blocks.length > 0) chunks.push({ position: { x, y, z }, blocks });
   }
@@ -74,9 +74,10 @@ export function mergeDirtyChunks(
     const blocks: SavedBlock[] = [];
     for (let index = 0; index < chunk.blocks.length; index += 1) {
       const id = chunk.blocks[index] as BlockId;
-      if (id !== BlockId.Air) blocks.push({ index, id });
+      if (id !== BlockId.Air && id !== BlockId.FlowingWater && id !== BlockId.FlowingLava) blocks.push({ index, id });
     }
-    chunks.set(key, { position, blocks });
+    if (blocks.length) chunks.set(key, { position, blocks });
+    else chunks.delete(key);
   }
   return { version: SAVE_VERSION, generatorVersion: previous.generatorVersion, chunks: [...chunks.values()] };
 }
@@ -114,7 +115,7 @@ export function parseWorldSave(value: unknown): WorldSaveV2 {
       if (!isRecord(rawBlock)) throw new TypeError("Invalid block entry");
       const index = readInteger(rawBlock.index, "block index");
       const id = readInteger(rawBlock.id, "block ID");
-      if (index < 0 || index >= 16 * 16 * 64 || indices.has(index) || id <= BlockId.Air || id > BlockId.Wool) {
+      if (index < 0 || index >= 16 * 16 * 64 || indices.has(index) || id <= BlockId.Air || id > BlockId.Fire) {
         throw new TypeError("Invalid block entry");
       }
       indices.add(index);
