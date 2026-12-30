@@ -84,7 +84,7 @@ Rapier is lazy-loaded on the first rigid-body demonstration. The client caps dem
 
 Greedy meshing merges compatible faces only, retains per-block atlas repeats and leaves translucent faces individual. The shader uses an atlas gutter and nearest filtering. In a deterministic 4×3×2 solid block test, the visible quad count drops from 52 to six (88.46%). Actual CPU performance varies with chunk content and hardware. Run the benchmark for local measurements.
 
-The medium scope covers reusable foundations and basic effects. Accurate liquid surfaces, scientific thermal/fluid solvers, baked voxel lighting, general arbitrary mesh collision integration, multiplayer authority, and final interface work are not claimed complete. Hard physics work remains deferred.
+The medium scope covers reusable foundations and basic effects. Accurate liquid surfaces, scientific thermal/fluid solvers, baked voxel lighting, general arbitrary mesh collision integration, multiplayer authority, and final interface work are not claimed complete. The next stage is now documented in [Hard physics and geometry](PHYSICS_HARD.md). Its experimental models are isolated from the persistent voxel world.
 
 ## Validation
 

@@ -44,13 +44,26 @@ The client runs player movement at a fixed 60 Hz simulation step with bounded ca
 
 `src/physics/kinematics.ts` provides vector operations, mass and force integration, momentum, impulse, friction and energy helpers. `src/physics/environment.ts` provides basic angular, restitution and weather parameters. Rain and snow are visual particles; temperature is a configuration value. These helpers do not constitute a full rigid-body or thermal solver.
 
-`src/geometry/mesh.ts` builds indexed quads with normals, UVs and vertex colors and computes bounds. The chunk mesher uses it to emit exposed voxel faces by render layer. Geometry coordinates are local to the chunk. Greedy meshing is active in the chunk renderer. Advanced and experimental simulations remain future work.
+`src/geometry/mesh.ts` builds indexed quads with normals, UVs and vertex colors and computes bounds. The chunk mesher uses it to emit exposed voxel faces by render layer. Geometry coordinates are local to the chunk. Greedy meshing is active in the chunk renderer. Advanced and experimental models are available separately in the Hard physics labs.
 
 See [the foundation checklist](docs/PHYSICS_AND_MESH.md) for the scope and validation details.
 
 ## Medium physics
 
 The sandbox supports water and lava source flow, fluid movement, climbing, sliding, gliding, moving decks, conveyors, material traction, weather, fire, smoke and surface-dependent spatial sound. Rapier is lazy-loaded for rigid bodies, rolling, stacking, springs, hinges and lever demonstrations. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for the 60-system scope, controls, and limitations.
+
+## Hard physics and advanced geometry
+
+Six interactive Hard labs demonstrate advanced fluids, material constraints,
+thermal and terrain dynamics, optical/acoustic effects, gravity and circuits,
+and mesh simplification, LOD, skeletal animation, deformation and fracture.
+The existing spatial audio path now includes Doppler, voxel occlusion, echoes,
+reverberation and underwater filtering. Press **H** to cycle the experiments,
+**J** to interact and **F3** for their live numerical diagnostics.
+
+See [the 60-system Hard checklist](docs/PHYSICS_HARD.md) for implementation
+levels and limitations. Experimental simulations run in isolated transient
+labs; they are not yet production-grade or integrated into persistent terrain.
 
 ## Controls
 
@@ -68,6 +81,7 @@ The sandbox supports water and lava source flow, fluid movement, climbing, slidi
 | B / Shift+B | Spawn dynamic box / ball |
 | Alt+B / Ctrl+B | Spawn spring / lever demonstration |
 | P / Shift+P / X | Spawn moving deck / ramp / clear transient physics objects |
+| H / J | Cycle Hard physics lab / interact with active experiment |
 | Space / Shift | Fly up / down in Creative |
 | Left click | Break block |
 | Right click | Place selected block |
@@ -102,7 +116,7 @@ npm run benchmark
 
 Automated CI checks validate the code and unit tests. Manual browser gameplay regression testing and representative in-game performance measurements are still required before calling the engine migration complete.
 
-Historical pre-greedy CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71–1.17 ms per 16×64×16 chunk** (about **855–1,407 chunks/second**, depending on runner load). Individual runs used 428–704 samples with 1.10–1.45% relative margin of error. The medium-phase local benchmark measured 2.22 ms for the exposed-face path and 1.37 ms for the greedy path on the same sample (1.61× throughput). These CPU microbenchmarks do not measure browser FPS or full-world throughput.
+Historical pre-greedy CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71–1.17 ms per 16×64×16 chunk** (about **855–1,407 chunks/second**, depending on runner load). Individual runs used 428–704 samples with 1.10–1.45% relative margin of error. The medium-phase local benchmark measured 2.22 ms for the exposed-face path and 1.37 ms for the greedy path on the same sample (1.61× throughput). The Hard-phase local regression measured 2.58 ms and 1.82 ms respectively (1.42× throughput). These CPU microbenchmarks do not measure browser FPS or full-world throughput.
 
 ## Technology direction
 

@@ -11,7 +11,8 @@ import { ChunkRenderManager } from "./render/chunk-renderer";
 import { FixedClock } from "./physics/kinematics";
 import { createPlayer, stepPlayer, PLAYER } from "./physics/player";
 import { CameraMotion, cameraArmDistance, CameraInertia } from "./camera/motion";
-import { FluidSimulator } from "./physics/fluids";
+import { FluidSimulator,liquidOf } from "./physics/fluids";
+import type { HardLab } from "./physics/hard/lab";
 import type { MechanicsWorld } from "./physics/mechanics";
 import { MovingPlatform, RampSurface, sampleMovement, voxelAt } from "./physics/terrain";
 import { FireSimulator, WEATHER, cycleWeather, type WeatherKind } from "./physics/weather";
@@ -286,6 +287,7 @@ function updatePerformance(delta:number):void{
     `BLOCKS    ${blockCount.toLocaleString()}`,
     `CHUNKS    ${chunkRenderer.renderedChunkCount} rendered / ${voxelWorld.loadedChunkCount} stored`,
     `DISTANCE  ${renderDistance} chunks`,
+    ...(hardLab?[hardLab.status]:[]),
   ].join("\n");
   perfFrames=0;
   perfElapsed=0;
@@ -403,6 +405,23 @@ const platforms:{simulation:MovingPlatform;mesh:THREE.Mesh}[]=[];
 const ramps:{simulation:RampSurface;mesh:THREE.Mesh}[]=[];
 let physicsLoading=false;
 let physicsGeneration=0;
+let hardLab:HardLab|undefined,hardMode=-1,hardLoading=false;
+async function cycleHardLab():Promise<void>{
+  if(hardLoading)return;
+  hardLoading=true;const generation=physicsGeneration;
+  try{
+    const {HardLab,LAB_NAMES}=await import("./physics/hard/lab");
+    if(generation!==physicsGeneration)return;
+    hardLab?.dispose();hardLab=undefined;hardMode=(hardMode+1)%LAB_NAMES.length;
+    const forward=camera.getWorldDirection(new THREE.Vector3());forward.y=0;
+    if(forward.lengthSq()<.001)forward.set(0,0,-1);forward.normalize();
+    const origin=camera.position.clone().addScaledVector(forward,5.5);
+    origin.y=camera.position.y-1.4;
+    hardLab=new HardLab(scene,hardMode,origin,(p,velocity)=>audio.play("metal",p,velocity));
+    showToast("Physics lab · "+hardLab.name+" · J to interact");
+  }catch(error){console.error(error);showToast("Physics lab initialization failed");}
+  finally{hardLoading=false;}
+}
 const effectsGroup=new THREE.Group();scene.add(effectsGroup);
 const flameLight=new THREE.PointLight(0xffad44,0,8,2);scene.add(flameLight);
 const smokePositions=new Float32Array(32*3);
@@ -434,6 +453,7 @@ async function spawnRigid(kind:"box"|"ball"|"spring"|"lever"):Promise<void>{
 }
 function clearPhysicsObjects():void{
   physicsGeneration++;
+  hardLab?.dispose();hardLab=undefined;hardMode=-1;
   mechanics?.dispose();mechanics=undefined;
   for(const mesh of rigidVisuals.values()){mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();effectsGroup.remove(mesh);}
   rigidVisuals.clear();
@@ -485,6 +505,8 @@ window.addEventListener("keydown",event=>{
   if(event.code==="Space"&&!event.repeat&&controls.isLocked)jumpPressed=true;
   if(event.code==="KeyV"&&!event.repeat&&controls.isLocked){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
   if(event.code==="KeyM"&&!event.repeat&&controls.isLocked){reducedMotion=!reducedMotion;showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
+  if(event.code==="KeyH"&&!event.repeat&&controls.isLocked)void cycleHardLab();
+  if(event.code==="KeyJ"&&!event.repeat&&controls.isLocked&&hardLab){hardLab.action();showToast(hardLab.status);}
   if(event.code==="KeyT"&&!event.repeat&&controls.isLocked){weather=cycleWeather(weather);showToast("Weather · "+weather);}
   if(event.code==="KeyB"&&!event.repeat&&controls.isLocked)void spawnRigid(event.shiftKey?"ball":event.altKey?"spring":event.ctrlKey?"lever":"box");
   if(event.code==="KeyP"&&!event.repeat&&controls.isLocked&&event.shiftKey&&ramps.length<4){
@@ -600,6 +622,7 @@ function animate():void{
     const interpolation=simulationClock.advance(frameDelta,dt=>{
       previousEye.copy(playerState.position);
       physicsTicks++;
+      hardLab?.step(dt,playerState.position);
       if(physicsTicks%6===0)fluids.step();
       if(physicsTicks%60===0){
         fire.step(weather==="rain"||weather==="storm");
@@ -660,6 +683,7 @@ function animate():void{
   if(!reducedMotion&&!thirdPerson&&!playerState.grounded)renderCamera.position.y=THREE.MathUtils.clamp(inertial.y,camera.position.y-.12,camera.position.y+.12);
   for(const [entity,mesh] of rigidVisuals){mesh.position.copy(entity.body.translation());mesh.quaternion.copy(entity.body.rotation());}
   for(const {simulation,mesh} of platforms)mesh.position.copy(simulation.position);
+  audio.environment(playerState.velocity,liquidOf(voxelWorld.getBlock(voxelAt(camera.position)))==="water",p=>{const cell=voxelAt(p);return solidAt(cell.x,cell.y,cell.z);});
   audio.listener(camera.position,camera.getWorldDirection(lookDirection));
   renderCamera.quaternion.copy(camera.quaternion);
   const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD"));

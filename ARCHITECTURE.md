@@ -23,6 +23,15 @@ The fixed-step player simulation is independent of Three.js. The presentation la
 
 The fluid and fire simulators react to voxel changes and update through bounded tick budgets. Derived water/lava flow is regenerated from sources rather than persisted. Dynamic rigid bodies and joints run in a separately loaded Rapier world. The chunk renderer merges compatible voxel faces and repeats atlas textures. The player and presentation systems sample these local-world systems without introducing game-mode dependencies. See [the medium checklist](docs/PHYSICS_MEDIUM.md).
 
+## Hard runtime layers
+
+Pure numerical models in `src/physics/hard/` and `src/geometry/advanced.ts`
+remain independent of the renderer; `src/physics/hard/lab.ts` is the lazy-loaded
+presentation adapter. It runs one bounded lab on the fixed clock and disposes
+resources when switched or cleared. Voxel persistence is isolated from the labs.
+The Web Audio listener samples movement and voxel occlusion for advanced effects.
+See [the Hard checklist](docs/PHYSICS_HARD.md) for exact status.
+
 ## Milestones
 
 - [x] Browser client and interactive voxel island.
@@ -30,7 +39,8 @@ The fluid and fire simulators react to voxel changes and update through bounded 
 - [x] Fixed-step player movement, basic voxel collision and camera effects.
 - [x] Greedy meshing, source-based fluid flow and game-grade medium movement.
 - [x] Lazy-loaded Rapier rigid bodies, joints and moving platforms.
-- [ ] Advanced material simulation and full voxel lighting.
+- [x] Advanced physics/geometry models and isolated interactive labs.
+- [~] Advanced material simulation prototypes; full voxel lighting and destructive world integration remain planned.
 - [ ] Rust world core and deterministic generation tests.
 - [ ] C++ chunk meshing benchmark and WASM boundary.
 - [x] Local save/load and edit history.

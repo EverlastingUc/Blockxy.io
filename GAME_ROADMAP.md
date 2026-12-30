@@ -73,7 +73,7 @@ This section records what exists in the repository now. It is not a claim that t
 - [x] The chunk mesher is connected to the scene.
 - [ ] No online accounts, cloud saves, multiplayer, public world browser, or implemented achievement/profile backend yet.
 
-**Current reality:** Blockxy is an early playable Creative sandbox with chunk rendering, v2 saves, fixed-step player physics and integrated medium-grade fluids, traversal, weather, rigid-body demonstrations and greedy meshing. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for scope, controls and known limits. The next milestone is finishing core gameplay and eventually the interface. Multiplayer and advanced experimental physics remain planned.
+**Current reality:** Blockxy is an early playable Creative sandbox with chunk rendering, v2 saves, fixed-step player physics and integrated medium-grade fluids, traversal, weather, rigid-body demonstrations and greedy meshing. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for scope, controls and known limits. The next milestone is finishing core gameplay and eventually the interface. Six Hard physics and geometry labs and advanced spatial acoustics are implemented at model/prototype level. See [the Hard implementation checklist](docs/PHYSICS_HARD.md) for all 60 entries and their integration limits. Multiplayer and production-grade global simulation remain planned.
 
 ---
 
@@ -159,7 +159,7 @@ A structured mode built around authored objectives and community maps.
 - [x] Exposed-face meshing culls hidden block faces.
 - [x] Greedy meshing with repeating atlas coordinates for compatible opaque/cutout faces.
 - [~] Web Workers build chunk meshes; procedural world generation in workers remains planned.
-- [~] Render-distance setting is implemented; mesh LOD remains planned.
+- [~] Render-distance setting is implemented; distance-based LOD works in the geometry lab, while chunk LOD remains planned.
 - [x] Changed-chunk merging is implemented for local saves.
 
 ### World variety
