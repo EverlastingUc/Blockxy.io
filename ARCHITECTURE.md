@@ -15,12 +15,17 @@
 - Keep a working TypeScript fallback for every performance-critical WASM operation.
 - Do not couple world simulation to Three.js objects.
 
-## Planned milestones
+## Physics and geometry
 
-- [x] Browser client and first interactive voxel island.
-- [ ] Chunk-based world storage and rendering.
-- [ ] Player collision, gravity, and terrain interaction.
+The fixed-step player simulation is independent of Three.js. The presentation layer supplies input and a voxel collision query, then copies the resulting eye position into the camera. Camera effects operate on a separate render camera. The geometry builder supplies indexed quad attributes to the chunk mesher. See [the foundation checklist](docs/PHYSICS_AND_MESH.md).
+
+## Milestones
+
+- [x] Browser client and interactive voxel island.
+- [x] Chunk storage, exposed-face meshing and chunk rendering.
+- [x] Fixed-step player movement, basic voxel collision and camera effects.
+- [ ] Greedy meshing, fluid flow and advanced material simulation.
 - [ ] Rust world core and deterministic generation tests.
 - [ ] C++ chunk meshing benchmark and WASM boundary.
-- [ ] Save/load and world settings.
+- [x] Local save/load and edit history.
 - [ ] Multiplayer architecture and authoritative server simulation.

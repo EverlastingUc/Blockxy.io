@@ -56,3 +56,5 @@ h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.06em;margin:0}
 #inventory-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.inventory-filter{padding:8px 11px;background:#ffffff0d;border:1px solid #ffffff20;color:#aebfba;font:10px 'DM Mono',monospace;letter-spacing:.04em}.inventory-filter:hover,.inventory-filter.selected{background:#c5ed8320;border-color:#c5ed83;color:#d8ff9a}.inventory-swatch{background-size:cover;background-position:center;background-color:var(--block-color)}.slot-texture{background-size:cover;background-position:center}
 
 #perf-overlay{position:absolute;top:88px;left:16px;z-index:3;padding:9px 11px;background:#101820d9;border:1px solid #ffffff30;color:#d9e8df;font:10px/1.8 'DM Mono',monospace;letter-spacing:.04em;white-space:pre;pointer-events:none;text-align:left}
+
+.health-label:not([hidden]) { position: absolute; top: 56px; left: 18px; color: #fff; font: 600 14px system-ui; text-shadow: 0 1px 3px #000; pointer-events: none; }

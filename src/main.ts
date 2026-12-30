@@ -8,6 +8,10 @@ import { chunkKey, chunkOrigin, voxelToChunk, type ChunkPosition } from "./world
 import { createSaveV2, mergeDirtyChunks, parseWorldSave, restoreWorld, type WorldSaveV2 } from "./world/save";
 import { createTextureAtlas } from "./render/atlas-builder";
 import { ChunkRenderManager } from "./render/chunk-renderer";
+import { FixedClock } from "./physics/kinematics";
+import { createPlayer, stepPlayer, PLAYER } from "./physics/player";
+import { CameraMotion, cameraArmDistance } from "./camera/motion";
+import { nextWeather, DEFAULT_ENVIRONMENT } from "./physics/environment";
 
 type BlockKind =
   | "grass" | "dirt" | "stone" | "cobblestone" | "bedrock"
@@ -269,6 +273,7 @@ const inventoryFilters=document.querySelector<HTMLElement>("#inventory-filters")
 let activeCategory="All";
 const selectedName=document.querySelector<HTMLElement>("#selected-name")!;
 const modeLabel=document.querySelector<HTMLElement>("#mode-label")!;
+const healthLabel=document.querySelector<HTMLElement>("#health-label")!;
 const slotElements:HTMLElement[]=[];
 function selectBlock(index:number):void{
   selected=(index+blocks.length)%blocks.length;
@@ -348,18 +353,41 @@ controls.addEventListener("unlock",()=>{
 });
 
 const keys=new Set<string>();
-const playerRadius=.3,eyeHeight=1.62;
-let velocityY=0,grounded=false;
-function collidesAt(position:THREE.Vector3):boolean{
-  const minX=Math.floor(position.x-playerRadius+.5),maxX=Math.floor(position.x+playerRadius+.5);
-  const minY=Math.floor(position.y-eyeHeight+.5),maxY=Math.floor(position.y+.1+.5);
-  const minZ=Math.floor(position.z-playerRadius+.5),maxZ=Math.floor(position.z+playerRadius+.5);
-  for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++)for(let z=minZ;z<=maxZ;z++){
-    const id = voxelWorld.getBlock({ x, y, z });
-    if(id !== BlockId.Air && getBlockDefinition(id).collidable)return true;
-  }
-  return false;
+const simulationClock=new FixedClock();
+const playerState=createPlayer(camera.position);
+const cameraMotion=new CameraMotion();
+const renderCamera=camera.clone();
+let jumpPressed=false, thirdPerson=false, reducedMotion=false;
+let landingEffect=0;
+const environment={ ...DEFAULT_ENVIRONMENT };
+const solidAt=(x:number,y:number,z:number):boolean=>{
+  const id=voxelWorld.getBlock({x,y,z});
+  return id!==BlockId.Air && getBlockDefinition(id).collidable;
+};
+const avatar=new THREE.Group();
+const avatarBody=new THREE.Mesh(new THREE.BoxGeometry(.55,.95,.32),new THREE.MeshLambertMaterial({color:0x417bc0}));
+avatarBody.position.y=.94;
+const avatarLimbs=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,.48,.22),new THREE.MeshLambertMaterial({color:0x354d78}),4);
+const limbMatrix=new THREE.Matrix4();
+for(const [i,pos] of [[0,[-.15,.24,0]],[1,[.15,.24,0]],[2,[-.39,.94,0]],[3,[.39,.94,0]]] as const){
+  limbMatrix.makeTranslation(pos[0],pos[1],pos[2]);avatarLimbs.setMatrixAt(i,limbMatrix);
 }
+avatarLimbs.instanceMatrix.needsUpdate=true;
+const avatarHead=new THREE.Mesh(new THREE.BoxGeometry(.44,.44,.44),new THREE.MeshLambertMaterial({color:0xdcb28e}));
+avatarHead.position.y=1.59;
+avatar.add(avatarBody,avatarHead,avatarLimbs);
+scene.add(avatar);
+const particleCount=600;
+const particlePositions=new Float32Array(particleCount*3);
+for(let i=0;i<particleCount;i++){
+  particlePositions[i*3]=(Math.random()-.5)*30;
+  particlePositions[i*3+1]=Math.random()*18;
+  particlePositions[i*3+2]=(Math.random()-.5)*30;
+}
+const weatherGeometry=new THREE.BufferGeometry();
+weatherGeometry.setAttribute("position",new THREE.BufferAttribute(particlePositions,3));
+const weatherParticles=new THREE.Points(weatherGeometry,new THREE.PointsMaterial({color:0xffffff,size:.055,transparent:true,opacity:.75,depthWrite:false}));
+scene.add(weatherParticles);
 function updateMode():void{
   modeLabel.textContent=creativeMode?"CREATIVE":"SURVIVAL";
   modeLabel.classList.toggle("creative",creativeMode);
@@ -372,9 +400,13 @@ function updateSelectedDisplay():void{
 window.addEventListener("keydown",event=>{
   if(["Space","ArrowUp","ArrowDown"].includes(event.code))event.preventDefault();
   keys.add(event.code);
+  if(event.code==="Space"&&!event.repeat&&controls.isLocked)jumpPressed=true;
+  if(event.code==="KeyV"&&!event.repeat&&controls.isLocked){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
+  if(event.code==="KeyM"&&!event.repeat&&controls.isLocked){reducedMotion=!reducedMotion;showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
+  if(event.code==="KeyT"&&!event.repeat&&controls.isLocked){environment.precipitation=nextWeather(environment.precipitation);showToast("Weather · "+environment.precipitation);}
   if(event.code==="KeyE"&&!event.repeat){if(inventoryOpen)closeInventory();else if(controls.isLocked)openInventory();}
   if(event.code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
-  if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;velocityY=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
+  if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
   if(event.code==="F3"){event.preventDefault();perfOverlay.classList.toggle("hidden");perfFrames=0;perfElapsed=0;}
   if(event.code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
   if(event.code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
@@ -385,7 +417,7 @@ window.addEventListener("keydown",event=>{
   if(/^Digit[1-9]$/.test(event.code))chooseHotbarSlot(Number(event.code.slice(5))-1);
 });
 window.addEventListener("keyup",event=>keys.delete(event.code));
-window.addEventListener("blur",()=>keys.clear());
+window.addEventListener("blur",()=>{keys.clear();jumpPressed=false;simulationClock.reset();});
 window.addEventListener("wheel",event=>{
   if(!controls.isLocked)return;
   chooseHotbarSlot(selectedSlot+(event.deltaY>0?1:-1));
@@ -459,37 +491,69 @@ window.addEventListener("pagehide",()=>{
   try{persistWorld();}catch{/* Browser storage may be unavailable. */}
 });
 const clock=new THREE.Clock();
+const cameraArm=new THREE.Vector3();
+const localOffset=new THREE.Vector3();
 function animate():void{
   requestAnimationFrame(animate);
   const frameDelta=clock.getDelta();
   const delta=Math.min(frameDelta,.05);
   if(controls.isLocked&&!inventoryOpen){
-    const speed=(keys.has("ControlLeft")?13:creativeMode?8:5)*delta;
-    const oldX=camera.position.x,oldZ=camera.position.z;
-    if(keys.has("KeyW"))controls.moveForward(speed);
-    if(keys.has("KeyS"))controls.moveForward(-speed);
-    if(keys.has("KeyA"))controls.moveRight(-speed);
-    if(keys.has("KeyD"))controls.moveRight(speed);
-    if(creativeMode){
-      if(keys.has("Space"))camera.position.y+=speed;
-      if(keys.has("ShiftLeft")||keys.has("ShiftRight"))camera.position.y-=speed;
-      velocityY=0;
-    }else{
-      if(collidesAt(camera.position)){camera.position.x=oldX;camera.position.z=oldZ;}
-      if(keys.has("Space")&&grounded){velocityY=8;grounded=false;}
-      velocityY-=22*delta;
-      camera.position.y+=velocityY*delta;
-      if(collidesAt(camera.position)){
-        camera.position.y-=velocityY*delta;
-        if(velocityY<0)grounded=true;
-        velocityY=0;
-      }else grounded=false;
-    }
-    camera.position.y=THREE.MathUtils.clamp(camera.position.y,-24,100);
+    simulationClock.advance(frameDelta,dt=>{
+      stepPlayer(playerState,{
+        forward:Number(keys.has("KeyW"))-Number(keys.has("KeyS")),
+        right:Number(keys.has("KeyD"))-Number(keys.has("KeyA")),
+        vertical:Number(keys.has("Space"))-Number(keys.has("ShiftLeft")||keys.has("ShiftRight")),
+        yaw:camera.rotation.y,sprint:keys.has("ControlLeft")||keys.has("ControlRight"),
+        jumpPressed,flying:creativeMode,
+        stance:keys.has("KeyC")?"crawling":keys.has("ShiftLeft")||keys.has("ShiftRight")?"crouching":"standing",
+      },dt,solidAt);
+      if(playerState.landingSpeed>0)landingEffect=Math.min(.08,playerState.landingSpeed*.003);
+      jumpPressed=false;
+    });
+    camera.position.copy(playerState.position);
+  }else{
+    simulationClock.reset();
+    jumpPressed=false;
   }
-  chunkRenderer.updateAroundPlayer(camera.position,4);
+  renderCamera.position.copy(camera.position);
+  renderCamera.quaternion.copy(camera.quaternion);
+  const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD"));
+  const sprint=keys.has("ControlLeft")||keys.has("ControlRight");
+  const effects=cameraMotion.update(delta,controls.isLocked?moving*PLAYER.walkSpeed:0,playerState.grounded&&!creativeMode,sprint);
+  renderCamera.fov=reducedMotion?75:effects.fov;
+  renderCamera.aspect=camera.aspect;
+  renderCamera.updateProjectionMatrix();
+  avatar.visible=thirdPerson;
+  avatar.position.set(camera.position.x,camera.position.y-playerState.eyeHeight,camera.position.z);
+  avatar.rotation.y=camera.rotation.y;
+  if(thirdPerson){
+    cameraArm.set(0,0,1).applyQuaternion(camera.quaternion);
+    const distance=cameraArmDistance(camera.position,cameraArm,4,solidAt);
+    renderCamera.position.addScaledVector(cameraArm,distance);
+  }else if(!reducedMotion){
+    localOffset.set(effects.offset.x,effects.offset.y,effects.offset.z).applyQuaternion(camera.quaternion);
+    renderCamera.position.add(localOffset);
+    renderCamera.position.y-=landingEffect;
+    renderCamera.rotateZ(effects.roll);
+  }
+  healthLabel.hidden=creativeMode;
+  healthLabel.textContent="Health · "+Math.ceil(playerState.health)+" / 100";
+  if(!reducedMotion&&!thirdPerson)renderCamera.rotateZ(landingEffect*Math.sin(landingEffect*90));
+  landingEffect*=Math.exp(-12*delta);
+  weatherParticles.visible=environment.precipitation!=="clear";
+  if(weatherParticles.visible){
+    const fallSpeed=environment.precipitation==="rain"?12:2;
+    weatherParticles.material.size=environment.precipitation==="rain"?.035:.09;
+    for(let i=0;i<particleCount;i++){
+      const j=i*3+1;
+      particlePositions[j]=(particlePositions[j]-fallSpeed*delta+18)%18;
+    }
+    weatherGeometry.attributes.position.needsUpdate=true;
+    weatherParticles.position.set(camera.position.x,camera.position.y-8,camera.position.z);
+  }
+  chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
   updatePerformance(frameDelta);
-  renderer.render(scene,camera);
+  renderer.render(scene,renderCamera);
 }
 updateMode();
 animate();

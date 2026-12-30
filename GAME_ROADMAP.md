@@ -70,7 +70,7 @@ This section records what exists in the repository now. It is not a claim that t
 - [~] Rust and C++ project scaffolds exist.
 - [ ] Rust is not yet integrated into the browser runtime.
 - [ ] C++/WASM is not yet integrated into the browser runtime.
-- [ ] The current renderer creates a mesh per block. The new chunk mesher is not yet connected to the scene.
+- [x] The chunk mesher is connected to the scene.
 - [ ] No online accounts, cloud saves, multiplayer, public world browser, or implemented achievement/profile backend yet.
 
 **Current reality:** Blockxy remains an early playable Creative sandbox prototype. New TypeScript world-core modules now cover numeric block IDs, chunk storage, coordinates, exposed-face meshing, dirty tracking, streaming calculations, versioned save conversion, and edit history. These modules are not yet integrated into the existing playable scene. The live renderer still creates one mesh per block, and the live save path still uses v1. The next milestone is integration and end-to-end verification—not claiming the scalable engine is already running.

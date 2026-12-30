@@ -1,5 +1,6 @@
 import { getBlockDefinition, BlockId, type BlockFace, type RenderLayer } from "../world/registry";
 import { CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH } from "../world/registry";
+import { appendQuad, createGeometry, type GeometryArrays } from "../geometry/mesh";
 import { atlasUv, textureForFace, type TextureAtlasLayout } from "./atlas";
 
 export interface MeshBuffers {
@@ -30,18 +31,8 @@ const FACES: readonly Face[] = [
   { direction: [0, 0, -1], normal: [0, 0, -1], vertices: [[0,0,0],[0,1,0],[1,1,0],[1,0,0]], textureFace: "back" },
 ];
 
-interface LayerBuilder {
-  positions: number[];
-  normals: number[];
-  uvs: number[];
-  colors: number[];
-  indices: number[];
-  faces: number;
-}
-
-function createBuilder(): LayerBuilder {
-  return { positions: [], normals: [], uvs: [], colors: [], indices: [], faces: 0 };
-}
+type LayerBuilder = GeometryArrays;
+const createBuilder = createGeometry;
 
 function visibleFace(current: BlockId, neighbour: BlockId): boolean {
   if (neighbour === BlockId.Air) return true;
@@ -79,16 +70,7 @@ export function buildChunkMesh(
           const tile = atlas.get(textureForFace(definition, face.textureFace));
           if (!tile) throw new Error(`Missing atlas tile: ${textureForFace(definition, face.textureFace)}`);
           const uv = atlasUv(tile);
-          const base = builder.positions.length / 3;
-
-          for (const vertex of face.vertices) {
-            builder.positions.push(x + vertex[0], y + vertex[1], z + vertex[2]);
-            builder.normals.push(...face.normal);
-            builder.colors.push(1, 1, 1, definition.opacity ?? 1);
-          }
-          for (const coordinate of uv) builder.uvs.push(coordinate);
-          builder.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-          builder.faces += 1;
+          appendQuad(builder, face.vertices, face.normal, uv, { x, y, z }, definition.opacity ?? 1);
         }
       }
     }

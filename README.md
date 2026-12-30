@@ -32,11 +32,21 @@ The repository also contains bounded selection, fill, replace, copy, paste, and 
 ## Run locally
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open the local URL printed by Vite.
+
+## Physics and geometry foundation
+
+The client runs player movement at a fixed 60 Hz simulation step with bounded catch-up. Horizontal acceleration, deceleration, normalized input, gravity, terminal speed, jump buffering, coyote time and voxel collision are implemented in `src/physics/player.ts`. Creative flight bypasses collisions. Camera bob, roll and sprint FOV are visual effects and do not change collision state.
+
+`src/physics/kinematics.ts` provides vector operations, mass and force integration, momentum, impulse, friction and energy helpers. `src/physics/environment.ts` provides basic angular, restitution and weather parameters. Rain and snow are visual particles; temperature is a configuration value. These helpers do not constitute a full rigid-body or thermal solver.
+
+`src/geometry/mesh.ts` builds indexed quads with normals, UVs and vertex colors and computes bounds. The chunk mesher uses it to emit exposed voxel faces by render layer. Geometry coordinates are local to the chunk. Greedy meshing and advanced simulations remain future work.
+
+See [the foundation checklist](docs/PHYSICS_AND_MESH.md) for the scope and validation details.
 
 ## Controls
 
@@ -44,6 +54,11 @@ Open the local URL printed by Vite.
 |---|---|
 | WASD | Move |
 | Mouse | Look around |
+| Ctrl + WASD | Sprint |
+| Shift / C in Survival | Crouch / crawl |
+| V | Toggle first/third-person camera |
+| M | Toggle reduced camera motion |
+| T | Cycle clear/rain/snow weather |
 | Space / Shift | Fly up / down in Creative |
 | Left click | Break block |
 | Right click | Place selected block |
