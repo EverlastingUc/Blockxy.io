@@ -1,0 +1,40 @@
+.settings-dialog{width:min(900px,calc(100vw - 24px));max-height:90dvh;padding:20px;border:1px solid #a6c5d5;border-radius:14px;background:#f5fbff;color:#24435a;box-shadow:0 12px 40px #24435a35;font:14px system-ui,sans-serif}
+.settings-dialog::backdrop{background:#6489a355}
+.settings-dialog header,.settings-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.settings-dialog h2{font-size:26px}
+.settings-dialog button,.settings-dialog select,.settings-search{border:1px solid #a6c5d5;border-radius:7px;background:#e3f1f8;color:#24435a;padding:9px;font:600 13px system-ui,sans-serif;letter-spacing:0}
+.settings-dialog button:focus-visible,.settings-dialog input:focus-visible,.settings-dialog select:focus-visible{outline:3px solid #337ca8;outline-offset:2px}
+.settings-search{width:100%;margin:15px 0;background:white}
+.settings-body{display:grid;grid-template-columns:145px minmax(0,1fr);gap:16px}
+.settings-body nav{display:flex;flex-direction:column;gap:6px}
+.settings-body nav button{text-align:left}
+.settings-body nav button[aria-pressed=true],.settings-dialog [data-action=apply]{background:#256b90;color:white}
+.settings-fields{height:min(48dvh,470px);overflow:auto;padding:0 8px 4px;scrollbar-gutter:stable}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #c9dce8}
+.settings-row label{font-weight:650;display:block}
+.settings-row small{display:block;color:#526d7f;margin-top:4px;font-size:12px}
+.settings-range{display:flex;align-items:center;gap:5px;flex:0 1 245px}
+.settings-range input{width:100%;min-width:45px;accent-color:#256b90}
+.settings-range output{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.settings-row input[type=checkbox]{width:20px;height:20px;accent-color:#256b90}
+.settings-status{min-height:1em;color:#526d7f;font-size:12px}
+#pause-settings{margin-top:12px;padding:12px 20px;color:white;background:#ffffff12;border:1px solid #ffffff55;border-radius:8px}
+#crosshair{width:var(--aim-size,18px);height:var(--aim-size,18px);opacity:var(--aim-opacity,1)}
+#crosshair:before,#crosshair:after{background:var(--aim-color,#fff)}
+#crosshair:before{width:var(--aim-thickness,2px);height:100%;left:50%;top:0;transform:translateX(-50%)}
+#crosshair:after{height:var(--aim-thickness,2px);width:100%;top:50%;left:0;transform:translateY(-50%)}
+#crosshair[data-shape=dot]:before{width:35%;height:35%;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+#crosshair[data-shape=ring]:before{width:100%;height:100%;box-sizing:border-box;border:var(--aim-thickness,2px) solid var(--aim-color,#fff);background:none;left:0;top:0;transform:none;border-radius:50%}
+#crosshair[data-shape=dot]:after,#crosshair[data-shape=ring]:after{display:none}
+#hud{opacity:var(--hud-opacity,1)}
+#hotbar{transform:translateX(-50%) scale(var(--hotbar-scale,1));transform-origin:bottom center}
+#selected-name{bottom:calc(112px * var(--hotbar-scale,1))}
+#quick-stats{position:absolute;top:100px;right:14px;background:#101820d9;padding:8px;color:white;white-space:pre;font:12px/1.5 system-ui,sans-serif}
+#hud .help,#hud #selected-name,#hud .mode-label,#hud #quick-stats{font-size:calc(11px * var(--ui-scale,1) * var(--text-scale,1))}
+#hud .touch-pad button{font-size:calc(12px * var(--ui-scale,1) * var(--text-scale,1));min-width:calc(42px * var(--ui-scale,1));min-height:calc(42px * var(--ui-scale,1))}
+body.settings-large .settings-row label{font-size:17px}body.settings-large .settings-row small{font-size:14px}
+body.settings-contrast .settings-dialog,body.settings-contrast .block-menu{background:#fff;color:#102b3e}
+body.settings-contrast .settings-row,body.settings-contrast .settings-dialog button{border-color:#24435a}
+body.settings-contrast #hud .slot{border-color:white}
+body.settings-reduced .block-menu *,body.settings-reduced .settings-dialog *{transition:none!important;animation:none!important}
+@media(max-width:600px){.settings-dialog{padding:12px}.settings-body{grid-template-columns:1fr;gap:10px}.settings-body nav{flex-direction:row;overflow:auto}.settings-body nav button{white-space:nowrap}.settings-fields{height:46dvh}.settings-row{align-items:flex-start;flex-wrap:wrap}.settings-range{flex:1 1 100%}.settings-dialog footer{gap:5px}.settings-dialog footer button{flex:1}}

@@ -72,6 +72,14 @@ export class ChunkRenderManager {
   }
   private disposed = false;
   private generation=0;
+  private ambientOcclusion = true;
+
+  setAmbientOcclusion(enabled: boolean): void {
+    if (this.ambientOcclusion === enabled) return;
+    this.ambientOcclusion = enabled;
+    this.clear();
+  }
+
   private lastCenterKey = "";
   private lastRenderDistance = 0;
 
@@ -167,7 +175,7 @@ export class ChunkRenderManager {
     this.pendingRevisions.set(key, revision);
     const padded = createPaddedChunk(this.world, position);
     // Far chunks use uniform corner shading to merge coplanar runs. Vertex positions stay on the same voxel lattice.
-    if(Math.hypot(position.x-this.center.x,position.z-this.center.z)>3)padded[0]|=2048;
+    if(!this.ambientOcclusion||Math.hypot(position.x-this.center.x,position.z-this.center.z)>3)padded[0]|=2048;
     const origin = chunkOrigin(position);
     let mesh: ChunkMesh;
     try {

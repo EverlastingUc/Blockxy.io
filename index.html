@@ -48,15 +48,12 @@
               <div class="seed-controls"><label for="world-seed">World seed</label><div class="seed-row"><input id="world-seed" maxlength="128" autocomplete="off" spellcheck="false" /><button id="random-seed" type="button">Random</button></div></div>
               <button id="play-button" type="button">Play world <span>→</span></button>
             </div>
-            <div id="settings-options" hidden>
-              <label for="menu-distance">Render distance</label>
-              <div class="setting-row"><input id="menu-distance" type="range" min="1" max="12" step="1" /><output id="distance-value"></output></div>
-            </div>
           </dialog>
         </section>
         <section id="hud" class="hidden">
           <div id="mode-label" class="mode-label">CREATIVE</div>
           <div id="health-label" class="health-label" hidden></div>
+          <div id="quick-stats" hidden></div>
           <div id="perf-overlay" class="hidden" aria-live="off"></div>
           <div id="selected-name">Grass Block</div>
           <div id="hotbar"></div>
@@ -76,6 +73,7 @@
           <div class="eyebrow">WORLD PAUSED</div>
           <h2>Ready to build?</h2>
           <button id="resume-button">RESUME WORLD <span>→</span></button>
+          <button id="pause-settings" type="button">Settings</button>
           <button id="return-menu-button" type="button">Main menu</button>
           <div class="controls-note">PRESS E TO OPEN YOUR BLOCK INVENTORY</div>
         </section>

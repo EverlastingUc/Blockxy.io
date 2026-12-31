@@ -1,3 +1,5 @@
+import { mountSettings } from "./settings/panel";
+import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
@@ -7,6 +9,7 @@ import {Peer} from "./world/peer";
 import * as THREE from "three";
 import { PointerLockControls } from "three/examples/jsm/controls/PointerLockControls.js";
 import "./style.css";
+import "./settings/settings.css";
 import { BlockId, blockIdFromKey, getBlockDefinition } from "./world/registry";
 import { VoxelWorld } from "./world/world";
 import { BlockHistory } from "./world/history";
@@ -92,7 +95,14 @@ scene.environment=reflectionCube;scene.environmentIntensity=.25;
 
 
 const controls = new PointerLockControls(camera, renderer.domElement);
-controls.pointerSpeed = 0.8;
+// The capture listener owns locked look motion so independent axes and inversion
+// do not depend on private PointerLockControls methods.
+document.addEventListener("mousemove",event=>{
+  if(!controls.isLocked)return;
+  event.stopImmediatePropagation();
+  camera.rotation.y-=event.movementX*.002*preferences.sensitivity/100*preferences.horizontal/100;
+  camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-event.movementY*.002*preferences.sensitivity/100*preferences.vertical/100*(preferences.invertY?-1:1),-Math.PI/2,Math.PI/2);
+},true);
 scene.add(new THREE.HemisphereLight(0xe5f6ff, 0x65724c, 2));
 const sun = new THREE.DirectionalLight(0xfff0d5, 2.4);
 sun.position.set(-24, 38, 18);
@@ -119,13 +129,8 @@ voxelWorld.roof=(x,z,y)=>currentTerrain.covered(x,z,y);
 voxelWorld.onChange(({position})=>{if(position.y>=64)voxelWorld.invalidate({...position,y:0});});
 let terrainStream=new TerrainStream(voxelWorld,currentTerrain);
 const blockHistory=new BlockHistory(voxelWorld);
-let renderDistance=4;
-mountMenu({
-  getDistance: () => renderDistance,
-  setDistance: distance => {
-    renderDistance = Math.max(1, Math.min(12, Math.round(distance)));
-  },
-});
+let preferences=loadPreferences({getItem:key=>stored(key)});
+let renderDistance=preferences.renderDistance;
 
 const quality=new Quality(),runtime=new Runtime(voxelWorld);
 const online=new URLSearchParams(location.search).get("room")==="local";
@@ -277,11 +282,11 @@ function addBlock(x:number,y:number,z:number,kind:BlockKind):void{
   if(!creativeMode&&!runtime.take(id)){showToast("Collect this material first");return;}
   if(creativeMode)blockHistory.edit(position,id);else voxelWorld.setBlock(position,id);
   runtime.rotate(position,((Math.round(camera.rotation.y/(Math.PI/2))%4)+4)%4);
-  audio.play(surfaceSound(id),position);chunkRenderer.rebuildDirty();
+  audio.play(surfaceSound(id),position,undefined,"placement");chunkRenderer.rebuildDirty();
 }
 function removeBlock(position:{x:number;y:number;z:number}):void{
   if(voxelWorld.getBlock(position)===BlockId.Air)return;
-  audio.play(surfaceSound(voxelWorld.getBlock(position)),position);blockHistory.edit(position,BlockId.Air);chunkRenderer.rebuildDirty();
+  audio.play(surfaceSound(voxelWorld.getBlock(position)),position,undefined,"breaking");blockHistory.edit(position,BlockId.Air);chunkRenderer.rebuildDirty();
 }
 terrainStream.update(camera.position,renderDistance,6);
 chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
@@ -443,13 +448,16 @@ controls.addEventListener("lock",()=>{
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
-controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();keys.clear();
+controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();keys.clear();sprintLatched=false;crouchLatched=false;
   if(inventoryOpen)return;
   if(welcome.classList.contains("hidden"))pause.classList.remove("hidden");
   crosshair.style.display="none";
 });
 
 const keys=new Set<string>();
+let sprintLatched=false,crouchLatched=false;
+const sprintActive=()=>preferences.sprintToggle?sprintLatched:keys.has("ControlLeft")||keys.has("ControlRight");
+const crouchActive=()=>preferences.crouchToggle?crouchLatched:keys.has("ShiftLeft")||keys.has("ShiftRight");
 const touch=matchMedia("(pointer: coarse)").matches;
 let touchPlaying=false;
 function playing(){return touch?touchPlaying:controls.isLocked;}
@@ -481,8 +489,8 @@ if(touch){
   canvas.onpointerdown=e=>{if(playing()){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};}};
   canvas.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId||!playing())return;
-    camera.rotation.y-=(e.clientX-drag.x)*.005;
-    camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-(e.clientY-drag.y)*.005,-1.55,1.55);
+    camera.rotation.y-=(e.clientX-drag.x)*.005*preferences.sensitivity/80*preferences.horizontal/100;
+    camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-(e.clientY-drag.y)*.005*preferences.sensitivity/80*preferences.vertical/100*(preferences.invertY?-1:1),-1.55,1.55);
     drag.x=e.clientX;drag.y=e.clientY;
   };
   canvas.onlostpointercapture=()=>{drag=undefined;};
@@ -602,7 +610,7 @@ function updateSelectedDisplay():void{
   slotElements.forEach((slot,i)=>slot.classList.toggle("active",i===selectedSlot));
 }
 window.addEventListener("keydown",event=>{
-  if(!welcome.classList.contains("hidden"))return;
+  if(!welcome.classList.contains("hidden")||settingsPanel.isOpen())return;
   if(event.target instanceof HTMLInputElement)return;
   if(["Space","ArrowUp","ArrowDown"].includes(event.code))event.preventDefault();
   if(online&&["KeyG","KeyB","KeyH","KeyP","KeyJ","KeyZ","KeyY","KeyL","KeyF"].includes(event.code))return;
@@ -622,9 +630,13 @@ window.addEventListener("keydown",event=>{
   }
   if(event.code==="KeyF"&&!event.repeat&&playing()){const hit=aimTarget();if(hit&&runtime.rotate(hit.position))showToast("Conveyor rotated");}
   keys.add(event.code);
+  if(playing()&&!event.repeat){
+    if(preferences.sprintToggle&&(event.code==="ControlLeft"||event.code==="ControlRight"))sprintLatched=!sprintLatched;
+    if(!creativeMode&&preferences.crouchToggle&&(event.code==="ShiftLeft"||event.code==="ShiftRight"))crouchLatched=!crouchLatched;
+  }
   if(event.code==="Space"&&!event.repeat&&playing())jumpPressed=true;
   if(event.code==="KeyV"&&!event.repeat&&playing()){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
-  if(event.code==="KeyM"&&!event.repeat&&playing()){reducedMotion=!reducedMotion;showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
+  if(event.code==="KeyM"&&!event.repeat&&playing()){preferences.reducedMotion=!preferences.reducedMotion;applyPreferences(preferences);savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
   if(event.code==="KeyH"&&!event.repeat&&playing())void cycleHardLab();
   if(event.code==="KeyJ"&&!event.repeat&&playing()&&hardLab){hardLab.action();showToast(hardLab.status);}
   if(event.code==="KeyT"&&!event.repeat&&playing()){weather=cycleWeather(weather);showToast("Weather · "+weather);}
@@ -646,10 +658,10 @@ window.addEventListener("keydown",event=>{
   if(event.code==="KeyX"&&!event.repeat&&playing()&&!physicsLoading)clearPhysicsObjects();
   if(event.code==="KeyE"&&!event.repeat){if(inventoryOpen)closeInventory();else if(playing())openInventory();}
   if(event.code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
-  if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;blockHistory.clear();runtime.cancel();mining=false;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
+  if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;sprintLatched=false;crouchLatched=false;blockHistory.clear();runtime.cancel();mining=false;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
   if(event.code==="F3"){event.preventDefault();perfOverlay.classList.toggle("hidden");perfFrames=0;perfElapsed=0;}
-  if(event.code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
-  if(event.code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
+  if(event.code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
+  if(event.code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
   if(event.code==="KeyS"&&event.ctrlKey){event.preventDefault();saveWorld();}
   if(event.code==="KeyL"&&event.ctrlKey){event.preventDefault();loadWorld();}
   if(creativeMode&&event.code==="KeyZ"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.undo();if(change){chunkRenderer.rebuildDirty();showToast("Undo");}}
@@ -657,7 +669,7 @@ window.addEventListener("keydown",event=>{
   if(/^Digit[1-9]$/.test(event.code))chooseHotbarSlot(Number(event.code.slice(5))-1);
 });
 window.addEventListener("keyup",event=>keys.delete(event.code));
-window.addEventListener("blur",()=>{keys.clear();jumpPressed=false;simulationClock.reset();});
+window.addEventListener("blur",()=>{keys.clear();sprintLatched=false;crouchLatched=false;jumpPressed=false;simulationClock.reset();});
 window.addEventListener("wheel",event=>{
   if(!playing())return;
   chooseHotbarSlot(selectedSlot+(event.deltaY>0?1:-1));
@@ -742,7 +754,7 @@ function animate():void{
       runtime.step(dt,playerState.position,!creativeMode);
       if(mining&&!creativeMode){
         const hit=aimTarget();if(!hit)runtime.cancel();
-        else{const id=voxelWorld.getBlock(hit.position);if(runtime.mine(hit.position,dt))audio.play(surfaceSound(id),hit.position);}
+        else{const id=voxelWorld.getBlock(hit.position);if(runtime.mine(hit.position,dt))audio.play(surfaceSound(id),hit.position,undefined,"breaking");}
       }
       if(playerState.health<=0||playerState.position.y< -60){Object.assign(playerState,createPlayer(spawnPosition()));previousEye.copy(playerState.position);cameraInertia.reset();showToast("Respawned");}
 
@@ -752,7 +764,7 @@ function animate():void{
         const eye=voxelAt(playerState.position);
         for(let i=0;i<3;i++){
           const p={x:eye.x+Math.floor(Math.random()*17)-8,y:eye.y-2,z:eye.z+Math.floor(Math.random()*17)-8};
-          if(voxelWorld.getBlock(p)===BlockId.Water){audio.play("water",p);break;}
+          if(voxelWorld.getBlock(p)===BlockId.Water){audio.play("water",p,undefined,"water");break;}
         }
       }
       if(physicsTicks%60===0){
@@ -780,18 +792,18 @@ function animate():void{
       if(movement.conveyor)movement.conveyor=runtime.belt(voxelAt({...playerState.position,y:playerState.position.y-playerState.eyeHeight-.1}));
       const wasSwimming=playerState.swimming;
       stepPlayer(playerState,{
-        ...input,sprint:keys.has("ControlLeft")||keys.has("ControlRight"),
+        ...input,sprint:sprintActive(),
         jumpPressed,flying:creativeMode, glide:keys.has("KeyR"),slide:keys.has("KeyQ"),
-        stance:keys.has("KeyC")?"crawling":keys.has("ShiftLeft")||keys.has("ShiftRight")?"crouching":"standing",
+        stance:keys.has("KeyC")?"crawling":crouchActive()?"crouching":"standing",
       },dt,solidAt,movement);
       playerState.position.x=THREE.MathUtils.clamp(playerState.position.x,-WORLD_LIMIT+4,WORLD_LIMIT-4);
       playerState.position.z=THREE.MathUtils.clamp(playerState.position.z,-WORLD_LIMIT+4,WORLD_LIMIT-4);
-      if(!wasSwimming&&playerState.swimming){splashCenter.copy(playerState.position);splashAge=0;audio.play("water",playerState.position);}
+      if(!wasSwimming&&playerState.swimming){splashCenter.copy(playerState.position);splashAge=0;audio.play("water",playerState.position,undefined,"water");}
       footstepTime+=dt;
       const speed=Math.hypot(playerState.velocity.x,playerState.velocity.z);
       if(playerState.grounded&&speed>1&&footstepTime>(speed>6?.28:.43)){
         const floor=voxelAt({...playerState.position,y:playerState.position.y-playerState.eyeHeight-.1});
-        audio.play(surfaceSound(voxelWorld.getBlock(floor)),playerState.position);footstepTime=0;
+        audio.play(surfaceSound(voxelWorld.getBlock(floor)),playerState.position,undefined,"footsteps");footstepTime=0;
       }
       if(mechanics){
         for(const {simulation} of platforms)mechanics.movePlatform(simulation,simulation.position,simulation.halfWidth);
@@ -819,9 +831,9 @@ function animate():void{
   audio.listener(camera.position,camera.getWorldDirection(lookDirection));
   renderCamera.quaternion.copy(camera.quaternion);
   const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD"));
-  const sprint=keys.has("ControlLeft")||keys.has("ControlRight");
+  const sprint=sprintActive();
   const effects=cameraMotion.update(delta,playing()?moving*PLAYER.walkSpeed:0,playerState.grounded&&!creativeMode,sprint);
-  renderCamera.fov=reducedMotion?75:playerState.swimming?72:effects.fov;
+  renderCamera.fov=preferences.fov+(reducedMotion?0:playerState.swimming?-3:effects.fov-75);
   renderCamera.aspect=camera.aspect;
   renderCamera.updateProjectionMatrix();
   peer?.update(delta);
@@ -850,14 +862,12 @@ function animate():void{
     const distance=cameraArmDistance(camera.position,cameraArm,4,solidAt);
     renderCamera.position.addScaledVector(cameraArm,distance);
   }else if(!reducedMotion){
-    localOffset.set(effects.offset.x,effects.offset.y,effects.offset.z).applyQuaternion(camera.quaternion);
-    renderCamera.position.add(localOffset);
-    renderCamera.position.y-=landingEffect;
-    renderCamera.rotateZ(effects.roll);
+    if(preferences.bobbing){localOffset.set(effects.offset.x,effects.offset.y,effects.offset.z).applyQuaternion(camera.quaternion);renderCamera.position.add(localOffset);renderCamera.rotateZ(effects.roll);}
+    if(preferences.shake)renderCamera.position.y-=landingEffect;
   }
   healthLabel.hidden=creativeMode;
   healthLabel.textContent="Health · "+Math.ceil(playerState.health)+" / 100";
-  if(!reducedMotion&&!thirdPerson)renderCamera.rotateZ(landingEffect*Math.sin(landingEffect*90));
+  if(preferences.shake&&!reducedMotion&&!thirdPerson)renderCamera.rotateZ(landingEffect*Math.sin(landingEffect*90));
   landingEffect*=Math.exp(-12*delta);
   const climate=WEATHER[weather];
   const daylight=.2+.8*Math.max(0,Math.cos(runtime.time*Math.PI/600));
@@ -866,7 +876,7 @@ function animate():void{
   sun.target.position.copy(camera.position);sun.target.updateMatrixWorld();
   sun.position.copy(camera.position).add(new THREE.Vector3(-24,38,18));
   sun.intensity+=(climate.light*daylight-sun.intensity)*Math.min(1,delta*3);
-  weatherParticles.visible=weather!=="clear";
+  weatherParticles.visible=preferences.particles&&weather!=="clear";
   if(weatherParticles.visible){
     weatherParticles.material.size=climate.size;
     for(let i=0;i<particleCount;i++){
@@ -880,7 +890,7 @@ function animate():void{
   }
   const nearest=fire.burning.reduce<import("./world/coordinates").VoxelPosition|undefined>((best,p)=>
     !best||Math.hypot(camera.position.x-p.x,camera.position.y-p.y,camera.position.z-p.z)<Math.hypot(camera.position.x-best.x,camera.position.y-best.y,camera.position.z-best.z)?p:best,undefined);
-  smoke.visible=!!nearest;
+  smoke.visible=preferences.particles&&!!nearest;
   flameLight.intensity=nearest?4:0;
   if(nearest){
     flameLight.position.copy(nearest);smoke.position.copy(nearest);
@@ -891,7 +901,7 @@ function animate():void{
     }
     smokeGeo.attributes.position.needsUpdate=true;
   }
-  splashAge+=delta;splash.visible=splashAge<.55;
+  splashAge+=delta;splash.visible=preferences.particles&&splashAge<.55;
   if(splash.visible){
     splash.position.copy(splashCenter);
     for(let i=0;i<splashMotion.length;i++){
@@ -901,7 +911,7 @@ function animate():void{
     splashGeo.attributes.position.needsUpdate=true;
   }
   if(quality.record(frameDelta,quality.samples.length===119?chunkRenderer.bytes+voxelWorld.loadedChunkCount*16384:0)){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*quality.scale);renderer.shadowMap.enabled=quality.scale>.7;
+    applyGraphics();
   }
   const radius=Math.min(renderDistance,quality.limit);
   if(terrainStream.update(camera.position,radius)){fluids.pruneUnloaded();lighting.prune();}
@@ -909,12 +919,52 @@ function animate():void{
   chunkRenderer.updateAroundPlayer(camera.position,radius);
   const target=playing()&&!inventoryOpen?aimTarget():undefined;outline.visible=!!target;
   if(target)outline.position.copy(target.position);
+  if(preferences.coordinates||preferences.fps){
+    statsTime+=frameDelta;statsFrames++;
+    if(statsTime>=.5){
+      quickStats.textContent=[...(preferences.fps?["FPS "+Math.round(statsFrames/statsTime)]:[]),...(preferences.coordinates?["XYZ "+[camera.position.x,camera.position.y,camera.position.z].map(n=>n.toFixed(1)).join(" / ")]:[])].join("\n");
+      statsTime=0;statsFrames=0;
+    }
+  }
   updatePerformance(frameDelta);
   renderer.render(scene,renderCamera);
 }
+const quickStats=document.querySelector<HTMLElement>("#quick-stats")!;
+let statsTime=0,statsFrames=0;
+function applyGraphics(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*preferences.resolution/100*quality.scale);
+  renderer.shadowMap.enabled=preferences.shadows&&quality.scale>.7;
+}
+function applyPreferences(p:Preferences){
+  preferences={...p};sprintLatched=false;crouchLatched=false;
+  renderDistance=p.renderDistance;
+  reducedMotion=p.reducedMotion||matchMedia("(prefers-reduced-motion: reduce)").matches;
+  camera.fov=p.fov;camera.updateProjectionMatrix();
+  applyGraphics();chunkRenderer.setAmbientOcclusion(p.ambientOcclusion);
+  audio.configure(p);
+  const style=document.documentElement.style;
+  for(const [key,value] of Object.entries({"aim-size":p.crosshairSize+"px","aim-thickness":p.crosshairThickness+"px","aim-color":p.crosshairColor,"aim-opacity":p.crosshairOpacity/100,"hud-opacity":p.hudOpacity/100,"ui-scale":p.uiScale/100,"hotbar-scale":p.hotbarScale/100,"text-scale":p.largeText?1.2:1}))style.setProperty("--"+key,String(value));
+  crosshair.dataset.shape=p.crosshairShape;
+  selectedName.hidden=!p.blockName;quickStats.hidden=!(p.coordinates||p.fps);
+  document.body.classList.toggle("settings-large",p.largeText);
+  document.body.classList.toggle("settings-contrast",p.highContrast);
+  document.body.classList.toggle("settings-reduced",reducedMotion);
+  for(const el of document.querySelectorAll<HTMLElement>(".block-menu [title],.block-menu [data-tooltip]")){
+    el.dataset.tooltip??=el.title;el.title=p.tooltips?el.dataset.tooltip:"";
+  }
+}
+const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
+  applyPreferences(p);return savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},p);
+},p=>{void audio.preview(p).catch(()=>showToast("Audio unavailable"));});
+mountMenu({openSettings:settingsPanel.open});
+document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
+for(const event of ["focus","blur","visibilitychange"]) {
+  (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());
+}
+applyPreferences(preferences);
 updateMode();
 animate();
 window.addEventListener("resize",()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);applyGraphics();
 });

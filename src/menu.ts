@@ -1,8 +1,7 @@
 import "./menu.css";
 
 type MenuOptions = {
-  getDistance: () => number;
-  setDistance: (distance: number) => void;
+  openSettings: () => void;
 };
 
 export function mountMenu(options: MenuOptions): void {
@@ -12,19 +11,12 @@ export function mountMenu(options: MenuOptions): void {
   const title = element("#dialog-title");
   const message = element("#dialog-message");
   const play = element("#play-options");
-  const settings = element("#settings-options");
-  const distance = element<HTMLInputElement>("#menu-distance");
-  const value = element<HTMLOutputElement>("#distance-value");
 
-  function open(name: string, description: string, section?: "play" | "settings") {
+
+  function open(name: string, description: string, section?: "play") {
     title.textContent = name;
     message.textContent = description;
     play.hidden = section !== "play";
-    settings.hidden = section !== "settings";
-    if (section === "settings") {
-      distance.value = String(options.getDistance());
-      value.value = distance.value;
-    }
     if (!dialog.open) dialog.showModal();
   }
 
@@ -45,15 +37,11 @@ export function mountMenu(options: MenuOptions): void {
   element("#profile-button").addEventListener("click", () =>
     open("Profile", "Profile features are not available yet."));
   element("#settings-button").addEventListener("click", () =>
-    open("Settings", "Adjust the world rendering distance.", "settings"));
+    options.openSettings());
   element("#shop-button").addEventListener("click", () =>
     open("Shop", "The shop is not available yet."));
   element("#pet-button").addEventListener("click", () =>
     open("Pet", "Pet features are not available yet."));
   element("#dialog-close").addEventListener("click", () => dialog.close());
   element("#play-button").addEventListener("click", () => dialog.close());
-  distance.addEventListener("input", () => {
-    options.setDistance(Number(distance.value));
-    value.value = distance.value;
-  });
 }

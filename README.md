@@ -65,13 +65,33 @@ See [seeded world architecture and validation](docs/SEEDED_WORLD.md).
 
 The main screen uses text branding and reserves an empty character area.
 The profile circle and friend list have no account or friend backend yet.
-The gear opens render-distance settings. Shop and pet show availability
+The gear opens the settings panel. Shop and pet show availability
 messages. All 18 game slots display question marks. The first opens the
 existing seed-based world setup, and the remaining slots are unassigned.
 No character model, logo artwork or sample friends are included.
 
 Use **Esc** to pause and **Main menu** to return. Solo worlds are saved before
 returning. The local room session ends when returning to the menu.
+
+## Settings
+
+Open the gear in the main menu or Settings in the pause menu. Graphics, audio,
+camera, interface and accessibility preferences use a versioned local record.
+Apply commits the draft; Cancel or Escape discards it. Search filters the
+available controls, and category/all resets become active only after Apply.
+
+Graphics presets adjust real render distance, render scale, shadows, effects
+particles and near-chunk corner shading. Existing adaptive quality can lower
+the effective resolution and distance. The audio master and effects controls
+drive a shared gain stage; individual gameplay events have category gain.
+Mouse and touch look use independent horizontal and vertical multipliers.
+Crosshair, HUD, FPS/coordinates and reduced motion are adjustable. Sprint and
+crouch can be set to toggle (Creative flight remains hold-to-descend).
+
+Settings for future content (music, UI sounds, cloud and weather audio systems,
+cloud rendering, dedicated water effects, first-person viewmodel and flashing
+effects) are intentionally absent until those systems exist. Custom HUD,
+remappable controls and advanced settings remain separate milestones.
 
 ## Run locally
 
