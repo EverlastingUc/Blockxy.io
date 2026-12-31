@@ -435,16 +435,17 @@ seedInput.value=currentTerrain.seed;
 document.querySelector("#random-seed")!.addEventListener("click",()=>{seedInput.value=randomSeed();});
 document.querySelector("#play-button")!.addEventListener("click",()=>{
   if(online){
-    worldStarted=true;peer??=new Peer(scene,playerState,voxelWorld,activateTerrain,showToast);enterPlay();return;
+    worldStarted=true;peer??=new Peer(scene,playerState,voxelWorld,activateTerrain,showToast);menu.closeWorldSetup();enterPlay();return;
   }
   const seed=normalizeSeed(seedInput.value);
   if(seed!==currentTerrain.seed){
-    try{activateTerrain(readSeed(seed));saveBlocked=false;restoreRuntime(seed);}catch{showToast("Invalid saved seed! Choose another seed.");return;}
+    try{activateTerrain(readSeed(seed));saveBlocked=false;restoreRuntime(seed);}catch{menu.worldSetupError("Invalid saved seed. Choose another seed.");return;}
   }
   seedInput.value=currentTerrain.seed;worldStarted=true;creativeMode=(worldOverride()?.mode??preferences.defaultMode)==="creative";updateMode();
   if(saveBlocked)showToast("Save invalid; write disabled to protect original");
   try{localStorage.setItem(SEED_LAST,currentTerrain.seed);}catch{/* Storage unavailable. */}
   const url=new URL(location.href);url.searchParams.set("seed",currentTerrain.seed);history.replaceState(null,"",url);
+  menu.closeWorldSetup();
   enterPlay();
   if(!saveBlocked)void recover(seed).then(a=>{
     if(a&&a.seed===seed&&(a.stamp??0)>stamp&&currentTerrain.seed===seed&&(!currentTerrain.editCount||stamp>0)){activateTerrain(decode(a));runtime.reset(a.runtime);stamp=a.stamp??0;showToast("Checkpoint restored");}
@@ -1131,7 +1132,7 @@ const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
   const cores=navigator.hardwareConcurrency,maxTexture=renderer.capabilities.maxTextureSize;
   return {description:`Memory hint: ${memory??"unknown"} GiB · logical cores: ${cores||"unknown"} · max texture: ${maxTexture}`,tier:recommendedTier(memory,cores,maxTexture)};
 });
-mountMenu({openSettings:settingsPanel.open});
+const menu=mountMenu({openSettings:settingsPanel.open,online});
 document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
 for(const event of ["focus","blur","visibilitychange"]) {
   (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());

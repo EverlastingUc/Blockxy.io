@@ -22,28 +22,35 @@
             </button>
             <div class="rail-divider"></div>
             <span class="rail-label">Friends</span>
-            <div id="friend-list" aria-label="Friend list"></div>
+            <div id="friend-list" aria-label="Friend list"><p class="friends-empty">No friends yet</p></div>
           </aside>
-          <section class="character-panel" aria-label="Reserved character area"></section>
+          <section class="character-panel" aria-label="Reserved character area">
+            <div class="character-scenery" aria-hidden="true">
+              <span class="scene-cloud cloud-one"></span><span class="scene-cloud cloud-two"></span>
+              <span class="scene-bank bank-left"></span><span class="scene-bank bank-right"></span>
+              <span class="scene-platform"></span>
+            </div>
+          </section>
           <section class="game-panel" aria-label="Games">
             <header class="menu-header">
-              <span class="menu-brand">Blockxy.io</span>
+              <h1 class="menu-brand">Blockxy<span>.io</span></h1>
               <nav class="menu-actions" aria-label="Menu options">
                 <button id="settings-button" class="icon-button" type="button" title="Settings" aria-label="Settings">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5l.6 2.5 1.7 1 2.4-.8 2.5 4.3-1.9 1.7v1.9l1.9 1.7-2.5 4.3-2.4-.8-1.7 1-.6 2.5h-5l-.6-2.5-1.7-1-2.4.8-2.5-4.3 1.9-1.7v-1.9l-1.9-1.7 2.5-4.3 2.4.8 1.7-1z" transform="translate(0 -1) scale(1 .96)"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
-                <button id="shop-button" class="icon-button" type="button" title="Shop" aria-label="Shop">
+                <button id="shop-button" class="icon-button" type="button" title="Shop unavailable" aria-label="Shop unavailable">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"/><circle cx="9" cy="19" r="1"/><circle cx="18" cy="19" r="1"/></svg>
                 </button>
-                <button id="pet-button" class="icon-button" type="button" title="Pet" aria-label="Pet">?</button>
+                <button id="pet-button" class="icon-button" type="button" title="Pet unavailable" aria-label="Pet unavailable">?</button>
               </nav>
             </header>
             <div id="game-grid" class="game-grid" aria-label="Game slots"></div>
             <div class="menu-bottom" aria-label="Reserved panel"></div>
           </section>
-          <dialog id="menu-dialog" class="menu-dialog">
+          <dialog id="menu-dialog" class="menu-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-message">
             <div class="dialog-heading"><h2 id="dialog-title"></h2><button id="dialog-close" type="button" aria-label="Close dialog">×</button></div>
             <p id="dialog-message"></p>
+            <p id="world-setup-error" role="alert" hidden></p>
             <div id="play-options" hidden>
               <div class="seed-controls"><label for="world-seed">World seed</label><div class="seed-row"><input id="world-seed" maxlength="128" autocomplete="off" spellcheck="false" /><button id="random-seed" type="button">Random</button></div></div>
               <button id="play-button" type="button">Play world <span>→</span></button>

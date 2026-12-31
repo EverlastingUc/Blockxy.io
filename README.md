@@ -63,12 +63,19 @@ See [seeded world architecture and validation](docs/SEEDED_WORLD.md).
 
 ## Main menu
 
-The main screen uses text branding and reserves an empty character area.
-The profile circle and friend list have no account or friend backend yet.
-The gear opens the settings panel. Shop and pet show availability
-messages. All 18 game slots display question marks. The first opens the
-existing seed-based world setup, and the remaining slots are unassigned.
-No character model, logo artwork or sample friends are included.
+The main screen follows the approved three-column layout: profile and empty
+friends rail, a reserved character panel, and a game area with icon-only
+settings, shop and pet controls. The blue geometric scenery is decorative CSS,
+with no character model, logo artwork, or game screenshots. The gear opens
+the existing settings dialog. Profile, shop and pet show their current
+availability; no account or friend backend is implied.
+
+One of the 18 slots opens the existing seed-based voxel world (or the existing
+local room when using room mode). The other 17 are disabled question-mark
+placeholders. Invalid seed saves leave the setup dialog open with an error.
+The wide bottom panel remains reserved. Responsive layouts retain the
+character area on phones and allow vertical scrolling on smaller displays.
+Keyboard focus and reduced-motion preferences are supported.
 
 Use **Esc** to pause and **Main menu** to return. Solo worlds are saved before
 returning. The local room session ends when returning to the menu.
