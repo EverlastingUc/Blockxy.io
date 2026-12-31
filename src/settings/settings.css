@@ -38,3 +38,18 @@ body.settings-contrast .settings-row,body.settings-contrast .settings-dialog but
 body.settings-contrast #hud .slot{border-color:white}
 body.settings-reduced .block-menu *,body.settings-reduced .settings-dialog *{transition:none!important;animation:none!important}
 @media(max-width:600px){.settings-dialog{padding:12px}.settings-body{grid-template-columns:1fr;gap:10px}.settings-body nav{flex-direction:row;overflow:auto}.settings-body nav button{white-space:nowrap}.settings-fields{height:46dvh}.settings-row{align-items:flex-start;flex-wrap:wrap}.settings-range{flex:1 1 100%}.settings-dialog footer{gap:5px}.settings-dialog footer button{flex:1}}
+.hud-toolbar,.hud-inspector{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.hud-toolbar input{width:120px;min-width:0;padding:8px;border:1px solid #a6c5d5;border-radius:7px}
+.hud-preview{position:relative;aspect-ratio:16/9;min-height:180px;background:linear-gradient(#9fd7f3 55%,#b4d99d 55%);border:1px solid #8ca9bb;overflow:hidden;touch-action:none}
+.hud-preview .hud-edit-control,.mobile-hud .mobile-control{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;touch-action:none;user-select:none;font:600 11px system-ui,sans-serif;letter-spacing:0;background:#18384bdf;color:white;border:1px solid #fff9;display:grid;place-items:center;text-align:center}
+.hud-preview .hud-edit-control.selected{outline:3px solid #ffca5a}
+.hud-inspector label{display:flex;gap:6px;align-items:center;font-size:12px}
+.hud-inspector input[type=range]{width:90px}
+.mobile-hud{position:absolute;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);pointer-events:none}
+.mobile-hud .mobile-control{pointer-events:auto}
+.mobile-hud .mobile-control[hidden]{display:none}
+.mobile-hud .joystick{background:#19334388}
+.joystick-thumb{position:absolute;width:42%;height:42%;left:50%;top:50%;transform:translate(-50%,-50%);background:#e8f5ffb0;border:1px solid white;border-radius:50%;pointer-events:none}
+@media(pointer:coarse){#hotbar{pointer-events:auto}#hotbar .slot{touch-action:none}}
+.sensitivity-test{min-height:125px;margin:12px 0;border:1px solid #aac3cf;background-color:#d8edf6;background-image:linear-gradient(90deg,#779bb555 1px,transparent 1px),linear-gradient(#779bb555 1px,transparent 1px);background-size:24px 24px;display:grid;place-items:center;touch-action:none}
+.settings-row input[type=text]{max-width:160px;min-width:0;padding:8px;border:1px solid #a6c5d5;border-radius:7px}

@@ -90,8 +90,49 @@ crouch can be set to toggle (Creative flight remains hold-to-descend).
 
 Settings for future content (music, UI sounds, cloud and weather audio systems,
 cloud rendering, dedicated water effects, first-person viewmodel and flashing
-effects) are intentionally absent until those systems exist. Custom HUD,
-remappable controls and advanced settings remain separate milestones.
+effects) are intentionally absent until those systems exist. Custom HUD and remappable controls are now available as described below.
+
+### Medium settings
+
+- **PC Controls** remaps movement, jump/flight, crouch, sprint, block actions,
+  inventory, hotbar, mode, camera, save/load and diagnostics. Conflicting
+  bindings are rejected. Save/load require Ctrl plus a letter. Lab shortcuts
+  and Escape remain reserved. Jump/up and crouch/down share their respective
+  bindings with Creative flight. Break/place support mouse buttons.
+- **Mobile Controls** provides analog fixed/floating joystick, configurable
+  touch sensitivity, automatic sprint threshold, and single-target tap mining.
+  **Custom HUD** appears on touch-first devices. Drag and resize controls in
+  the preview, set their opacity or position, hide optional controls, lock
+  positions, and save/rename/duplicate/delete layouts (up to eight). Three
+  initial layouts are included, with left/right-handed reset presets.
+  Hotbar positioning and essential-control visibility are validated.
+- **Sensitivity** supports low/medium/high and named custom presets, separate
+  mouse, touch and controller multipliers, plus a drag test area.
+- **Graphics / Performance** includes shadow map size and coverage, pixel
+  or linear filtering, optional FXAA, translucent reflection and water
+  opacity, particle density, fog distance, frame-rate limits, adaptive
+  quality, chunk budget and detail distance. Low-memory mode limits
+  radius to two chunks and disables FXAA and shadows.
+- **World** controls default seed/mode and periodic autosave. Save/import/
+  export are available for solo play, and the previous IndexedDB checkpoint
+  can be restored or deleted. Storage usage is an origin-wide browser
+  estimate. Restoring or importing a world replaces the current session
+  after confirmation.
+- **Advanced** supports current chunk boundaries, third-person collision
+  bounds, light and physics diagnostics and frame-time history. Local room
+  diagnostics report acknowledged movement latency and cumulative message
+  counts/bytes (not transport-level packet statistics).
+
+Settings apply atomically when Apply is selected. World actions have their
+own immediate behavior and destructive actions prompt for confirmation.
+Existing version-1 preference records are migrated with defaults for new
+fields. Mobile layouts and remapping are included in that record.
+
+HUD share codes, alignment guides, per-device profiles, full controller
+remapping, real-device performance verification and more advanced
+accessibility are future work. The HUD editor has a layout preview;
+it does not simulate gameplay. Browser/phone interaction testing is
+still required.
 
 ## Run locally
 

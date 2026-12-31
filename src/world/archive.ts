@@ -46,3 +46,11 @@ export async function recover(seed: string, previous = false) {
     r.onerror = () => reject(r.error);
   });
 }
+export async function deletePrevious(seed:string):Promise<void>{
+  const database=await open();
+  return new Promise((resolve,reject)=>{
+    const tx=database.transaction("worlds","readwrite");
+    tx.objectStore("worlds").delete(["previous",seed]);
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+  });
+}

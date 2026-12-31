@@ -73,10 +73,12 @@ export class ChunkRenderManager {
   private disposed = false;
   private generation=0;
   private ambientOcclusion = true;
+  private detailDistance=3;
+  private waterOpacity={value:.72};
 
-  setAmbientOcclusion(enabled: boolean): void {
-    if (this.ambientOcclusion === enabled) return;
-    this.ambientOcclusion = enabled;
+  setAmbientOcclusion(enabled: boolean, detailDistance=3): void {
+    if (this.ambientOcclusion === enabled && this.detailDistance===detailDistance) return;
+    this.ambientOcclusion = enabled;this.detailDistance=detailDistance;
     this.clear();
   }
 
@@ -104,11 +106,25 @@ export class ChunkRenderManager {
         shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>","#include <uv_vertex>\nvRepeatUv=repeatUv; vAtlasRect=atlasRect;");
         shader.fragmentShader="varying vec2 vRepeatUv; varying vec4 vAtlasRect;\n"+shader.fragmentShader;
         shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",THREE.ShaderChunk.map_fragment.replace("vMapUv","mix(vAtlasRect.xy,vAtlasRect.zw,fract(vRepeatUv))"));
+        // Water faces carry the registry's distinct .72 vertex alpha. Glass, ice and fire retain their own opacity.
+        if(material===this.materials.translucent){
+          shader.uniforms.waterOpacity=this.waterOpacity;
+          shader.fragmentShader="uniform float waterOpacity;\n"+shader.fragmentShader;
+          shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n#ifdef USE_COLOR_ALPHA\nif(abs(vColor.a-0.72)<0.001) diffuseColor.a *= waterOpacity / 0.72;\n#endif");
+        }
       };
-      material.customProgramCacheKey=()=>"blockxy-repeat-atlas-v1";
+      material.customProgramCacheKey=()=>material===this.materials.translucent?"blockxy-repeat-atlas-water-v2":"blockxy-repeat-atlas-v1";
     }
   }
 
+  setVisualQuality(linear:boolean, reflections:boolean, waterOpacity=.72):void{
+    this.waterOpacity.value=waterOpacity;
+    this.atlasTexture.magFilter=linear?THREE.LinearFilter:THREE.NearestFilter;
+    this.atlasTexture.minFilter=linear?THREE.LinearFilter:THREE.NearestFilter;
+    this.atlasTexture.needsUpdate=true;
+    this.materials.translucent.envMapIntensity=reflections?1:0;
+    this.materials.translucent.roughness=reflections?.25:1;
+  }
   /** Reconciles visible chunk visuals around the player's current voxel position. */
   updateAroundPlayer(position: THREE.Vector3, renderDistance: number): void {
     if (this.disposed) return;
@@ -127,7 +143,7 @@ export class ChunkRenderManager {
     }
     for(const [k,{group}] of this.rendered){
       const p=group.userData.chunkPosition;
-      if(this.activeKeys.has(k)&&(Math.hypot(p.x-center.x,p.z-center.z)>3)!==(Math.hypot(p.x-previous.x,p.z-previous.z)>3))this.enqueue(p);
+      if(this.activeKeys.has(k)&&(Math.hypot(p.x-center.x,p.z-center.z)>this.detailDistance)!==(Math.hypot(p.x-previous.x,p.z-previous.z)>this.detailDistance))this.enqueue(p);
     }
     this.lastCenterKey = centerKey;
     this.lastRenderDistance = renderDistance;
@@ -175,7 +191,7 @@ export class ChunkRenderManager {
     this.pendingRevisions.set(key, revision);
     const padded = createPaddedChunk(this.world, position);
     // Far chunks use uniform corner shading to merge coplanar runs. Vertex positions stay on the same voxel lattice.
-    if(!this.ambientOcclusion||Math.hypot(position.x-this.center.x,position.z-this.center.z)>3)padded[0]|=2048;
+    if(!this.ambientOcclusion||Math.hypot(position.x-this.center.x,position.z-this.center.z)>this.detailDistance)padded[0]|=2048;
     const origin = chunkOrigin(position);
     let mesh: ChunkMesh;
     try {

@@ -1,12 +1,20 @@
+import { resolveKey, bindingLabel } from "./settings/input";
+import { mountMobile } from "./settings/mobile";
+import type { HudAction } from "./settings/hud-layout";
 import { mountSettings } from "./settings/panel";
 import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
-import {checkpoint,recover,decode,type Archive} from "./world/archive";
+import {checkpoint,recover,decode,deletePrevious,type Archive} from "./world/archive";
 import {Quality} from "./world/quality";
 import {Peer} from "./world/peer";
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { PointerLockControls } from "three/examples/jsm/controls/PointerLockControls.js";
 import "./style.css";
 import "./settings/settings.css";
@@ -114,7 +122,8 @@ const SEED_LAST="blockxy.last-seed";
 const seedKey=(seed:string)=>"blockxy.world.v3:"+encodeURIComponent(seed);
 const randomSeed=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join("-");
 function stored(key:string):string|null{try{return localStorage.getItem(key);}catch{return null;}}
-const initialSeed=normalizeSeed(new URLSearchParams(location.search).get("seed")??stored(SEED_LAST)??randomSeed());
+let preferences=loadPreferences({getItem:key=>stored(key)});
+const initialSeed=normalizeSeed(new URLSearchParams(location.search).get("seed")??stored(SEED_LAST)??(preferences.defaultSeed||randomSeed()));
 function readSeed(seed:string):SeededTerrain{
   const raw=stored(seedKey(seed));
   if(!raw)return new SeededTerrain(seed);
@@ -129,7 +138,6 @@ voxelWorld.roof=(x,z,y)=>currentTerrain.covered(x,z,y);
 voxelWorld.onChange(({position})=>{if(position.y>=64)voxelWorld.invalidate({...position,y:0});});
 let terrainStream=new TerrainStream(voxelWorld,currentTerrain);
 const blockHistory=new BlockHistory(voxelWorld);
-let preferences=loadPreferences({getItem:key=>stored(key)});
 let renderDistance=preferences.renderDistance;
 
 const quality=new Quality(),runtime=new Runtime(voxelWorld);
@@ -288,8 +296,8 @@ function removeBlock(position:{x:number;y:number;z:number}):void{
   if(voxelWorld.getBlock(position)===BlockId.Air)return;
   audio.play(surfaceSound(voxelWorld.getBlock(position)),position,undefined,"breaking");blockHistory.edit(position,BlockId.Air);chunkRenderer.rebuildDirty();
 }
-terrainStream.update(camera.position,renderDistance,6);
-chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
+terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.lowMemory?1:6);
+chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));
 const outlineBox=new THREE.BoxGeometry(1.006,1.006,1.006);
 const outlineGeometry=new THREE.EdgesGeometry(outlineBox);outlineBox.dispose();
 const outline=new THREE.LineSegments(outlineGeometry,new THREE.LineBasicMaterial({color:0x161b22,transparent:true,opacity:.95,depthWrite:false}));
@@ -302,7 +310,7 @@ function aimTarget(){
 const hotbarIndices=[0,1,2,3,4,5,6,7,8];
 let selectedSlot=0;
 let selected=hotbarIndices[selectedSlot];
-let creativeMode=true;
+let creativeMode=online||preferences.defaultMode==="creative";
 let inventoryOpen=false;
 let toastTimer=0;
 const toast=document.querySelector<HTMLElement>("#toast")!;
@@ -311,6 +319,7 @@ let perfFrames=0;
 let perfElapsed=0;
 function updatePerformance(delta:number):void{
   if(perfOverlay.classList.contains("hidden"))return;
+  if(preferences.frameGraph){frameHistory.push(delta*1000);if(frameHistory.length>40)frameHistory.shift();}
   perfFrames+=1;
   perfElapsed+=delta;
   if(perfElapsed<0.5)return;
@@ -329,6 +338,10 @@ function updatePerformance(delta:number):void{
     `DISTANCE  ${renderDistance} chunks`,
     `SEED      ${currentTerrain.seed}`,
     `EDITS     ${currentTerrain.editCount}`,
+    ...(peer?[peer.diagnostics]:[]),
+    ...(preferences.frameGraph?["FRAME MS  "+frameHistory.map(ms=>"▁▂▃▄▅▆▇█"[Math.min(7,Math.floor(ms/8))]).join("")]:[]),
+    ...(preferences.physicsDebug?[`PHYSICS   ticks ${physicsTicks} · bodies ${rigidVisuals.size} · grounded ${playerState.grounded}`,`VELOCITY  ${Object.values(playerState.velocity).map(v=>v.toFixed(2)).join(" / ")}`]:[]),
+    ...(preferences.lightingDebug?[( ()=>{const hit=aimTarget();return hit?`LIGHT     ${lighting.level(hit.position)} · roof ${currentTerrain.covered(hit.position.x,hit.position.z,hit.position.y)}`:"LIGHT     no target";})()]:[]),
     ...(hardLab?[hardLab.status]:[]),
   ].join("\n");
   perfFrames=0;
@@ -424,7 +437,7 @@ document.querySelector("#play-button")!.addEventListener("click",()=>{
   if(seed!==currentTerrain.seed){
     try{activateTerrain(readSeed(seed));saveBlocked=false;restoreRuntime(seed);}catch{showToast("Invalid saved seed! Choose another seed.");return;}
   }
-  seedInput.value=currentTerrain.seed;worldStarted=true;
+  seedInput.value=currentTerrain.seed;worldStarted=true;creativeMode=preferences.defaultMode==="creative";updateMode();
   if(saveBlocked)showToast("Save invalid; write disabled to protect original");
   try{localStorage.setItem(SEED_LAST,currentTerrain.seed);}catch{/* Storage unavailable. */}
   const url=new URL(location.href);url.searchParams.set("seed",currentTerrain.seed);history.replaceState(null,"",url);
@@ -448,7 +461,7 @@ controls.addEventListener("lock",()=>{
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
-controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();keys.clear();sprintLatched=false;crouchLatched=false;
+controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
   if(inventoryOpen)return;
   if(welcome.classList.contains("hidden"))pause.classList.remove("hidden");
   crosshair.style.display="none";
@@ -456,7 +469,7 @@ controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();keys.clear
 
 const keys=new Set<string>();
 let sprintLatched=false,crouchLatched=false;
-const sprintActive=()=>preferences.sprintToggle?sprintLatched:keys.has("ControlLeft")||keys.has("ControlRight");
+const sprintActive=()=> (preferences.sprintToggle?sprintLatched:keys.has("ControlLeft")||keys.has("ControlRight"))||(preferences.autoSprint&&!!mobileInput&&Math.hypot(mobileInput.vector().x,mobileInput.vector().y)>=preferences.joystickSprint/100);
 const crouchActive=()=>preferences.crouchToggle?crouchLatched:keys.has("ShiftLeft")||keys.has("ShiftRight");
 const touch=matchMedia("(pointer: coarse)").matches;
 let touchPlaying=false;
@@ -469,31 +482,38 @@ function leavePlay(){
   if(!touch){controls.unlock();return;}
   touchPlaying=false;controls.dispatchEvent({type:"unlock"});
 }
-if(touch){
-  const panel=document.createElement("div");panel.className="touch-pad";hud.append(panel);
-  for(const [label,code] of [["←","KeyA"],["↑","KeyW"],["↓","KeyS"],["→","KeyD"],["Up","Space"],["Down","ShiftLeft"],["Mine","left"],["Place","right"],["Bag","KeyE"],["Mode","KeyG"],["Ⅱ","pause"]]){
-    const b=document.createElement("button");b.textContent=label;panel.append(b);
-    b.onpointerdown=e=>{
-      e.preventDefault();b.setPointerCapture(e.pointerId);
-      if(code==="pause"){leavePlay();return;}
-      if(code==="left"||code==="right")window.dispatchEvent(new MouseEvent("mousedown",{button:code==="left"?0:2}));
-      else window.dispatchEvent(new KeyboardEvent("keydown",{code}));
-    };
-    b.onlostpointercapture=()=>{
-      if(code==="left")window.dispatchEvent(new MouseEvent("mouseup"));
-      else keys.delete(code);
-    };
+let mobileInput:ReturnType<typeof mountMobile>|undefined;
+let mobileDispatch=false;
+let tapMineTarget:string|undefined;
+const mobileCodes:Partial<Record<HudAction,string>>={jump:"Space",down:"ShiftLeft",sprint:"ControlLeft",inventory:"KeyE",rotate:"KeyF",camera:"KeyV",slide:"KeyQ",mode:"KeyG"};
+function mobileAction(id:HudAction,pressed:boolean){
+  if(pressed&&id==="pause"){leavePlay();return;}
+  if(pressed&&(id==="previous"||id==="next")){chooseHotbarSlot(selectedSlot+(id==="next"?1:-1));return;}
+  if(id==="mine"||id==="place"){
+    if(id==="mine"&&preferences.tapBreak&&!creativeMode&&!online){
+      if(pressed){if(mining){mining=false;tapMineTarget=undefined;runtime.cancel();}else{const hit=aimTarget();if(hit){mining=true;tapMineTarget=JSON.stringify(hit.position);}}}return;
+    }
+    mobileDispatch=true;
+    try{window.dispatchEvent(new MouseEvent(pressed?"mousedown":"mouseup",{button:id==="mine"?0:2}));}finally{mobileDispatch=false;}
+    return;
   }
+  const code=mobileCodes[id];if(!code)return;
+  mobileDispatch=true;
+  try{window.dispatchEvent(new KeyboardEvent(pressed?"keydown":"keyup",{code}));}finally{mobileDispatch=false;}
+}
+if(touch){
+  mobileInput=mountMobile(hud,()=>preferences,mobileAction);
+  slotElements.forEach((slot,i)=>slot.addEventListener("pointerdown",event=>{event.preventDefault();if(playing())chooseHotbarSlot(i);}));
   const canvas=renderer.domElement;canvas.style.touchAction="none";
   let drag:{id:number;x:number;y:number}|undefined;
-  canvas.onpointerdown=e=>{if(playing()){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};}};
+  canvas.onpointerdown=e=>{if(playing()&&!drag){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};}};
   canvas.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId||!playing())return;
-    camera.rotation.y-=(e.clientX-drag.x)*.005*preferences.sensitivity/80*preferences.horizontal/100;
-    camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-(e.clientY-drag.y)*.005*preferences.sensitivity/80*preferences.vertical/100*(preferences.invertY?-1:1),-1.55,1.55);
+    camera.rotation.y-=(e.clientX-drag.x)*.005*preferences.touchSensitivity/80*preferences.touchHorizontal/100;
+    camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-(e.clientY-drag.y)*.005*preferences.touchSensitivity/80*preferences.touchVertical/100*(preferences.invertY?-1:1),-1.55,1.55);
     drag.x=e.clientX;drag.y=e.clientY;
   };
-  canvas.onlostpointercapture=()=>{drag=undefined;};
+  canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=undefined;};
 }
 
 const simulationClock=new FixedClock();
@@ -612,36 +632,29 @@ function updateSelectedDisplay():void{
 window.addEventListener("keydown",event=>{
   if(!welcome.classList.contains("hidden")||settingsPanel.isOpen())return;
   if(event.target instanceof HTMLInputElement)return;
-  if(["Space","ArrowUp","ArrowDown"].includes(event.code))event.preventDefault();
-  if(online&&["KeyG","KeyB","KeyH","KeyP","KeyJ","KeyZ","KeyY","KeyL","KeyF"].includes(event.code))return;
-  if(event.ctrlKey&&event.code==="KeyS"&&online){event.preventDefault();return;}
-  if(event.altKey&&event.code==="KeyE"&&!online){
-    event.preventDefault();const link=document.createElement("a");
-    link.href=URL.createObjectURL(new Blob([JSON.stringify(archive())],{type:"application/json"}));link.download="blockxy-world.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return;
-  }
-  if(event.altKey&&event.code==="KeyI"&&!online){
-    event.preventDefault();const input=document.createElement("input");input.type="file";input.accept=".json";
-    input.onchange=async()=>{try{
-      const file=input.files?.[0];if(!file||file.size>20e6)throw Error();
-      const a:Archive=JSON.parse(await file.text());const terrain=decode(a);
-      if(!confirm("Replace the current session with the imported world?"))return;
-      activateTerrain(terrain);runtime.reset(a.runtime);saveBlocked=false;seedInput.value=terrain.seed;worldStarted=true;showToast("Imported "+terrain.seed);
-    }catch{showToast("Invalid world backup");}};input.click();return;
-  }
-  if(event.code==="KeyF"&&!event.repeat&&playing()){const hit=aimTarget();if(hit&&runtime.rotate(hit.position))showToast("Conveyor rotated");}
-  keys.add(event.code);
+  const code=mobileDispatch?event.code:resolveKey(preferences.bindings,event.code,event.ctrlKey);
+  if(!code&&!event.altKey)return;
+  if(code==="Save"){event.preventDefault();if(!online&&!event.repeat)saveWorld();return;}
+  if(code==="Load"){event.preventDefault();if(!online&&!event.repeat)loadWorld();return;}
+  if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code)||code=== "F3")event.preventDefault();
+  if(online&&["KeyG","KeyB","KeyH","KeyP","KeyJ","KeyZ","KeyY","KeyL","KeyF"].includes(code))return;
+  if(event.altKey&&event.code==="KeyE"&&!online){event.preventDefault();exportWorld();return;}
+  if(event.altKey&&event.code==="KeyI"&&!online){event.preventDefault();importWorld();return;}
+  if(code==="KeyF"&&!event.repeat&&playing()){const hit=aimTarget();if(hit&&runtime.rotate(hit.position))showToast("Conveyor rotated");}
+  if(!code)return;
+  keys.add(code);
   if(playing()&&!event.repeat){
-    if(preferences.sprintToggle&&(event.code==="ControlLeft"||event.code==="ControlRight"))sprintLatched=!sprintLatched;
-    if(!creativeMode&&preferences.crouchToggle&&(event.code==="ShiftLeft"||event.code==="ShiftRight"))crouchLatched=!crouchLatched;
+    if(preferences.sprintToggle&&(code==="ControlLeft"||code==="ControlRight"))sprintLatched=!sprintLatched;
+    if(!creativeMode&&preferences.crouchToggle&&(code==="ShiftLeft"||code==="ShiftRight"))crouchLatched=!crouchLatched;
   }
-  if(event.code==="Space"&&!event.repeat&&playing())jumpPressed=true;
-  if(event.code==="KeyV"&&!event.repeat&&playing()){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
-  if(event.code==="KeyM"&&!event.repeat&&playing()){preferences.reducedMotion=!preferences.reducedMotion;applyPreferences(preferences);savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
-  if(event.code==="KeyH"&&!event.repeat&&playing())void cycleHardLab();
-  if(event.code==="KeyJ"&&!event.repeat&&playing()&&hardLab){hardLab.action();showToast(hardLab.status);}
-  if(event.code==="KeyT"&&!event.repeat&&playing()){weather=cycleWeather(weather);showToast("Weather · "+weather);}
-  if(event.code==="KeyB"&&!event.repeat&&playing())void spawnRigid(event.shiftKey?"ball":event.altKey?"spring":event.ctrlKey?"lever":"box");
-  if(event.code==="KeyP"&&!event.repeat&&playing()&&event.shiftKey&&ramps.length<4){
+  if(code==="Space"&&!event.repeat&&playing())jumpPressed=true;
+  if(code==="KeyV"&&!event.repeat&&playing()){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
+  if(code==="KeyM"&&!event.repeat&&playing()){preferences.reducedMotion=!preferences.reducedMotion;applyPreferences(preferences);savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
+  if(code==="KeyH"&&!event.repeat&&playing())void cycleHardLab();
+  if(code==="KeyJ"&&!event.repeat&&playing()&&hardLab){hardLab.action();showToast(hardLab.status);}
+  if(code==="KeyT"&&!event.repeat&&playing()){weather=cycleWeather(weather);showToast("Weather · "+weather);}
+  if(code==="KeyB"&&!event.repeat&&playing())void spawnRigid(event.shiftKey?"ball":event.altKey?"spring":event.ctrlKey?"lever":"box");
+  if(code==="KeyP"&&!event.repeat&&playing()&&event.shiftKey&&ramps.length<4){
     const p=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));
     const simulation=new RampSurface({x:p.x,y:camera.position.y-playerState.eyeHeight,z:p.z});
     const data=simulation.geometry(),geometry=new THREE.BufferGeometry();
@@ -649,42 +662,42 @@ window.addEventListener("keydown",event=>{
     geometry.computeVertexNormals();
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xb99d75,roughness:.9,flatShading:true}));
     mesh.castShadow=true;mesh.receiveShadow=true;effectsGroup.add(mesh);ramps.push({simulation,mesh});
-  }else if(event.code==="KeyP"&&!event.repeat&&playing()&&!event.shiftKey&&platforms.length<4){
+  }else if(code==="KeyP"&&!event.repeat&&playing()&&!event.shiftKey&&platforms.length<4){
     const p=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));
     const simulation=new MovingPlatform({x:p.x,y:p.y-1,z:p.z});
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(3,.3,3),new THREE.MeshStandardMaterial({color:0x748ea5}));
     mesh.position.copy(simulation.position);mesh.castShadow=true;effectsGroup.add(mesh);platforms.push({simulation,mesh});
   }
-  if(event.code==="KeyX"&&!event.repeat&&playing()&&!physicsLoading)clearPhysicsObjects();
-  if(event.code==="KeyE"&&!event.repeat){if(inventoryOpen)closeInventory();else if(playing())openInventory();}
-  if(event.code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
-  if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;sprintLatched=false;crouchLatched=false;blockHistory.clear();runtime.cancel();mining=false;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
-  if(event.code==="F3"){event.preventDefault();perfOverlay.classList.toggle("hidden");perfFrames=0;perfElapsed=0;}
-  if(event.code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
-  if(event.code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
-  if(event.code==="KeyS"&&event.ctrlKey){event.preventDefault();saveWorld();}
-  if(event.code==="KeyL"&&event.ctrlKey){event.preventDefault();loadWorld();}
-  if(creativeMode&&event.code==="KeyZ"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.undo();if(change){chunkRenderer.rebuildDirty();showToast("Undo");}}
-  if(creativeMode&&event.code==="KeyY"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.redo();if(change){chunkRenderer.rebuildDirty();showToast("Redo");}}
-  if(/^Digit[1-9]$/.test(event.code))chooseHotbarSlot(Number(event.code.slice(5))-1);
+  if(code==="KeyX"&&!event.repeat&&playing()&&!physicsLoading)clearPhysicsObjects();
+  if(code==="KeyE"&&!event.repeat){if(inventoryOpen)closeInventory();else if(playing())openInventory();}
+  if(code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
+  if(code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;sprintLatched=false;crouchLatched=false;blockHistory.clear();runtime.cancel();mining=false;tapMineTarget=undefined;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
+  if(code==="F3"&&!event.repeat){event.preventDefault();perfOverlay.classList.toggle("hidden");preferences.diagnostics=!perfOverlay.classList.contains("hidden");savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);perfFrames=0;perfElapsed=0;}
+  if(code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.chunkBudget);chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));showToast("Render distance · "+renderDistance+" chunks");}
+  if(code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.chunkBudget);chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));showToast("Render distance · "+renderDistance+" chunks");}
+  if(creativeMode&&code==="KeyZ"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.undo();if(change){chunkRenderer.rebuildDirty();showToast("Undo");}}
+  if(creativeMode&&code==="KeyY"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.redo();if(change){chunkRenderer.rebuildDirty();showToast("Redo");}}
+  if(/^Digit[1-9]$/.test(code))chooseHotbarSlot(Number(code.slice(5))-1);
 });
-window.addEventListener("keyup",event=>keys.delete(event.code));
-window.addEventListener("blur",()=>{keys.clear();sprintLatched=false;crouchLatched=false;jumpPressed=false;simulationClock.reset();});
+window.addEventListener("keyup",event=>keys.delete(mobileDispatch?event.code:resolveKey(preferences.bindings,event.code)));
+window.addEventListener("blur",()=>{keys.clear();sprintLatched=false;crouchLatched=false;jumpPressed=false;mining=false;tapMineTarget=undefined;runtime.cancel();mobileInput?.reset();simulationClock.reset();});
 window.addEventListener("wheel",event=>{
   if(!playing())return;
   chooseHotbarSlot(selectedSlot+(event.deltaY>0?1:-1));
 },{passive:true});
 window.addEventListener("contextmenu",event=>event.preventDefault());
 
-window.addEventListener("mouseup",()=>{mining=false;runtime.cancel();});
+window.addEventListener("mouseup",event=>{if(touch&&event.isTrusted)return;if(mobileDispatch?event.button===0:preferences.bindings.Break==="Mouse"+event.button){mining=false;tapMineTarget=undefined;runtime.cancel();}});
 window.addEventListener("mousedown",event=>{
-  if(!playing()||inventoryOpen||touch&&event.isTrusted)return;
+  if(!playing()||inventoryOpen||settingsPanel.isOpen()||touch&&event.isTrusted)return;
+  const button=mobileDispatch?event.button:preferences.bindings.Break==="Mouse"+event.button?0:preferences.bindings.Place==="Mouse"+event.button?2:-1;
+  if(button<0)return;event.preventDefault();
   const hit=aimTarget();if(!hit)return;
-  if(online){if(event.button===0||event.button===2)peer?.edit(aimDirection,event.button===0?0:blockIdFromKey(blocks[selected].kind));return;}
-  if(!creativeMode&&event.button===0){mining=true;return;}
+  if(online){if(button===0||button===2)peer?.edit(aimDirection,button===0?0:blockIdFromKey(blocks[selected].kind));return;}
+  if(!creativeMode&&button===0){mining=true;return;}
   const {position:p,normal}=hit;
-  if(event.button===0){removeBlock(p);showToast("Block removed");}
-  else if(event.button===2&&(normal.x||normal.y||normal.z)){
+  if(button===0){removeBlock(p);showToast("Block removed");}
+  else if(button===2&&(normal.x||normal.y||normal.z)){
     const x=p.x+normal.x,y=p.y+normal.y,z=p.z+normal.z,player=camera.position;
     if(Math.abs(x-player.x)<.8&&Math.abs(z-player.z)<.8&&Math.abs(y-player.y)<1.8)return;
     addBlock(x,y,z,blocks[selected].kind);
@@ -696,7 +709,7 @@ function archive():Archive{return {...currentTerrain.save(),runtime:runtime.save
 function persistWorld():void{
   if(online)return;
   if(!worldStarted||saveBlocked)return;
-  const data=archive();stamp=data.stamp!;
+  const data=archive();stamp=data.stamp!;lastAutosave=stamp;
   void checkpoint(data).catch(()=>showToast("IndexedDB unavailable · local backup only"));
   localStorage.setItem(seedKey(currentTerrain.seed),JSON.stringify(data));
 }
@@ -705,13 +718,52 @@ function saveWorld():void{
   try{persistWorld();showToast("World saved · "+currentTerrain.editCount+" edits");}
   catch{showToast("Save failed: browser storage is full");}
 }
+function exportWorld(){
+  if(online||saveBlocked)return;
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(archive())],{type:"application/json"}));
+  link.download="blockxy-world.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function importWorld(done?:(message:string)=>void){
+  if(online)return;
+  const input=document.createElement("input");input.type="file";input.accept=".json";
+  input.onchange=async()=>{try{
+    const file=input.files?.[0];if(!file||file.size>20e6)throw Error();
+    const a:Archive=JSON.parse(await file.text()),terrain=decode(a);
+    if(!confirm("Replace the current session with the imported world?"))return;
+    activateTerrain(terrain);runtime.reset(a.runtime);saveBlocked=false;seedInput.value=terrain.seed;worldStarted=true;
+    persistWorld();done?.("Imported and saved "+terrain.seed);showToast("Imported "+terrain.seed);
+  }catch{done?.("Invalid backup or storage unavailable");showToast("Invalid backup or storage unavailable");}};input.click();
+}
+function mountWorldActions(root:HTMLElement){
+  const status=document.createElement("p");status.setAttribute("role","status");
+  const report=(message:string)=>{status.textContent=message;};
+  const actions=document.createElement("div");actions.className="hud-toolbar";root.append(actions,status);
+  const seed=currentTerrain.seed;
+  const add=(label:string,run:()=>void|Promise<void>,disabled=false)=>{
+    const b=document.createElement("button");b.textContent=label;b.disabled=disabled;b.onclick=()=>{try{void Promise.resolve(run()).catch(()=>report("World action failed. Check browser storage."));}catch{report("World action failed. Check browser storage.");}};actions.append(b);return b;
+  };
+  if(online){report("World backups are available in solo play.");return;}
+  add("Save world",()=>{if(!worldStarted||saveBlocked){report("Open a valid world before saving.");return;}persistWorld();report("World saved.");},!worldStarted||saveBlocked);
+  add("Export world",()=>exportWorld(),saveBlocked);
+  add("Import world",()=>importWorld(report));
+  const restore=add("Restore previous backup",async()=>{
+    const a=await recover(seed,true);if(!a){report("No previous backup.");return;}
+    const terrain=decode(a);if(!confirm("Restore the previous checkpoint for "+seed+"? Current state will be replaced."))return;
+    activateTerrain(terrain);runtime.reset(a.runtime);seedInput.value=seed;worldStarted=true;saveBlocked=false;persistWorld();report("Previous checkpoint restored.");
+  },true);
+  const remove=add("Delete previous backup",async()=>{if(confirm("Delete the previous checkpoint for "+seed+"?")){await deletePrevious(seed);restore.disabled=remove.disabled=true;report("Previous checkpoint deleted.");}},true);
+  void recover(seed,true).then(a=>{if(a){restore.disabled=remove.disabled=false;report("Previous checkpoint: "+(a.stamp?new Date(a.stamp).toLocaleString():"undated"));}else report("No previous backup for this seed.");}).catch(()=>report("IndexedDB unavailable."));
+  const estimate=document.createElement("p");root.append(estimate);
+  void navigator.storage?.estimate?.().then(({usage,quota})=>{estimate.textContent="Browser origin storage: "+((usage??0)/1048576).toFixed(1)+" MiB used"+(quota?" / "+(quota/1048576).toFixed(1)+" MiB estimated quota":"");}).catch(()=>{estimate.textContent="Storage estimate unavailable.";});
+}
 function activateTerrain(terrain:SeededTerrain):void{
   lighting.clear();terrainStream.dispose();runtime.reset();stamp=0;mining=false;chunkRenderer.clear();clearPhysicsObjects();blockHistory.clear();
   currentTerrain=terrain;voxelWorld.setSource(terrain);terrainStream=new TerrainStream(voxelWorld,terrain);
   camera.position.copy(spawnPosition());Object.assign(playerState,createPlayer(camera.position));cameraInertia.reset();
   playerState.velocity={x:0,y:0,z:0};previousEye.copy(camera.position);simulationClock.reset();
   fluids.reset();fire.reset();
-  terrainStream.update(camera.position,renderDistance,6);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
+  terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.lowMemory?1:6);chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));
 }
 function loadWorld():void{
   try{
@@ -731,14 +783,19 @@ function loadWorld():void{
   }catch{showToast("Could not load this world save");}
 }
 window.addEventListener("pagehide",()=>{try{persistWorld();}catch{/* Storage unavailable. */}});
-setInterval(()=>{if(worldStarted&&!online&&!saveBlocked)try{persistWorld();}catch{showToast("Local backup full · check storage");}},30000);
+let lastAutosave=Date.now();
+setInterval(()=>{if(worldStarted&&!online&&!saveBlocked&&preferences.autosave>0&&Date.now()-lastAutosave>=preferences.autosave*1000){lastAutosave=Date.now();try{persistWorld();}catch{showToast("Local backup full · check storage");}}},1000);
 const clock=new THREE.Clock();
 const cameraArm=new THREE.Vector3();
 const localOffset=new THREE.Vector3();
+let accumulatedFrame=0;
 function animate():void{
   requestAnimationFrame(animate);
-  const frameDelta=clock.getDelta();
-  if(!welcome.classList.contains("hidden"))return;
+  accumulatedFrame+=clock.getDelta();
+  if(!welcome.classList.contains("hidden")){accumulatedFrame=0;return;}
+  const limit=document.hidden?preferences.backgroundFps:preferences.fpsLimit;
+  if(limit&&accumulatedFrame+0.001<1/limit)return;
+  const frameDelta=Math.min(accumulatedFrame,.25);accumulatedFrame=0;
   const delta=Math.min(frameDelta,.05);
   if(playing()&&!inventoryOpen){
     const interpolation=simulationClock.advance(frameDelta,dt=>{
@@ -746,15 +803,17 @@ function animate():void{
       physicsTicks++;
       const pad=navigator.getGamepads?.()[0];
       const axis=(i:number)=>Math.abs(pad?.axes[i]??0)>.15?pad!.axes[i]:0;
-      camera.rotation.y-=axis(2)*dt*2;camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-axis(3)*dt*2,-1.55,1.55);
-      const input={forward:THREE.MathUtils.clamp(Number(keys.has("KeyW"))-Number(keys.has("KeyS"))-axis(1),-1,1),
-        right:THREE.MathUtils.clamp(Number(keys.has("KeyD"))-Number(keys.has("KeyA"))+axis(0),-1,1),
+      camera.rotation.y-=axis(2)*dt*2*preferences.controllerSensitivity/100*preferences.controllerHorizontal/100;camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-axis(3)*dt*2*preferences.controllerSensitivity/100*preferences.controllerVertical/100*(preferences.invertY?-1:1),-1.55,1.55);
+      const joystick=mobileInput?.vector()??{x:0,y:0};
+      const input={forward:THREE.MathUtils.clamp(Number(keys.has("KeyW"))-Number(keys.has("KeyS"))-axis(1)-joystick.y,-1,1),
+        right:THREE.MathUtils.clamp(Number(keys.has("KeyD"))-Number(keys.has("KeyA"))+axis(0)+joystick.x,-1,1),
         vertical:Number(keys.has("Space")||!!pad?.buttons[0].pressed)-Number(keys.has("ShiftLeft")||keys.has("ShiftRight")||!!pad?.buttons[1].pressed),yaw:camera.rotation.y};
       if(online){peer?.move(input);return;}
       runtime.step(dt,playerState.position,!creativeMode);
       if(mining&&!creativeMode){
-        const hit=aimTarget();if(!hit)runtime.cancel();
-        else{const id=voxelWorld.getBlock(hit.position);if(runtime.mine(hit.position,dt))audio.play(surfaceSound(id),hit.position,undefined,"breaking");}
+        const hit=aimTarget();
+        if(!hit||(tapMineTarget&&JSON.stringify(hit.position)!==tapMineTarget)){runtime.cancel();if(tapMineTarget){mining=false;tapMineTarget=undefined;}}
+        else{const id=voxelWorld.getBlock(hit.position);if(runtime.mine(hit.position,dt)){audio.play(surfaceSound(id),hit.position,undefined,"breaking");if(tapMineTarget){mining=false;tapMineTarget=undefined;}}}
       }
       if(playerState.health<=0||playerState.position.y< -60){Object.assign(playerState,createPlayer(spawnPosition()));previousEye.copy(playerState.position);cameraInertia.reset();showToast("Respawned");}
 
@@ -830,7 +889,7 @@ function animate():void{
   audio.environment(playerState.velocity,liquidOf(voxelWorld.getBlock(voxelAt(camera.position)))==="water",p=>{const cell=voxelAt(p);return solidAt(cell.x,cell.y,cell.z);});
   audio.listener(camera.position,camera.getWorldDirection(lookDirection));
   renderCamera.quaternion.copy(camera.quaternion);
-  const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD"));
+  const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD")||Math.hypot(mobileInput?.vector().x??0,mobileInput?.vector().y??0)>.1);
   const sprint=sprintActive();
   const effects=cameraMotion.update(delta,playing()?moving*PLAYER.walkSpeed:0,playerState.grounded&&!creativeMode,sprint);
   renderCamera.fov=preferences.fov+(reducedMotion?0:playerState.swimming?-3:effects.fov-75);
@@ -875,7 +934,7 @@ function animate():void{
   scene.fog!.color.copy(scene.background as THREE.Color);
   sun.target.position.copy(camera.position);sun.target.updateMatrixWorld();
   sun.position.copy(camera.position).add(new THREE.Vector3(-24,38,18));
-  sun.intensity+=(climate.light*daylight-sun.intensity)*Math.min(1,delta*3);
+  sun.intensity+=(climate.light*daylight*preferences.lightingQuality/100-sun.intensity)*Math.min(1,delta*3);
   weatherParticles.visible=preferences.particles&&weather!=="clear";
   if(weatherParticles.visible){
     weatherParticles.material.size=climate.size;
@@ -910,11 +969,11 @@ function animate():void{
     }
     splashGeo.attributes.position.needsUpdate=true;
   }
-  if(quality.record(frameDelta,quality.samples.length===119?chunkRenderer.bytes+voxelWorld.loadedChunkCount*16384:0)){
+  if(preferences.adaptiveGraphics&&quality.record(frameDelta,quality.samples.length===119?chunkRenderer.bytes+voxelWorld.loadedChunkCount*16384:0)){
     applyGraphics();
   }
-  const radius=Math.min(renderDistance,quality.limit);
-  if(terrainStream.update(camera.position,radius)){fluids.pruneUnloaded();lighting.prune();}
+  const radius=Math.min(renderDistance,preferences.adaptiveGraphics?quality.limit:12,preferences.lowMemory?2:12);
+  if(terrainStream.update(camera.position,radius,preferences.lowMemory?1:preferences.chunkBudget)){fluids.pruneUnloaded();lighting.prune();}
   if(physicsTicks%3===0||!playing())lighting.update();
   chunkRenderer.updateAroundPlayer(camera.position,radius);
   const target=playing()&&!inventoryOpen?aimTarget():undefined;outline.visible=!!target;
@@ -927,20 +986,48 @@ function animate():void{
     }
   }
   updatePerformance(frameDelta);
-  renderer.render(scene,renderCamera);
+  chunkDebug.visible=preferences.chunkBorders;
+  if(chunkDebug.visible){const p=playerState.position;const x=Math.floor((p.x+.5)/16)*16-.5,y=Math.floor((p.y+.5)/64)*64-.5,z=Math.floor((p.z+.5)/16)*16-.5;chunkDebug.box.min.set(x,y,z);chunkDebug.box.max.set(x+16,y+64,z+16);}
+  collisionDebug.visible=preferences.collisionBoxes&&thirdPerson;
+  if(collisionDebug.visible){const p=playerState.position;collisionDebug.box.min.set(p.x-PLAYER.radius,p.y-playerState.eyeHeight,p.z-PLAYER.radius);collisionDebug.box.max.set(p.x+PLAYER.radius,p.y+.1,p.z+PLAYER.radius);}
+  if(composer&&renderPass){renderPass.camera=renderCamera;composer.render();}else renderer.render(scene,renderCamera);
 }
+const chunkDebug=new THREE.Box3Helper(new THREE.Box3(),0xffff55), collisionDebug=new THREE.Box3Helper(new THREE.Box3(),0xff5533);
+scene.add(chunkDebug,collisionDebug);chunkDebug.visible=collisionDebug.visible=false;
 const quickStats=document.querySelector<HTMLElement>("#quick-stats")!;
 let statsTime=0,statsFrames=0;
+let composer:EffectComposer|undefined,renderPass:RenderPass|undefined,fxaa:ShaderPass|undefined,outputPass:OutputPass|undefined;
+const frameHistory:number[]=[];
+function updateAntialias(){
+  if(!preferences.antialias||preferences.lowMemory){
+    if(composer){composer.dispose();renderPass?.dispose();fxaa?.dispose();outputPass?.dispose();composer=renderPass=fxaa=outputPass=undefined;}
+    return;
+  }
+  if(!composer){composer=new EffectComposer(renderer);renderPass=new RenderPass(scene,camera);outputPass=new OutputPass();fxaa=new ShaderPass(FXAAShader);composer.addPass(renderPass);composer.addPass(outputPass);composer.addPass(fxaa);}
+  composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);
+  const size=renderer.getDrawingBufferSize(new THREE.Vector2());fxaa!.uniforms.resolution.value.set(1/size.x,1/size.y);
+}
 function applyGraphics(){
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*preferences.resolution/100*quality.scale);
-  renderer.shadowMap.enabled=preferences.shadows&&quality.scale>.7;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*Math.min(preferences.lowMemory?.65:1.5,preferences.resolution/100)*(preferences.adaptiveGraphics?quality.scale:1));
+  renderer.shadowMap.enabled=preferences.shadows&&(!preferences.adaptiveGraphics||quality.scale>.7)&&!preferences.lowMemory;
+  updateAntialias();
 }
 function applyPreferences(p:Preferences){
-  preferences={...p};sprintLatched=false;crouchLatched=false;
+  if(!worldStarted&&p.defaultSeed&&p.defaultSeed!==preferences.defaultSeed)seedInput.value=normalizeSeed(p.defaultSeed);
+  preferences=structuredClone(p);sprintLatched=false;crouchLatched=false;keys.clear();mobileInput?.reset();mining=false;tapMineTarget=undefined;
   renderDistance=p.renderDistance;
+  if(!p.adaptiveGraphics){quality.scale=1;quality.limit=12;quality.samples=[];}
   reducedMotion=p.reducedMotion||matchMedia("(prefers-reduced-motion: reduce)").matches;
   camera.fov=p.fov;camera.updateProjectionMatrix();
-  applyGraphics();chunkRenderer.setAmbientOcclusion(p.ambientOcclusion);
+  applyGraphics();chunkRenderer.setAmbientOcclusion(p.ambientOcclusion&&!p.lowMemory,p.meshDetail);
+  chunkRenderer.setVisualQuality(p.textureFiltering==="linear",p.waterQuality==="reflective",p.waterOpacity/100);
+  if(sun.shadow.mapSize.x!==p.shadowResolution){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(p.shadowResolution,p.shadowResolution);}
+  Object.assign(sun.shadow.camera,{left:-p.shadowDistance,right:p.shadowDistance,top:p.shadowDistance,bottom:-p.shadowDistance});sun.shadow.camera.updateProjectionMatrix();
+  if(scene.fog instanceof THREE.Fog){scene.fog.near=p.fogDistance*.36;scene.fog.far=p.fogDistance;}
+  for(const [geometry,count] of [[weatherGeometry,particleCount],[smokeGeo,32],[splashGeo,24]] as const)geometry.setDrawRange(0,Math.ceil(count*p.particleDensity/100));
+  perfOverlay.classList.toggle("hidden",!(p.diagnostics||p.frameGraph||p.physicsDebug||p.lightingDebug));perfFrames=0;perfElapsed=0;
+  mobileInput?.refresh();
+  document.querySelector<HTMLElement>(".help")!.textContent=`${bindingLabel(p.bindings.KeyW)} / ${bindingLabel(p.bindings.KeyA)} / ${bindingLabel(p.bindings.KeyS)} / ${bindingLabel(p.bindings.KeyD)} MOVE · ${bindingLabel(p.bindings.Space)} JUMP / UP · ${bindingLabel(p.bindings.Break)} BREAK · ${bindingLabel(p.bindings.Place)} PLACE · ${bindingLabel(p.bindings.KeyE)} INVENTORY · ${bindingLabel(p.bindings.F3)} DIAGNOSTICS`;
   audio.configure(p);
   const style=document.documentElement.style;
   for(const [key,value] of Object.entries({"aim-size":p.crosshairSize+"px","aim-thickness":p.crosshairThickness+"px","aim-color":p.crosshairColor,"aim-opacity":p.crosshairOpacity/100,"hud-opacity":p.hudOpacity/100,"ui-scale":p.uiScale/100,"hotbar-scale":p.hotbarScale/100,"text-scale":p.largeText?1.2:1}))style.setProperty("--"+key,String(value));
@@ -955,7 +1042,7 @@ function applyPreferences(p:Preferences){
 }
 const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
   applyPreferences(p);return savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},p);
-},p=>{void audio.preview(p).catch(()=>showToast("Audio unavailable"));});
+},p=>{void audio.preview(p).catch(()=>showToast("Audio unavailable"));},mountWorldActions);
 mountMenu({openSettings:settingsPanel.open});
 document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
 for(const event of ["focus","blur","visibilitychange"]) {
