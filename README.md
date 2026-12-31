@@ -61,6 +61,18 @@ server storage and per-chunk network updates remain future work.
 
 See [seeded world architecture and validation](docs/SEEDED_WORLD.md).
 
+## Main menu
+
+The main screen uses text branding and reserves an empty character area.
+The profile circle and friend list have no account or friend backend yet.
+The gear opens render-distance settings. Shop and pet show availability
+messages. All 18 game slots display question marks. The first opens the
+existing seed-based world setup, and the remaining slots are unassigned.
+No character model, logo artwork or sample friends are included.
+
+Use **Esc** to pause and **Main menu** to return. Solo worlds are saved before
+returning. The local room session ends when returning to the menu.
+
 ## Run locally
 
 ```bash

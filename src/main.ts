@@ -1,3 +1,4 @@
+import { mountMenu } from "./menu";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
 import {checkpoint,recover,decode,type Archive} from "./world/archive";
@@ -119,6 +120,12 @@ voxelWorld.onChange(({position})=>{if(position.y>=64)voxelWorld.invalidate({...p
 let terrainStream=new TerrainStream(voxelWorld,currentTerrain);
 const blockHistory=new BlockHistory(voxelWorld);
 let renderDistance=4;
+mountMenu({
+  getDistance: () => renderDistance,
+  setDistance: distance => {
+    renderDistance = Math.max(1, Math.min(12, Math.round(distance)));
+  },
+});
 
 const quality=new Quality(),runtime=new Runtime(voxelWorld);
 const online=new URLSearchParams(location.search).get("room")==="local";
@@ -422,6 +429,14 @@ document.querySelector("#play-button")!.addEventListener("click",()=>{
   }).catch(()=>{});
 });
 document.querySelector("#resume-button")!.addEventListener("click",()=>enterPlay());
+document.querySelector("#return-menu-button")!.addEventListener("click",()=>{
+  if(!online){
+    try{persistWorld();}catch{showToast("Local backup full · export your world first");return;}
+  }
+  const url=new URL(location.href);
+  url.searchParams.delete("room");
+  location.assign(url);
+});
 document.querySelector("#inventory-close")!.addEventListener("click",closeInventory);
 controls.addEventListener("lock",()=>{
   void audio.enable().catch(()=>{});
@@ -587,6 +602,7 @@ function updateSelectedDisplay():void{
   slotElements.forEach((slot,i)=>slot.classList.toggle("active",i===selectedSlot));
 }
 window.addEventListener("keydown",event=>{
+  if(!welcome.classList.contains("hidden"))return;
   if(event.target instanceof HTMLInputElement)return;
   if(["Space","ArrowUp","ArrowDown"].includes(event.code))event.preventDefault();
   if(online&&["KeyG","KeyB","KeyH","KeyP","KeyJ","KeyZ","KeyY","KeyL","KeyF"].includes(event.code))return;
@@ -710,6 +726,7 @@ const localOffset=new THREE.Vector3();
 function animate():void{
   requestAnimationFrame(animate);
   const frameDelta=clock.getDelta();
+  if(!welcome.classList.contains("hidden"))return;
   const delta=Math.min(frameDelta,.05);
   if(playing()&&!inventoryOpen){
     const interpolation=simulationClock.advance(frameDelta,dt=>{
