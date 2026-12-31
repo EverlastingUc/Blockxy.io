@@ -1,0 +1,32 @@
+cleanser:
+  version: 1
+  enabled: true
+  mode: safe
+  trigger: manual
+  files:
+    include:
+      - "**/*.ts"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.html"
+      - "**/*.css"
+      - "**/*.json"
+      - "**/*.yml"
+      - "**/*.md"
+    exclude:
+      - "node_modules/**"
+      - "dist/**"
+      - "coverage/**"
+      - ".git/**"
+      - "tools/vendor/**"
+      - ".cleanser-backups/**"
+      - ".cleanser-history/**"
+      - "package-lock.json"
+  analysis:
+    preset: recommended
+    rules: {}
+  formatting:
+    indentation: 2
+    normalize_line_endings: preserve
+    quote_style: double
+    semicolons: always

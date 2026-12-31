@@ -2,6 +2,7 @@ import {setInterval} from "node:timers";
 import console from "node:console";
 import { WebSocketServer } from "ws";
 import { createServer } from "vite";
+import { createRoomMessageGuard } from "./security.mjs";
 const vite = await createServer({
   configFile: false,
   server: { middlewareMode: true, hmr: false },
@@ -23,8 +24,13 @@ server.on("connection", (socket) => {
   }
   const id = room.join(),
     send = (data) => socket.send(JSON.stringify(data));
+  const allowMessage = createRoomMessageGuard(id);
   send({ kind: "init", id, save: room.terrain.save() });
   socket.on("message", (raw) => {
+    if (!allowMessage()) {
+      socket.close(1008, "Message rate exceeded");
+      return;
+    }
     try {
       const event = room.command(id, JSON.parse(raw.toString()));
       if (event)

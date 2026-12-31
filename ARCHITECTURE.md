@@ -44,6 +44,14 @@ grid, so the highlight and edits agree even across greedy faces.
 Browser-local v3 saves are keyed by seed and contain only permanent deltas.
 Legacy v1/v2 imports preserve the old source save. See [seeded worlds](docs/SEEDED_WORLD.md).
 
+## Development and server safeguards
+
+Cleanser runs as a pinned development-only tool with manual, read-only checks.
+Consoler is pinned separately and supplies the local room’s outer per-connection
+message rate guard before JSON parsing. Neither dependency enters the browser
+bundle. Gameplay authority and existing command validation stay in the room.
+See [development tooling](README.md#development-tooling).
+
 ## Milestones
 
 - [x] Browser client and interactive seeded voxel terrain.

@@ -3,3 +3,6 @@ dist/
 *.tsbuildinfo
 coverage/
 .DS_Store
+.cleanser-backups/
+.cleanser-history/
+.cleanser-cache/

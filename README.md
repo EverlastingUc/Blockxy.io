@@ -51,7 +51,7 @@ caves and water. Saved generator v1 worlds keep their original terrain.
 - **Alt+E** exports the current world as JSON. **Alt+I** imports a backup after confirmation. Save after importing. Browser shortcuts can intercept these combinations.
 - Solo play checkpoints every 30 seconds. IndexedDB keeps the current and previous snapshots per seed. A newer current checkpoint can restore on startup. **Ctrl+L** reads the localStorage copy. Keep exported backups before clearing site data.
 - **F3** shows frame timing, mesh buffer estimates and the region. Allow 120 frames for the first p95 reading. The estimate excludes other browser and GPU allocations.
-- For a local Creative session, run `npm run room` alongside `npm run dev` after installing dependencies. Open [the local room](http://localhost:5173/?room=local) in two tabs and press Play in both. Adjust the page port to match Vite. Edit a block and reload one tab to check synchronization.
+- For a local Creative session, run `npm run room` alongside `npm run dev` after running `npm run tools:setup` and installing dependencies. Open [the local room](http://localhost:5173/?room=local) in two tabs and press Play in both. Adjust the page port to match Vite. Edit a block and reload one tab to check synchronization.
 
 The room runs on loopback port 8787 with up to 16 clients. It validates movement
 commands and block targets, sends player snapshots and broadcasts edits.
@@ -277,6 +277,40 @@ All settings are local, and hardware features depend on browser support. The cam
 | F3 | Toggle performance overlay |
 | [ / ] | Decrease / increase render distance |
 | Esc | Pause / release mouse |
+
+## Development tooling
+
+[Cleanser](https://github.com/EverlastingUc/Cleanser) and
+[Consoler](https://github.com/EverlastingUc/consoler) are pinned Git submodules
+under `tools/vendor/`. From a Git clone of Blockxy.io, run:
+
+```sh
+npm ci
+npm run tools:setup
+```
+
+The setup initializes the pinned submodules and installs Cleanser's locked
+production dependencies. It does not change the browser bundle.
+
+- `npm run cleanser:doctor`: validate the manual, safe-mode configuration.
+- `npm run cleanser:audit`: inspect Blockxy files and dependencies without
+  modifying files or auditing the upstream tool checkouts.
+- `npm run cleanser:check`: check formatting without writing files.
+- `npm run cleanser:analyze`: report static analysis findings.
+- `npm run cleanser:preview`: review formatting changes before applying them.
+- `npm run security:test`: test the Consoler server-side rate guard.
+
+CI validates the Cleanser configuration, runs the read-only audit, and tests the
+Consoler guard in addition to the existing checks. Formatting and analyzer
+findings are not yet strict CI gates; existing code is not auto-rewritten.
+
+The local room uses Consoler's bounded rate limiter before parsing incoming
+WebSocket messages: each server-assigned connection is allowed up to 180
+messages per one-second window. The existing gameplay command token budget,
+payload-size limit, origin policy and server-side validation remain in place.
+The limiter is single-process and per connection; it is not account authentication,
+distributed abuse protection, or a complete anti-cheat system. Consoler does not
+intercept DevTools, transmit telemetry or run translation in the game.
 
 ## Verification
 

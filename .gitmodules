@@ -1,0 +1,6 @@
+[submodule "tools/vendor/cleanser"]
+	path = tools/vendor/cleanser
+	url = https://github.com/EverlastingUc/Cleanser.git
+[submodule "tools/vendor/consoler"]
+	path = tools/vendor/consoler
+	url = https://github.com/EverlastingUc/consoler.git

@@ -11,7 +11,14 @@
     "test": "vitest run",
     "benchmark": "vitest bench",
     "lint": "eslint .",
-    "room": "node server/local.mjs"
+    "room": "node server/local.mjs",
+    "tools:setup": "git submodule update --init --recursive && npm ci --prefix tools/vendor/cleanser --omit=dev --ignore-scripts --no-audit --no-fund",
+    "cleanser:doctor": "node tools/vendor/cleanser/src/cli.js doctor",
+    "cleanser:audit": "node tools/cleanser-audit.mjs",
+    "cleanser:check": "node tools/vendor/cleanser/src/cli.js check",
+    "cleanser:analyze": "node tools/vendor/cleanser/src/cli.js analyze",
+    "cleanser:preview": "node tools/vendor/cleanser/src/cli.js preview",
+    "security:test": "node --test server/security.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",
