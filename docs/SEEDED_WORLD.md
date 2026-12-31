@@ -22,3 +22,17 @@ a block, saved and restored its edit, moved in the world and checked the
 diagnostics with no application console errors. External Google Fonts CSS was
 stubbed in the isolated environment. Software-rendered FPS is not a reliable
 measure of real-device performance.
+
+## Rendering and streaming improvements
+
+Chunk meshes now include per-corner ambient occlusion and a local skylight and
+emissive-light flood volume. Greedy merges preserve matching light and occlusion
+values. Lighting currently assumes sky enters the top of each padded chunk
+volume, so tall structures crossing vertical chunk boundaries can show light
+leaks. A persistent world-wide light field remains future work.
+
+The renderer prioritizes nearby chunk jobs and allows at most two in-flight
+meshes. Boundary edits invalidate diagonal neighbors as well as face neighbors.
+Camera collision samples a small volume around the camera arm. Fluids wake
+at newly materialized horizontal chunk borders. Generation still runs on the
+main thread. These changes do not establish a measured 4 GB device guarantee.

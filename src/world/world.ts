@@ -63,13 +63,13 @@ export class VoxelWorld {
     this.source?.record(position,id,previous);
     this.dirtyChunks.add(chunkKey(chunkPosition));
 
+    // Face visibility, corner occlusion and light can depend on diagonal chunks.
     const neighbours: ChunkPosition[] = [];
-    if (local.x === 0) neighbours.push({ ...chunkPosition, x: chunkPosition.x - 1 });
-    if (local.x === CHUNK_WIDTH - 1) neighbours.push({ ...chunkPosition, x: chunkPosition.x + 1 });
-    if (local.y === 0) neighbours.push({ ...chunkPosition, y: chunkPosition.y - 1 });
-    if (local.y === CHUNK_HEIGHT - 1) neighbours.push({ ...chunkPosition, y: chunkPosition.y + 1 });
-    if (local.z === 0) neighbours.push({ ...chunkPosition, z: chunkPosition.z - 1 });
-    if (local.z === CHUNK_DEPTH - 1) neighbours.push({ ...chunkPosition, z: chunkPosition.z + 1 });
+    const xs=[0,...(local.x===0?[-1]:[]),...(local.x===CHUNK_WIDTH-1?[1]:[])];
+    const ys=[0,...(local.y===0?[-1]:[]),...(local.y===CHUNK_HEIGHT-1?[1]:[])];
+    const zs=[0,...(local.z===0?[-1]:[]),...(local.z===CHUNK_DEPTH-1?[1]:[])];
+    for(const x of xs)for(const y of ys)for(const z of zs)if(x||y||z)
+      neighbours.push({x:chunkPosition.x+x,y:chunkPosition.y+y,z:chunkPosition.z+z});
 
     for (const neighbour of neighbours) {
       const key = chunkKey(neighbour);

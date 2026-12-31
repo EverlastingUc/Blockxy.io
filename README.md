@@ -21,6 +21,7 @@ The live scene now uses the TypeScript voxel world and chunk renderer:
 
 - World data is stored as numeric block IDs in 16×16×64 chunks, independently of Three.js.
 - Greedy chunk meshing removes internal block faces and merges matching opaque/cutout rectangles, with repeating atlas textures and neighbour borders.
+- Local voxel lighting and per-corner ambient occlusion are included in chunk meshes. Nearby mesh jobs are prioritized with a two-job in-flight limit.
 - A runtime texture atlas packs the existing face-specific textures.
 - Chunk visuals are streamed around the player and rebuilt when active chunks become dirty.
 - Meshing runs through a Web Worker when available, with a main-thread fallback.

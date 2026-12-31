@@ -22,11 +22,13 @@ export class CameraMotion {
 }
 /** Shorten a third-person camera arm before it enters a solid voxel. */
 export function cameraArmDistance(eye: Vec3, direction: Vec3, distance: number, solid: SolidAt): number {
-  for (let d=0.1;d<=distance;d+=0.1) {
-    const x=Math.floor(eye.x+direction.x*d+0.5);
-    const y=Math.floor(eye.y+direction.y*d+0.5);
-    const z=Math.floor(eye.z+direction.z*d+0.5);
-    if (solid(x,y,z)) return Math.max(0,d-0.2);
+  // Sweep a small camera volume so the near plane clears corners and edges.
+  const radius=.16,step=.08;
+  for (let d=step;d<=distance+1e-6;d+=step) {
+    const p={x:eye.x+direction.x*d,y:eye.y+direction.y*d,z:eye.z+direction.z*d};
+    for(const x of [-radius,radius])for(const y of [-radius,radius])for(const z of [-radius,radius]){
+      if(solid(Math.floor(p.x+x+.5),Math.floor(p.y+y+.5),Math.floor(p.z+z+.5)))return Math.max(0,d-step);
+    }
   }
   return distance;
 }

@@ -1,3 +1,4 @@
+import { chunkLight } from "./voxel-light";
 import { getBlockDefinition, BlockId, type BlockFace, type RenderLayer } from "../world/registry";
 import { CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH } from "../world/registry";
 import { appendQuad, createGeometry, type GeometryArrays } from "../geometry/mesh";
@@ -57,13 +58,34 @@ export function buildChunkMesh(
   };
 
   const dimensions = [CHUNK_WIDTH, CHUNK_HEIGHT, CHUNK_DEPTH];
-  const emit = (face:Face, id:BlockId, origin:number[], width:number, height:number, uAxis:number, vAxis:number) => {
+  const illumination=chunkLight(sample);
+  const occludes=(id:BlockId)=>id!==BlockId.Air&&getBlockDefinition(id).renderLayer==="opaque";
+  // Corner occlusion samples the three cells immediately outside each face.
+  const cornerLight=(face:Face,p:number[]):number[]=>face.vertices.map(vertex=>{
+    const axis=face.direction.findIndex(n=>n!==0);
+    const tangent=[0,1,2].filter(a=>a!==axis);
+    const outside=p.map((n,i)=>n+face.direction[i]);
+    const at=(a:number,b:number)=>{
+      const q=[...outside];q[tangent[0]]+=a*(vertex[tangent[0]]?1:-1);
+      q[tangent[1]]+=b*(vertex[tangent[1]]?1:-1);
+      return Number(occludes(sample(q[0],q[1],q[2])));
+    };
+    const a=at(1,0),b=at(0,1),c=at(1,1);
+    return a&&b?0:3-a-b-c;
+  });
+  const emit = (face:Face, id:BlockId, origin:number[], width:number, height:number, uAxis:number, vAxis:number,light:number[]) => {
     const definition=getBlockDefinition(id), builder=builders[definition.renderLayer];
     const tile=atlas.get(textureForFace(definition,face.textureFace));
     if(!tile)throw new Error(`Missing atlas tile: ${textureForFace(definition,face.textureFace)}`);
     const uv=atlasUv(tile);
     const vertices=face.vertices.map(v=>v.map((n,axis)=>n*(axis===uAxis?width:axis===vAxis?height:1)) as unknown as Vertex) as unknown as Face["vertices"];
     appendQuad(builder,vertices,face.normal,uv,{x:origin[0],y:origin[1],z:origin[2]},definition.opacity??1);
+    for(let i=0;i<4;i++){
+      const outside=origin.map((n,a)=>n+face.direction[a]);
+      const level=illumination(outside[0],outside[1],outside[2]);
+      const shade=(.55+.15*light[i])*(.25+.75*level/15),base=builder.colors.length-16+i*4;
+      builder.colors[base]=shade;builder.colors[base+1]=shade;builder.colors[base+2]=shade;
+    }
     // UV orientation follows the face vertex order, including reversed world axes.
     const along=(a:Vertex,b:Vertex)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
     const w=along(vertices[0],vertices[1]), h=along(vertices[1],vertices[2]);
@@ -73,7 +95,7 @@ export function buildChunkMesh(
   const planes=FACES.map(face=>{
     const axis=face.direction.findIndex(n=>n!==0),uAxis=(axis+1)%3,vAxis=(axis+2)%3;
     const w=dimensions[uAxis],h=dimensions[vAxis];
-    return {face,axis,uAxis,vAxis,w,h,mask:new Uint16Array(dimensions[axis]*w*h)};
+    return {face,axis,uAxis,vAxis,w,h,mask:new Uint32Array(dimensions[axis]*w*h)};
   });
   // Sample each occupied voxel once rather than traversing the volume six times.
   for(let y=0;y<CHUNK_HEIGHT;y++)for(let z=0;z<CHUNK_DEPTH;z++)for(let x=0;x<CHUNK_WIDTH;x++){
@@ -82,26 +104,34 @@ export function buildChunkMesh(
     const p=[x,y,z];
     for(const {face,axis,uAxis,vAxis,w,h,mask} of planes){
       const neighbour=sample(x+face.direction[0],y+face.direction[1],z+face.direction[2]);
-      if(visibleFace(id,neighbour))mask[p[axis]*w*h+p[uAxis]+w*p[vAxis]]=id;
+      if(visibleFace(id,neighbour)){
+        const light=cornerLight(face,p);
+        const packed=light.reduce((n,l,i)=>n|(l<<(i*2)),0);
+        const q=p.map((n,i)=>n+face.direction[i]);
+        const level=illumination(q[0],q[1],q[2]);
+        mask[p[axis]*w*h+p[uAxis]+w*p[vAxis]]=id|(packed<<8)|(level<<16);
+      }
     }
   }
   for(const {face,axis,uAxis,vAxis,w,h,mask} of planes) {
     for(let plane=0;plane<dimensions[axis];plane++){
       const offset=plane*w*h;
       for(let v=0;v<h;v++)for(let u=0;u<w;u++){
-        const id=mask[offset+u+w*v] as BlockId;
+        const value=mask[offset+u+w*v],id=(value&255) as BlockId;
+        const light=Array.from({length:4},(_,i)=>(value>>(8+i*2))&3);
+        const uniform=light.every(n=>n===light[0]);
         if(!id)continue;
         let width=1,height=1;
         // Keep translucent faces individual for sorting. Merge matching opaque/cutout block IDs only.
-        if(greedy&&getBlockDefinition(id).renderLayer!=="translucent"){
-          while(u+width<w&&mask[offset+u+width+w*v]===id)width++;
+        if(greedy&&uniform&&getBlockDefinition(id).renderLayer!=="translucent"){
+          while(u+width<w&&mask[offset+u+width+w*v]===value)width++;
           outer:while(v+height<h){
-            for(let x=0;x<width;x++)if(mask[offset+u+x+w*(v+height)]!==id)break outer;
+            for(let x=0;x<width;x++)if(mask[offset+u+x+w*(v+height)]!==value)break outer;
             height++;
           }
         }
         const origin=[0,0,0];origin[axis]=plane;origin[uAxis]=u;origin[vAxis]=v;
-        emit(face,id,origin,width,height,uAxis,vAxis);
+        emit(face,id,origin,width,height,uAxis,vAxis,light);
         for(let dy=0;dy<height;dy++)for(let dx=0;dx<width;dx++)mask[offset+u+dx+w*(v+dy)]=0;
       }
     }

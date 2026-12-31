@@ -31,6 +31,15 @@ export class FluidSimulator {
     this.detachChunk=world.onChunkLoaded((position,chunk)=>{
       const origin=chunkOrigin(position);
       chunk.forEachOccupied((p,id)=>{if(liquidOf(id))this.wake(plus(origin,p));});
+      // A source may have been asleep on the other side of an unloaded border.
+      for(let y=0;y<64;y++)for(let n=0;n<16;n++){
+        for(const p of [
+          {x:origin.x-1,y:origin.y+y,z:origin.z+n},
+          {x:origin.x+16,y:origin.y+y,z:origin.z+n},
+          {x:origin.x+n,y:origin.y+y,z:origin.z-1},
+          {x:origin.x+n,y:origin.y+y,z:origin.z+16},
+        ])if(this.world.isLoaded(p)&&liquidOf(this.world.getBlock(p)))this.wake(p);
+      }
     });
     this.reset();
   }

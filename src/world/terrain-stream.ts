@@ -17,10 +17,10 @@ export class TerrainStream {
       const desired=desiredChunkPositions(center,distance,1).filter(p=>this.terrain.hasChunk(p));
       desired.sort((a,b)=>Math.hypot(a.x-center.x,a.z-center.z,(a.y-center.y)*2)-Math.hypot(b.x-center.x,b.z-center.z,(b.y-center.y)*2));
       this.pending=desired.filter(p=>!this.world.getChunk(p));
-    }
     for(const [key] of this.world.entries()){
         const [x,y,z]=key.split(",").map(Number);
         if(Math.hypot(x-center.x,z-center.z)>distance+1||Math.abs(y-center.y)>2){this.world.deleteChunk({x,y,z});changed=true;}
+    }
     }
     for(let i=0;i<budget&&this.pending.length;i++){
       const p=this.pending.shift()!;if(!this.world.getChunk(p)){this.world.ensureChunk(p);changed=true;}

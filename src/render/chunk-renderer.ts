@@ -52,6 +52,24 @@ export class ChunkRenderManager {
   private readonly activeKeys = new Set<string>();
   private readonly materials: Record<(typeof LAYERS)[number], THREE.MeshStandardMaterial>;
   private readonly executor: MeshingExecutor;
+  private readonly queue=new Map<string,ChunkPosition>();
+  private inFlight=0;
+  private center:ChunkPosition={x:0,y:0,z:0};
+  private enqueue(position:ChunkPosition):void{
+    if(this.activeKeys.has(chunkKey(position)))this.queue.set(chunkKey(position),position);
+  }
+  private pump():void{
+    if(this.disposed||this.inFlight>=2)return;
+    const distance=(p:ChunkPosition)=>Math.hypot(p.x-this.center.x,p.z-this.center.z,(p.y-this.center.y)*2);
+    const jobs=[...this.queue.values()].sort((a,b)=>distance(a)-distance(b));
+    for(const p of jobs){
+      if(this.inFlight>=2)break;
+      this.queue.delete(chunkKey(p));
+      if(!this.activeKeys.has(chunkKey(p))||!this.world.getChunk(p))continue;
+      this.inFlight++;
+      void this.rebuild(p).finally(()=>{this.inFlight--;});
+    }
+  }
   private disposed = false;
   private generation=0;
   private lastCenterKey = "";
@@ -91,9 +109,11 @@ export class ChunkRenderManager {
       y: Math.floor(position.y+.5),
       z: Math.floor(position.z+.5),
     });
+    this.center=center;
     const centerKey = chunkKey(center);
     if (centerKey === this.lastCenterKey && renderDistance === this.lastRenderDistance) {
       this.rebuildDirty();
+      this.pump();
       return;
     }
     this.lastCenterKey = centerKey;
@@ -106,7 +126,7 @@ export class ChunkRenderManager {
     }
     for (const chunkPosition of changes.load) {
       this.activeKeys.add(chunkKey(chunkPosition));
-      if (this.world.getChunk(chunkPosition)) void this.rebuild(chunkPosition);
+      if (this.world.getChunk(chunkPosition)) this.enqueue(chunkPosition);
       for (const neighbour of [
         { ...chunkPosition, x: chunkPosition.x - 1 },
         { ...chunkPosition, x: chunkPosition.x + 1 },
@@ -116,18 +136,19 @@ export class ChunkRenderManager {
         { ...chunkPosition, z: chunkPosition.z + 1 },
       ]) {
         if (this.rendered.has(chunkKey(neighbour)) && this.world.getChunk(neighbour)) {
-          void this.rebuild(neighbour);
+          this.enqueue(neighbour);
         }
       }
     }
     this.rebuildDirty();
+    this.pump();
   }
 
   /** Rebuilds only dirty chunks currently inside render distance. */
   rebuildDirty(): void {
     if (this.disposed) return;
     for (const position of this.world.consumeDirtyChunks()) {
-      if (this.activeKeys.has(chunkKey(position)) && this.world.getChunk(position)) void this.rebuild(position);
+      if (this.activeKeys.has(chunkKey(position)) && this.world.getChunk(position)) this.enqueue(position);
     }
   }
 
@@ -154,10 +175,10 @@ export class ChunkRenderManager {
     if(generation!==this.generation)return;
     if (this.pendingRevisions.get(key) === revision) this.pendingRevisions.delete(key);
     if (this.disposed || !this.activeKeys.has(key) || !this.world.getChunk(position)) return;
-    if(this.world.getChunk(position)!==chunk){void this.rebuild(position);return;}
+    if(this.world.getChunk(position)!==chunk){this.enqueue(position);return;}
     const currentRevision = chunk.revision;
     if (currentRevision !== revision) {
-      if (this.rendered.get(key)?.revision !== currentRevision) void this.rebuild(position);
+      if (this.rendered.get(key)?.revision !== currentRevision) this.enqueue(position);
       return;
     }
     this.removeRendered(key);
@@ -216,6 +237,7 @@ export class ChunkRenderManager {
     this.streamer.clear();
     this.activeKeys.clear();
     this.pendingRevisions.clear();
+    this.queue.clear();
     this.lastCenterKey = "";
     this.lastRenderDistance = 0;
   }
