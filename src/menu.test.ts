@@ -78,11 +78,15 @@ describe("main menu foundation", () => {
     expect(get("#menu-dialog").open).toBe(false);
     expect(tiles[0].classes.has("selected")).toBe(false);
   });
-  it("reuses real settings and gives unavailable shop/pet feedback", () => {
+  it("reuses settings, opens shop categories, and gives unavailable pet feedback", () => {
     const {get, openSettings} = harness();
     get("#settings-button").click();
     expect(openSettings).toHaveBeenCalledOnce();
-    for (const name of ["shop", "pet"]) {
+    get("#shop-button").click();
+    expect(get("#shop-options").hidden).toBe(false);
+    expect(get("#shop-options").children).toHaveLength(2);
+    get("#dialog-close").click();
+    for (const name of ["pet"]) {
       get(`#${name}-button`).click();
       expect(get("#menu-dialog").open).toBe(true);
       expect(get("#play-options").hidden).toBe(true);
@@ -105,7 +109,7 @@ describe("main menu foundation", () => {
   });
   it("opens activity panels without changing gameplay or generating rewards", () => {
     const {get,menu}=harness();
-    for(const [id,title] of [["book","Updates"],["mission","Missions"],["wheel","Royale"]]){
+    for(const [id,title] of [["book","Legal documents"],["mission","Missions"],["wheel","Royale"],["battle-pass","Battle Pass"],["calendar","Event calendar"]]){
       get("#"+id+"-button").click();
       expect(get("#dialog-title").textContent).toBe(title);
       expect(get("#activity-options").hidden).toBe(false);
@@ -305,6 +309,7 @@ describe("main menu foundation", () => {
     menu.closeWorldSetup();
     expect(storage.has(FIRST_PLAY_KEY)).toBe(false);
     menu.enteredWorld("alpha");
+    expect(JSON.parse(storage.get("blockxy.play-activity.v1")!)).toEqual({[storage.get(FIRST_PLAY_KEY)!]:1});
     expect(storage.get(FIRST_PLAY_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const reloaded=harness(false,undefined,[],storage).get;
     reloaded("#profile-button").click();

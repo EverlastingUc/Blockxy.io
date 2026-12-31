@@ -1,3 +1,6 @@
+import {mountShop} from "./shop";
+import {recordPlay} from "./profile-activity";
+import "./menu-refresh.css";
 import "./menu.css";
 import "./profile.css";
 import "./menu-polish.css";
@@ -42,10 +45,11 @@ export function mountMenu(options: MenuOptions) {
   let selected: HTMLButtonElement | undefined;
   const state = new MenuState();
   const activities=mountActivities(element("#activity-options"));
+  const shop=mountShop(element("#shop-options"));
   mountEventCarousel();
   const social = mountSocialPanel(options.profileStorage);
   const profile = mountProfilePanel({storage: options.profileStorage,
-    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary});
+    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary, getVisitors:social.getVisitors, getShareUrl:social.getShareUrl});
   let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
   let opener:HTMLElement|undefined;
   function persistMemory(){if(options.profileStorage)saveMenuMemory(options.profileStorage,memory);}
@@ -68,6 +72,7 @@ export function mountMenu(options: MenuOptions) {
     element("#mail-options").hidden = section !== "mail";
     element("#notifications-options").hidden = section !== "notifications";
     element("#activity-options").hidden = section !== "activity";
+    element("#shop-options").hidden = section !== "shop";
     if (section !== "friends" && section !== "mail" && section !== "notifications") social.close();
     if (!dialog.open) dialog.showModal();
     return true;
@@ -154,11 +159,15 @@ export function mountMenu(options: MenuOptions) {
   element("#profile-open-mail").addEventListener("click",openMail);
   element("#notifications-button").addEventListener("click",()=>{if(open("Notifications","Official updates and personal game notices.","notifications"))social.open("notifications");});
   element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); options.openSettings(); });
-  element("#shop-button").addEventListener("click", () => {if(open("Shop", "The shop is not available yet."))opener=element("#shop-button");});
+  element("#shop-button").addEventListener("click", () => {if(open("Shop", "", "shop")){opener=element("#shop-button");shop.open();}});
   element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet."))opener=element("#pet-button");});
   element("#reward-ad-button").addEventListener("click", () => {if(open("Watch Ad", "Rewarded ads are not available yet. No coins have been awarded."))opener=element("#reward-ad-button");});
   for(const activity of Object.keys(activityTitles) as Activity[])element("#"+activity+"-button").addEventListener("click",()=>{if(open(activityTitles[activity],"","activity")){opener=element("#"+activity+"-button");activities.open(activity);}});
   element("#dialog-close").addEventListener("click", () => dialog.close());
+  if(typeof window!=="undefined"){
+    const shared=new URLSearchParams(window.location.search).get("player");
+    if(shared&&/^[A-Za-z0-9!_~-]{15}$/.test(shared)&&open("Shared profile","Open the linked player profile.","friends"))social.openShared(shared);
+  }
   seed.addEventListener("input", () => { clearError(); syncSavedSeed(); });
   seed.addEventListener("keydown", event => { if (event.key === "Enter" && !playButton.disabled) { event.preventDefault(); playButton.click(); } });
   element("#random-seed").addEventListener("click", () => { clearError(); syncSavedSeed(); });
@@ -179,7 +188,7 @@ export function mountMenu(options: MenuOptions) {
     canLaunch() { return state.screen==="play"; },
     profileSceneVisible() {return state.screen==="profile"&&dialog.open&&!element("#profile-overview").hidden;},
     sceneVisible() { return state.screen!=="launching"&&state.screen!=="playing"; },
-    enteredWorld(seed?:string) {if(state.screen==="launching"&&options.profileStorage)recordFirstPlay(options.profileStorage);state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
+    enteredWorld(seed?:string) {if(state.screen==="launching"&&options.profileStorage){recordFirstPlay(options.profileStorage);recordPlay(options.profileStorage);}state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
     entryError(description: string) { state.failed();showMenuStatus(description); },
     worldSetupError(description: string) { error.textContent = description; error.hidden = false; },
   };

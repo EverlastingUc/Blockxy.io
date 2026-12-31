@@ -3,6 +3,7 @@ import {loadPreferences} from "./settings/preferences";
 import "./social.css";
 type Section = "friends"|"mail"|"notifications";
 type User = {id:string; name:string;address:string;presence:string};
+export type ProfileVisitor={user:User;at:number;count:number};
 type Relation = {id:string;status:string;incoming:boolean;at:number;user:User};
 type Thread = {id:string;subject:string;peer:User;incoming:boolean;outgoing:boolean;trash:boolean;unread:boolean;at:number;preview:string};
 type Draft = {id:string;to:string;subject:string;body:string;at:number};
@@ -17,7 +18,7 @@ export function mountSocialPanel(storage?:StorageLike) {
   let token = "", data:Snapshot|undefined, section:Section|undefined, tab="Friends", page=0, generation=0;
   let polling=false;
   let busy=false, error="", filter="", target:User|null=null, conversation:Conversation|undefined, compose:Draft|undefined, viewingUser:User|undefined;
-  let replyBody="";
+  let replyBody="",sharedTarget:string|undefined;
   try { token=storage?.getItem(key)??""; } catch { /* storage unavailable */ }
   const node = (tag:string,text="",className="") => {const n=document.createElement(tag);n.textContent=text;n.className=className;return n;};
   const button = (label:string,fn:()=>void,disabled=false) => {
@@ -94,7 +95,10 @@ export function mountSocialPanel(storage?:StorageLike) {
     for(const item of items.slice(page*20,page*20+20))root.append(draw(item));
     if(pages>1){const row=node("div","","social-actions");row.append(button("Previous",()=>{page--;render();},page===0),node("span",String(page+1)+" / "+pages),button("Next",()=>{page++;render();},page+1>=pages));root.append(row);}
   }
-  function userCard(user:User){viewingUser=user;render();}
+  function userCard(user:User){
+    if(!data||!confirm("Open "+user.name+"'s profile? Your username and visit time will be visible to that player."))return;
+    void run(async()=>{const ticket=generation;const viewed=await api<User>("profile-view",{target:user.id});if(ticket===generation)viewingUser=viewed;});
+  }
   function render(){
     if(!section)return;
     const root=el(section+"-options");root.replaceChildren();
@@ -105,6 +109,10 @@ export function mountSocialPanel(storage?:StorageLike) {
     }
     const header=node("div","","social-account");
     header.append(node("span",data.me.name+" · "+data.me.address),button("Sync profile",connect,busy),button("Refresh",()=>void run(()=>refresh(false)),busy));root.append(header);
+    if(sharedTarget){
+      const uid=sharedTarget;
+      root.append(node("p","Opening this profile records your username and visit time for the profile owner."),button("Open shared profile",()=>void run(async()=>{const ticket=generation;const viewed=await api<User>("profile-view",{target:uid});if(ticket===generation){viewingUser=viewed;sharedTarget=undefined;}}),busy));return;
+    }
     if(viewingUser){const u=viewingUser;root.append(button("Back",()=>{viewingUser=undefined;render();}),node("h3",u.name),node("p","UID "+u.id),node("p",u.address),node("p",u.presence),button("Block player",()=>act("block",{target:u.id},()=>{viewingUser=undefined;target=null;}),busy));return;}
     if(section==="friends"){
       tabs(root,["Friends","Requests","Sent"]);
@@ -160,6 +168,10 @@ export function mountSocialPanel(storage?:StorageLike) {
     }).catch(()=>{/* explicit refresh reports service failure */}).finally(()=>{polling=false;});};
     window.setInterval(poll,15000);poll();
   }
-  return {syncFriendPreference,open(next:Section){generation++;section=next;tab=next==="friends"?"Friends":"Inbox";page=0;filter="";error="";target=null;compose=undefined;conversation=undefined;viewingUser=undefined;replyBody="";render();if(token)void run(()=>refresh(false));},
-    close(){generation++;section=undefined;compose=undefined;conversation=undefined;viewingUser=undefined;}};
+  return {syncFriendPreference,
+    async getVisitors(){if(!token)throw Error("Connect your profile to the social service to see visitors.");return api<ProfileVisitor[]>("profile-visitors");},
+    async getShareUrl(){if(!data){if(!token)throw Error("Connect your profile to the social service to share it.");await refresh(false);}if(!data)throw Error("Connect your profile first.");const url=new URL(location.pathname,location.origin);url.searchParams.set("player",data.me.id);return url.href;},
+    openShared(uid:string){generation++;section="friends";tab="Friends";error="";sharedTarget=uid;render();if(token)void run(()=>refresh(false));},
+    open(next:Section){generation++;sharedTarget=undefined;section=next;tab=next==="friends"?"Friends":"Inbox";page=0;filter="";error="";target=null;compose=undefined;conversation=undefined;viewingUser=undefined;replyBody="";render();if(token)void run(()=>refresh(false));},
+    close(){generation++;sharedTarget=undefined;section=undefined;compose=undefined;conversation=undefined;viewingUser=undefined;}};
 }

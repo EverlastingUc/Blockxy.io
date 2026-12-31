@@ -1,6 +1,6 @@
 import {calendarDays,gameEvents,gameUpdates,gameMissions} from "./menu-events";
-export type Activity = "cps"|"calendar"|"book"|"mission"|"wheel";
-export const activityTitles:Record<Activity,string>={cps:"CPS test",calendar:"Event calendar",book:"Updates",mission:"Missions",wheel:"Royale"};
+export type Activity = "calendar"|"book"|"mission"|"wheel"|"battle-pass";
+export const activityTitles:Record<Activity,string>={calendar:"Event calendar",book:"Legal documents",mission:"Missions",wheel:"Royale","battle-pass":"Battle Pass"};
 export class ClickWindow{
   private clicks:number[]=[];
   record(now:number){this.count(now);if(this.clicks.length<1000)this.clicks.push(now);}
@@ -19,7 +19,7 @@ export function mountActivities(root:HTMLElement){
   function close(){if(timer!==undefined){clearInterval(timer);timer=undefined;}root.hidden=true;}
   const node=(tag:string,text="")=>{const e=document.createElement(tag);e.textContent=text;return e;};
   const button=(label:string,action:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",action);return b;};
-  function open(activity:Activity){
+  function open(activity:Activity|"cps"){
     close();root.hidden=false;root.replaceChildren();
     if(activity==="cps"){
       const duration=document.createElement("select");duration.setAttribute("aria-label","Test duration");
@@ -41,16 +41,21 @@ export function mountActivities(root:HTMLElement){
         header.append(button("‹",()=>{const d=new Date(year,month-1,1);year=d.getFullYear();month=d.getMonth();draw();}),node("strong",new Date(year,month,1).toLocaleDateString(undefined,{month:"long",year:"numeric"})),button("›",()=>{const d=new Date(year,month+1,1);year=d.getFullYear();month=d.getMonth();draw();}));
         const grid=node("div");grid.className="calendar-grid";for(const day of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"])grid.append(node("strong",day));
         for(const day of calendarDays(year,month)){const cell=node("span",day===null?"":String(day));if(day===today.getDate()&&month===today.getMonth()&&year===today.getFullYear())cell.className="calendar-today";grid.append(cell);}
-        root.append(header,grid);
+        root.append(header,grid,button("Updates",()=>{
+          root.replaceChildren(button("Back to calendar",draw),node("h3","Updates"));
+          if(!gameUpdates.length)root.append(node("p","No official updates published yet."));
+          else for(const update of gameUpdates)root.append(node("h3",update.title),node("small",update.date),node("p",update.body));
+        }));
         const events=gameEvents.filter(e=>Date.parse(e.starts)<new Date(year,month+1,1).getTime()&&Date.parse(e.ends)>new Date(year,month,1).getTime());
         if(!events.length)root.append(node("p","No events scheduled this month."));else for(const event of events)root.append(node("h3",event.title),node("p",event.description+" · "+new Date(event.starts).toLocaleDateString()+" – "+new Date(event.ends).toLocaleDateString()));
       }draw();
     }else if(activity==="book"){
-      if(!gameUpdates.length)root.append(node("p","No official updates published yet."));
-      else for(const update of gameUpdates)root.append(node("h3",update.title),node("small",update.date),node("p",update.body));
+      // Reserved for the legal documents; none have been published.
     }else if(activity==="mission"){
       if(!gameMissions.length)root.append(node("p","No active missions."));
       else for(const mission of gameMissions)root.append(node("h3",mission.title),node("p",mission.description));
+    }else if(activity==="battle-pass"){
+      root.append(node("p","No active season."));
     }else{
       const tabs=node("nav");tabs.className="social-tabs";const content=node("p");
       for(const name of ["Luck Royal","Gold Royal","Gem Royal"]){const b=button(name,()=>{for(const item of tabs.children)item.setAttribute("aria-pressed",String(item===b));content.textContent=name+" is not available yet.";});b.setAttribute("aria-pressed",String(name==="Luck Royal"));tabs.append(b);}

@@ -480,3 +480,11 @@ include Light/Dark UI theme, Keybinds, FPS, room acknowledgement ping, rolling
 one-second CPS and incoming friend request permission. The local social server
 enforces the latter for new requests after preference synchronization. The
 standalone CPS board supports 1, 5, 10, 15, 30 and 60-second tests.
+
+### Menu, shop and profile extensions
+
+- Shop catalog, owned and wishlist filters cover wardrobe categories (including top, bottom, accessories, titles and emblems). The catalog remains empty until original items are released.
+- Main menu exposes calendar (with updates), missions, royale, legal documents and a Battle Pass entry. Legal documents and unreleased seasons are intentionally empty; no rewards or purchases are simulated.
+- The timed CPS board lives in Settings → Interface, and can be found through settings search.
+- Profile displays a rolling local game-entry heatmap, populated only after successful world entry. Match history and honor score await match/rating systems; titles and emblems await an inventory. Gallery uses in-game captures only.
+- Profile visitors are recorded by the authenticated social service when a player explicitly opens another profile, excluding self-visits and blocked players, with a one-minute repeat cooldown and a bounded list. The owner sees the visitor identity and time. Sharing and locally generated QR codes point to the same social-service-backed player link; they require a connected profile and reachable service. The static preview does not host this service.

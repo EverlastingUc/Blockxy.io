@@ -1,3 +1,5 @@
+import {activityDays,activityLevel,readActivity} from "./profile-activity";
+import type {ProfileVisitor} from "./social-panel";
 import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile-captures";
 import {readFirstPlay,nextGameDay} from "./profile-game-day";
 import {emptyProfile, readProfile, validateProfile, writeProfile, type LocalProfile} from "./menu-data";
@@ -12,9 +14,12 @@ type ProfilePanelOptions = {
   /** Optional read-only capture provider. The game uses its persistent camera library. */
   getCaptures?: () => readonly ProfileCapture[];
   captureLibrary?: CaptureLibrary;
+  getVisitors?:()=>Promise<ProfileVisitor[]>;
+  getShareUrl?:()=>Promise<string>;
 };
 
-type DetailId = "achievements" | "trophies" | "medals" | "stats" | "status-card" | "mail" | "game-day";
+type ExtraId="title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share";
+type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "mail" | "game-day";
 const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["achievements", "Achievements", "Track your gameplay milestones here."],
   ["trophies", "Trophies", "Your earned trophies will appear here."],
@@ -24,7 +29,7 @@ const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["mail", "Blockxymail", "Your internal mailbox will be available when the mail service is connected."],
   ["game-day", "Game Day", "Your yearly celebration begins on the anniversary of your first play."],
 ];
-const detailPanels = ["stats", "collection", "gallery", "mail", "game-day", "social"] as const;
+const detailPanels = ["stats", "collection", "gallery", "mail", "game-day", "social", "extra"] as const;
 
 export function mountProfilePanel(options: ProfilePanelOptions) {
   const element = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>("#" + id)!;
@@ -54,6 +59,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   let mutationBusy = false;
   let deleteConfirm = false;
   let statusUrl: string | undefined;
+  let extraTicket=0;
 
   function renderAvatar() {
     avatar.hidden = !profile.avatar;
@@ -135,6 +141,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     deleteConfirm = false;
   }
   function showOverview() {
+    extraTicket++;
     closePreview();
     activeDetail = activePlatform = undefined;
     overview.hidden = false;
@@ -145,6 +152,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     if (!options.isActive()) return false;
     if (editing) { report("Save or cancel your edits first."); return false; }
     report("");
+    extraTicket++;
     closePreview();
     detailOpener = button;
     activeDetail = id;
@@ -172,6 +180,17 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     element("profile-collection-empty-text").textContent = isAchievements
       ? "Achievement definitions and progress will appear once gameplay achievements are available."
       : "Earned rewards will be listed here when the reward system is available.";
+  }
+  function renderActivity(){
+    const data=readActivity(options.storage),days=activityDays(data),total=days.reduce((sum,day)=>sum+day.count,0);
+    const grid=element("profile-activity-grid");grid.replaceChildren();
+    for(const day of days){
+      const cell=document.createElement("span");cell.setAttribute("data-level",String(activityLevel(day.count)));
+      const label=day.date+": "+day.count+" games played";cell.setAttribute("title",label);cell.setAttribute("aria-label",label);grid.append(cell);
+    }
+    element("profile-activity-total").textContent=total+" games played";
+    element("profile-activity-date").textContent="Past year · this device";
+    element("profile-games-played").textContent=String(total);
   }
   function renderGameDay() {
     const first = options.storage ? readFirstPlay(options.storage) : undefined;
@@ -321,6 +340,40 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     feedback.textContent = remove ? "Link removed." : "Link saved on this browser.";
   }
 
+  const extraLabels:Record<ExtraId,string>={"title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile"};
+  async function showExtra(id:ExtraId,button:HTMLButtonElement){
+    if(!openDetail(button,id,extraLabels[id],""))return;
+    const root=element("profile-detail-extra");root.hidden=false;root.replaceChildren();
+    const node=(tag:string,text="")=>{const n=document.createElement(tag);n.textContent=text;return n;};
+    const addButton=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
+    const ticket=extraTicket,valid=()=>ticket===extraTicket&&options.isActive()&&activeDetail===id;
+    const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
+    if(id==="visitors"){
+      root.append(node("p","Only signed-in players who explicitly open your profile are listed. Self-visits are excluded."));
+      const result=node("div","Loading visitors…");root.append(result);
+      try{const visitors=await options.getVisitors?.()??[];if(!valid())return;result.replaceChildren();if(!visitors.length)result.append(node("p","No profile visitors yet."));
+        for(const visit of visitors){const row=node("article");row.className="profile-visitor-row";row.append(node("strong",visit.user.name),node("span",new Date(visit.at).toLocaleString()+" · "+visit.count+" visit"+(visit.count===1?"":"s")));result.append(row);}
+      }catch(error){if(valid())result.textContent=error instanceof Error?error.message:"Could not load visitors.";}
+    }else if(id==="share"){
+      const result=node("p","Preparing profile link…");root.append(result);
+      try{
+        if(!options.getShareUrl)throw Error("Connect your profile to share it.");
+        const url=await options.getShareUrl();if(!valid())return;
+        const code=await import("qrcode");const image=await code.toDataURL(url,{width:256,margin:4,errorCorrectionLevel:"M"});if(!valid())return;
+        const qr=document.createElement("img");qr.className="profile-qr";qr.src=image;qr.alt="QR code for your profile link";
+        const link=document.createElement("input");link.value=url;link.readOnly=true;link.setAttribute("aria-label","Profile share link");
+        result.textContent="Only your public player identity is shared. The social service must be available.";
+        const feedback=node("p");feedback.setAttribute("role","status");
+        root.append(qr,link,addButton("Copy link",()=>{void navigator.clipboard.writeText(url).then(()=>feedback.textContent="Link copied.",()=>feedback.textContent="Copy the link manually.");}),feedback);
+        if(typeof navigator.share==="function")root.append(addButton("Share",()=>{void navigator.share({title:"Blockxy profile",url}).catch(()=>undefined);}));
+      }catch(error){if(valid())result.textContent=error instanceof Error?error.message:"Could not create profile link.";}
+    }else root.append(node("p",messages[id]??""));
+  }
+  for(const id of Object.keys(extraLabels) as ExtraId[]){const button=element<HTMLButtonElement>("profile-"+id);button.addEventListener("click",()=>void showExtra(id,button));}
+  const galleryButton=element<HTMLButtonElement>("profile-gallery-card");galleryButton.addEventListener("click",()=>{
+    if(!openDetail(galleryButton,"status-card","Gallery","Captures taken with the in-game camera only."))return;
+    element("profile-gallery-feedback").textContent="";renderGallery();if(!galleryLoading)void refreshGallery();
+  });
   edit.addEventListener("click", () => {
     if (!options.isActive()) return;
     renderProfile();
@@ -407,6 +460,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       setEditing(false);
       renderAvatar();
       renderGameDay();
+      renderActivity();
       galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
       void refreshGallery();
       report("");

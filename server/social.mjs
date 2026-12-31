@@ -76,6 +76,21 @@ export function createSocialStore(file, now = Date.now) {
     const me = identify(token);
     if (!me) fail("Connect your local profile first.", 401);
     if (op === "state") return snapshot(me);
+    if(op==="profile-visitors"){
+      return (db.visits??[]).filter(v=>v.owner===me.id&&!blocked(db,me.id,v.viewer)&&userFor(db,v.viewer))
+        .sort((a,b)=>b.at-a.at).slice(0,100).map(v=>({user:publicUser(userFor(db,v.viewer)),at:v.at,count:v.count}));
+    }
+    if(op==="profile-view"){
+      const target=userFor(db,clean(input.target,15));
+      if(!target||blocked(db,me.id,target.id))fail("Player unavailable.",404);
+      if(target.id!==me.id)mutate(d=>{
+        d.visits??=[];
+        const current=d.visits.find(v=>v.owner===target.id&&v.viewer===me.id);
+        if(current){if(now()-current.at>=60000){current.at=now();current.count=Math.min(100000,current.count+1);}}
+        else{const owned=d.visits.filter(v=>v.owner===target.id).sort((a,b)=>a.at-b.at);if(owned.length>=100)d.visits=d.visits.filter(v=>v!==owned[0]);d.visits.push({owner:target.id,viewer:me.id,at:now(),count:1});}
+      });
+      return publicUser(target);
+    }
     if(op==="friend-preference"){
       if(typeof input.allowFriendRequests!=="boolean")fail("Invalid friend request preference.");
       return mutate(d=>{userFor(d,me.id).allowFriendRequests=input.allowFriendRequests;return {ok:true};});

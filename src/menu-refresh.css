@@ -1,0 +1,67 @@
+/* Blockxy's own lightweight activity and profile surfaces. */
+.battle-pass-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 14px;border:1px solid #6b8b9f;border-radius:8px;color:#173e61;background:#d1e9f5;font-weight:750;flex:none;order:-1}
+.battle-pass-button svg,#profile-share svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.battle-pass-button{order:0}
+.reward-ad-button{margin-left:0}
+.menu-dialog[data-section=shop]{width:min(1100px,calc(100vw - 32px));min-height:min(620px,calc(100dvh - 40px));background:linear-gradient(135deg,#f6fbfd,#e2f0f6)}
+.shop-toolbar{display:flex;gap:8px;margin:6px 0 12px}
+.shop-layout{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:16px;align-items:start}
+.shop-categories{display:grid;gap:3px;padding:6px;background:#d7eaf4;border:1px solid #adcbdc;border-radius:10px}
+.menu-dialog .shop-categories button{min-height:31px;text-align:left;padding:5px 12px;border:none;background:transparent}
+.menu-dialog :is(.shop-categories,.shop-toolbar) button[aria-pressed=true]{background:#237ba1;color:white;border-color:#237ba1}
+.shop-products{min-height:410px;display:flex;flex-direction:column;min-width:0}
+.shop-heading{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #9bbdce;padding:4px 0 12px;gap:8px}
+.shop-heading h3{margin:0;font-size:20px}.shop-heading span{font-size:12px}
+.shop-empty{display:grid;place-items:center;min-height:350px;color:#527187;border:1px dashed #b0c9d6;border-radius:12px;margin-top:12px}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding-top:14px}
+.shop-item{border:1px solid #9ebacc;border-radius:9px;padding:10px;display:grid;gap:6px}.shop-item img{width:100%;aspect-ratio:1;object-fit:contain}
+.settings-cps-test{display:grid;gap:8px;padding:12px;border:1px solid #a6c5d5;border-radius:8px}
+.settings-dialog .settings-cps-test button.cps-area{min-height:110px;background:#c9e9fc;color:#21445e;font-size:20px;touch-action:manipulation;user-select:none}
+.menu-dialog[data-section=profile]{width:min(1260px,calc(100vw - 32px));background:linear-gradient(120deg,#d9f1facc,#a1d1e7aa),url("./assets/profile-landscape.webp") center/cover}
+.profile-frame{border:0;background:transparent;grid-template-columns:minmax(150px,23%) minmax(0,1fr);padding:3px;gap:12px}
+.profile-character{border:1px solid #83a9bd;box-shadow:inset 0 -4px 0 #1f537027;background:linear-gradient(#c8e7f4a0,#e5f1f588);border-radius:14px}
+.profile-card{border:1px solid #7da8be;box-shadow:0 2px 3px #25476118;border-radius:10px}
+.profile-identity{background:linear-gradient(110deg,#f6fbffef,#d2eaf6e8);padding:10px 12px}
+.menu-dialog[data-section=profile] #profile-share{display:grid;place-items:center;width:36px;min-width:36px;height:36px;min-height:36px;padding:0}
+.profile-identity-extras,.profile-extra-nav{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.profile-extra-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.menu-dialog[data-section=profile] :is(.profile-identity-extras,.profile-extra-nav) button{min-height:32px;padding:5px 7px;font-size:13px;border-radius:7px;text-align:center;white-space:normal}
+.profile-identity-extras button{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.profile-identity-extras button span{font-size:11px;font-weight:400}
+.profile-activity-card{padding:7px 10px}
+.profile-activity-heading,.activity-legend{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.profile-activity-heading h3{margin:0}.profile-activity-heading span{font-size:12px;font-weight:650}
+.profile-activity-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,minmax(0,1fr));grid-auto-columns:minmax(0,1fr);gap:3px;margin:7px 0;max-width:100%;height:72px}
+.profile-activity-grid span,.activity-legend i{border-radius:2px;background:#d5e3e7;border:1px solid #7b98a51c;min-width:0}
+.activity-legend{font-size:10px;justify-content:flex-end}
+.activity-legend #profile-activity-date{margin-right:auto}
+.activity-legend i{width:10px;height:10px}
+.profile-activity-card [data-level="1"]{background:#a5d6ad}
+.profile-activity-card [data-level="2"]{background:#65b786}
+.profile-activity-card [data-level="3"]{background:#368d58}
+.profile-activity-card [data-level="4"]{background:#17683d}
+.profile-extra-detail{display:grid;gap:12px;max-width:640px;margin:10px auto}
+.profile-visitor-row{display:flex;gap:10px;justify-content:space-between;padding:10px;border-bottom:1px solid #83a9bd}
+.profile-qr{width:256px;max-width:100%;margin:0 auto;border-radius:6px}
+body.theme-dark :is(.shop-categories,.shop-empty,.battle-pass-button){background:#293f54;color:#dcecf6;border-color:#52748b}
+body.theme-dark .menu-dialog[data-section=shop]{background:#1e3043}
+body.theme-dark .menu-dialog .shop-categories button[aria-pressed=true]{background:#237ba1;color:white}
+body.theme-dark .profile-activity-card [data-level="0"]{background:#334b60}
+body.theme-dark .settings-dialog .settings-cps-test button.cps-area{background:#274d69;color:#e7f4fc}
+@media(min-width:761px) and (max-height:850px){.profile-frame{gap:8px}.profile-details,.profile-column,.profile-columns{gap:4px}.profile-card{padding:5px 8px}.profile-about{min-height:80px}.profile-activity-grid{height:55px;gap:2px}.profile-identity{padding:7px 9px}.profile-social-list button{height:35px;min-height:35px;width:35px;min-width:35px}}
+@media(max-width:760px){.profile-frame{grid-template-columns:1fr}.profile-character{min-height:160px}.profile-extra-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-identity-extras{grid-template-columns:repeat(3,minmax(0,1fr))}.profile-identity-extras button{flex-direction:column}.profile-activity-grid{gap:1px;height:54px}.shop-layout{grid-template-columns:1fr}.shop-categories{display:flex;flex-wrap:wrap}.shop-products{min-height:200px}.shop-empty{min-height:180px}.battle-pass-button{flex:1}}
+/* Final contrast and density pass: square activity cells instead of stretched rectangles. */
+.menu-dialog[data-section=shop] #shop-options button{font:inherit;font-weight:650}
+.menu-dialog[data-section=shop] #shop-options .shop-categories button{min-height:32px}
+.menu-dialog[data-section=shop] #shop-options button[aria-pressed=true]{background:#237ba1;color:white;border-color:#237ba1}
+body.theme-dark .menu-dialog[data-section=profile] #dialog-title,
+body.theme-dark .menu-dialog[data-section=profile] #dialog-message{color:#e5f1f9}
+.profile-activity-grid{width:min(100%,640px);height:auto;aspect-ratio:53/7;grid-template-rows:repeat(7,minmax(0,1fr));gap:2px}
+.profile-activity-grid span{aspect-ratio:1}
+@media(min-width:761px) and (max-height:850px){
+  .profile-activity-grid{width:min(100%,505px);height:auto;gap:2px}
+  .menu-dialog[data-section=profile] .profile-link-card{min-height:38px}
+  .profile-link-card strong{font-size:14px}
+  .profile-social-list{gap:4px}
+}
+@media(max-width:760px){.profile-activity-grid{gap:1px;height:auto}}

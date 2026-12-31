@@ -1,3 +1,4 @@
+import {mountActivities} from "../menu-activities";
 import {activePad,padDefaults,padLabels,remapPad,type PadAction} from "./gamepad";
 import {History} from "./hud-share";
 import { validateCore, exportPreferences, importPreferences, categories, defaults, presets, presetName, validate, type Preferences, type Field } from "./preferences";
@@ -54,7 +55,9 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
     else{input.type="color";input.value=current;input.oninput=()=>updateField(f,input.value);div.append(input);}
     return div;
   }
+  let cpsPanel:ReturnType<typeof mountActivities>|undefined;
   function render(){
+    cpsPanel?.close();cpsPanel=undefined;
     track();capture=undefined;content.oninput=null;nav.replaceChildren();content.replaceChildren();
     visibleCategories.forEach((c,i)=>{
       const b=document.createElement("button");b.textContent=c.name==="PC Controls"?"Keybinds":c.name;b.type="button";b.setAttribute("aria-pressed",String(i===active&&!search.value));
@@ -145,6 +148,10 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       const label=document.createElement("p");label.textContent="Camera framing preview";
       const refresh=()=>{previewMark.style.width=(100/Math.tan(draft.fov*Math.PI/360)/Math.max(1,draft.cameraView==="third"?draft.cameraDistance:2))+"%";previewMark.style.height=previewMark.style.width;};refresh();content.oninput=refresh;content.append(label,previewBox);
     }
+    if((!term&&visibleCategories[active].name==="Interface")||term.includes("cps")){
+      const b=document.createElement("button");b.type="button";b.textContent="Open CPS test";const root=document.createElement("section");root.className="settings-cps-test";root.hidden=true;
+      cpsPanel=mountActivities(root);b.onclick=()=>{if(root.hidden)cpsPanel?.open("cps");else cpsPanel?.close();};content.append(b,root);
+    }
     if(!term&&active===1){
       const b=document.createElement("button");b.textContent="Preview sound";b.onclick=()=>preview(draft);content.append(b);
     }
@@ -152,7 +159,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   let committed="";
   function canDiscard(){return JSON.stringify(draft)===committed||confirm("Discard unapplied settings changes?");}
   function open(){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.showModal();}
-  dialog.addEventListener("close",()=>{capture=undefined;content.replaceChildren();});
+  dialog.addEventListener("close",()=>{capture=undefined;cpsPanel?.close();cpsPanel=undefined;content.replaceChildren();});
   dialog.addEventListener("cancel",event=>{if(capture){capture=undefined;render();event.preventDefault();}else if(!canDiscard())event.preventDefault();});
   search.oninput=render;
   function finishBinding(value:string){

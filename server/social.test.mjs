@@ -79,3 +79,18 @@ test("friend privacy preference rejects new requests and can be enabled again",t
   call(a,"request",{target:bob.id});
   assert.equal(call(b,"state").relations.length,1);
 });
+test("profile visitors are real, private to owner, deduplicated, and respect blocking",t=>{
+  const {call,a,b,c,alice,bob,file,advance}=fixture(t);
+  assert.equal(call(a,"profile-view",{target:bob.id}).name,"Bob");
+  call(a,"profile-view",{target:bob.id});
+  call(b,"profile-view",{target:bob.id});
+  assert.equal(call(b,"profile-visitors").length,1);
+  assert.equal(call(b,"profile-visitors")[0].count,1);
+  assert.equal(call(b,"profile-visitors")[0].user.id,alice.id);
+  assert.equal(call(c,"profile-visitors").length,0);
+  advance();advance();call(a,"profile-view",{target:bob.id});
+  assert.equal(createSocialStore(file).action(b,"profile-visitors")[0].count,2);
+  call(b,"block",{target:alice.id});
+  assert.equal(call(b,"profile-visitors").length,0);
+  assert.throws(()=>call(a,"profile-view",{target:bob.id}),/unavailable/);
+});
