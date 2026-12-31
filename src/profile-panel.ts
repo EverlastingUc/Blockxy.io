@@ -18,7 +18,7 @@ type ProfilePanelOptions = {
   getShareUrl?:()=>Promise<string>;
 };
 
-type ExtraId="title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share";
+type ExtraId="about-full"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share";
 type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "mail" | "game-day";
 const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["achievements", "Achievements", "Track your gameplay milestones here."],
@@ -69,7 +69,32 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   avatar.addEventListener("error", () => { avatar.hidden = true; });
   renderAvatar();
 
-  function report(message: string) { status.textContent = message; }
+  // Reflow first; only gently reduce overview density when a short viewport
+  // still overflows. Never clip text or force a smaller accessibility setting.
+  let fitFrame=0;
+  function fitOverview(){
+    if(typeof window==="undefined"||typeof requestAnimationFrame!=="function")return;
+    cancelAnimationFrame(fitFrame);
+    fitFrame=requestAnimationFrame(()=>{
+      overview.style.removeProperty("zoom");
+      const dialog=overview.closest<HTMLDialogElement>("dialog");
+      if(!dialog?.open||overview.hidden||editing||!options.isActive())return;
+      const textScale=Number(getComputedStyle(document.documentElement).getPropertyValue("--text-scale"))||1;
+      if(textScale>1||document.body.classList.contains("settings-large"))return;
+      let scale=1;
+      for(let attempt=0;attempt<3;attempt++){
+        const overflow=dialog.scrollHeight-dialog.clientHeight;
+        if(overflow<=1)break;
+        const height=overview.getBoundingClientRect().height;
+        if(height<=0)break;
+        const next=Math.max(0.75,scale*(height-overflow-3)/height);
+        if(next>=scale)break;
+        scale=next;overview.style.setProperty("zoom",String(scale));
+      }
+    });
+  }
+  if(typeof window!=="undefined")window.addEventListener("resize",fitOverview);
+  function report(message: string) { status.textContent = message;fitOverview(); }
   function updateBioCount() { element("profile-bio-count").textContent = `${Array.from(bio.value).length} / ${BIO_LIMIT}`; }
   function renderLanguages() {
     const chips = element("profile-language-chips");
@@ -111,12 +136,14 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
 
   function setEditing(value: boolean) {
     editing = value;
+    overview.setAttribute("data-editing",String(value));
     for (const id of ["profile-name-editor", "profile-bio-editor", "profile-language-editor", "profile-edit-actions"])
       element(id).hidden = !value;
     edit.hidden = value;
     element("profile-bio-display").hidden = value;
     element("profile-language-display").hidden = value;
     if (!value) renderProfile();
+    fitOverview();
   }
 
   function persist(next: LocalProfile): boolean {
@@ -146,6 +173,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     activeDetail = activePlatform = undefined;
     overview.hidden = false;
     detail.hidden = true;
+    fitOverview();
     for (const panel of detailPanels) element("profile-detail-" + panel).hidden = true;
   }
   function openDetail(button: HTMLButtonElement, id: DetailId | "social", heading: string, description: string) {
@@ -159,6 +187,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     activePlatform = undefined;
     overview.hidden = true;
     detail.hidden = false;
+    fitOverview();
     element("profile-detail-title").textContent = heading;
     element("profile-detail-message").textContent = description;
     for (const panel of detailPanels) element("profile-detail-" + panel).hidden = true;
@@ -218,6 +247,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     }
     element("profile-status-summary").textContent = galleryLoading ? "Checking camera gallery…" : galleryError ? "Camera gallery unavailable" :
       count ? `${count} local status${count===1?"":"es"}` : galleryItems.length ? `${galleryItems.length} camera capture${galleryItems.length===1?"":"s"}` : "No camera captures yet";
+    fitOverview();
   }
   async function refreshGallery() {
     if(!options.captureLibrary)return;
@@ -340,7 +370,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     feedback.textContent = remove ? "Link removed." : "Link saved on this browser.";
   }
 
-  const extraLabels:Record<ExtraId,string>={"title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile"};
+  const extraLabels:Record<ExtraId,string>={"about-full":"About me","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile"};
   async function showExtra(id:ExtraId,button:HTMLButtonElement){
     if(!openDetail(button,id,extraLabels[id],""))return;
     const root=element("profile-detail-extra");root.hidden=false;root.replaceChildren();
@@ -348,7 +378,9 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     const addButton=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
     const ticket=extraTicket,valid=()=>ticket===extraTicket&&options.isActive()&&activeDetail===id;
     const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
-    if(id==="visitors"){
+    if(id==="about-full")root.append(node("p",profile.bio||"No bio yet."));
+    else if(id==="languages-full")root.append(node("p",profile.languages?.join(", ")||"None selected"));
+    else if(id==="visitors"){
       root.append(node("p","Only signed-in players who explicitly open your profile are listed. Self-visits are excluded."));
       const result=node("div","Loading visitors…");root.append(result);
       try{const visitors=await options.getVisitors?.()??[];if(!valid())return;result.replaceChildren();if(!visitors.length)result.append(node("p","No profile visitors yet."));

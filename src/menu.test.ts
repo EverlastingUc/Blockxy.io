@@ -95,6 +95,24 @@ describe("main menu foundation", () => {
       expect(get("#menu-dialog").open).toBe(false);
     }
   });
+  it("keeps full biography and languages accessible from the compact profile", () => {
+    const {get}=harness();
+    get("#profile-button").click();
+    get("#profile-edit").click();
+    const biography="A long biography about voxel worlds. ".repeat(10).trim();
+    get("#profile-name").value="Ever";
+    get("#profile-bio").value=biography;
+    get("#profile-language").value="Hindi";
+    get("#profile-language-add").click();
+    get("#profile-save").click();
+    expect(get("#profile-overview").attributes.get("data-editing")).toBe("false");
+    get("#profile-about-full").click();
+    expect(get("#profile-detail-title").textContent).toBe("About me");
+    expect(get("#profile-detail-extra").children[0].textContent).toBe(biography);
+    get("#profile-back").click();
+    get("#profile-languages-full").click();
+    expect(get("#profile-detail-extra").children[0].textContent).toBe("Hindi");
+  });
   it("opens the rewarded ad placeholder without launching a game or granting coins", () => {
     const {get,menu,storage} = harness();
     const before = [...storage.entries()];
