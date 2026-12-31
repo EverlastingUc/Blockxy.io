@@ -3,16 +3,17 @@
 ## Runtime layers
 
 1. **Presentation (TypeScript / Three.js):** renderer, camera, input, HUD, block interaction, and scene lifecycle.
-2. **World model (Rust):** deterministic world state, coordinates, generation seeds, and simulation rules. Keep rendering types out of this layer.
-3. **Voxel compute (C++ → WebAssembly):** isolated, benchmark-driven algorithms such as greedy chunk meshing. Expose a narrow C ABI; keep memory ownership explicit.
-4. **Platform (JavaScript / browser APIs):** storage, workers, networking, and browser integration.
+2. **World model (TypeScript):** deterministic world state, coordinates, generation seeds, and simulation rules. Keep rendering types out of this layer.
+3. **Voxel compute (TypeScript / Web Workers):** background terrain generation and greedy chunk meshing with bounded work queues and main-thread fallbacks.
+4. **Physics (TypeScript / Rapier):** fixed-step voxel collision and movement, with lazy-loaded packaged WebAssembly for rigid-body demonstrations.
+5. **Platform (JavaScript / browser APIs / Node.js):** storage, workers, networking, local room server, and browser integration.
 
 ## Rules
 
 - TypeScript owns orchestration and validates data crossing module boundaries.
-- Rust and C++ modules must have explicit input/output contracts and reproducible tests.
-- WebAssembly is an optimization and portability boundary, not a requirement for every feature.
-- Keep a working TypeScript fallback for every performance-critical WASM operation.
+- Keep algorithms independently testable and define explicit input/output contracts.
+- Introduce custom native/WASM compute only after profiling and reproducible benchmarks justify the added complexity; retain a tested TypeScript fallback for any such optimization.
+- Rapier supplies packaged WebAssembly; no separate native build is required.
 - Do not couple world simulation to Three.js objects.
 
 ## Physics and geometry
@@ -52,7 +53,7 @@ Legacy v1/v2 imports preserve the old source save. See [seeded worlds](docs/SEED
 - [x] Lazy-loaded Rapier rigid bodies, joints and moving platforms.
 - [x] Advanced physics/geometry models and isolated interactive labs.
 - [~] Advanced material simulation prototypes; full voxel lighting and destructive world integration remain planned.
-- [ ] Rust world core and deterministic generation tests.
-- [ ] C++ chunk meshing benchmark and WASM boundary.
+- [x] TypeScript world core and deterministic generation tests.
+- [x] Worker-based chunk meshing and CPU benchmarks.
 - [x] Local save/load and edit history.
 - [ ] Multiplayer architecture and authoritative server simulation.

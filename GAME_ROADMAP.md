@@ -67,9 +67,8 @@ This section records what exists in the repository now. It is not a claim that t
 
 - [x] Vite + TypeScript build setup.
 - [x] GitHub Actions build workflow.
-- [~] Rust and C++ project scaffolds exist.
-- [ ] Repository-owned Rust core is not yet integrated into the browser runtime.
-- [ ] Repository-owned C++/WASM core is not yet integrated; Rapier currently supplies a lazy-loaded WASM rigid-body solver.
+- [x] TypeScript world and voxel compute core, without an additional native build toolchain.
+- [x] Rapier supplies a lazy-loaded packaged WASM rigid-body solver.
 - [x] The chunk mesher is connected to the scene.
 - [~] Local Creative room with server-validated edits and player snapshots. Public multiplayer and cloud persistence remain planned.
 
@@ -388,8 +387,8 @@ These systems come after the single-player world and save model are stable.
 ### Intended stack
 
 - **TypeScript + Three.js:** browser client, presentation, input, UI, and orchestration.
-- **Rust:** deterministic world model, generation logic, and simulation rules where Rust provides a clear benefit.
-- **C++ → WebAssembly:** performance-critical algorithms only after benchmarks demonstrate a need, such as chunk meshing.
+- **TypeScript:** deterministic world model, terrain generation, voxel meshing, and simulation rules.
+- **Rapier 3D / WebAssembly:** packaged rigid-body physics; no project-owned native build required.
 - **Web Workers:** background generation and other tasks that should not block the render loop.
 - **Backend:** accounts, cloud saves, world metadata, multiplayer authority, and moderation; select services based on measured needs.
 
@@ -401,8 +400,8 @@ These systems come after the single-player world and save model are stable.
 - Keep deterministic generation tied to a generator version.
 - Validate all imported worlds and blueprints.
 - Treat browser storage as local convenience, not a cloud backup.
-- Keep a tested TypeScript fallback for any WASM optimization.
-- Benchmark before moving logic to Rust or C++.
+- Keep a tested TypeScript fallback for any future custom WASM optimization.
+- Optimize the TypeScript implementation first; consider native/WASM compute only when profiling and reproducible benchmarks justify it.
 - Never trust a multiplayer client to award achievements or validate competitive records.
 
 ### Performance targets to validate

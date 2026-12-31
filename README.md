@@ -295,19 +295,18 @@ A deterministic mesher benchmark is available with:
 npm run benchmark
 ```
 
-Automated CI checks validate the code and unit tests. Manual browser gameplay regression testing and representative in-game performance measurements are still required before calling the engine migration complete.
+Automated CI checks validate the code and unit tests. Manual browser gameplay regression testing and representative in-game performance measurements are still required before declaring the engine production-ready.
 
 Historical pre-greedy CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71–1.17 ms per 16×64×16 chunk** (about **855–1,407 chunks/second**, depending on runner load). Individual runs used 428–704 samples with 1.10–1.45% relative margin of error. The medium-phase local benchmark measured 2.22 ms for the exposed-face path and 1.37 ms for the greedy path on the same sample (1.61× throughput). The Hard-phase local regression measured 2.58 ms and 1.82 ms respectively (1.42× throughput). These CPU microbenchmarks do not measure browser FPS or full-world throughput.
 
 ## Technology direction
 
-- **TypeScript + Three.js:** browser client, world orchestration, rendering, input, and UI.
-- **Web Workers:** background greedy chunk meshing with a main-thread fallback.
+- **TypeScript + Three.js:** browser client, voxel world model, deterministic terrain generation, meshing, rendering, input, and UI.
+- **Web Workers:** background terrain generation and greedy chunk meshing with main-thread fallbacks.
 - **Rapier 3D (WebAssembly):** lazy-loaded rigid-body simulation.
 - **Web Audio:** positional procedural effects.
-- **Rust / WebAssembly:** planned for deterministic world generation and simulation after the TypeScript world API stabilizes.
-- **C++ / WebAssembly:** only for performance-critical algorithms if benchmarks demonstrate a measurable benefit.
+- **Node.js + WebSocket:** local room server and synchronized player/block updates.
 
-The repository’s own Rust and C++ modules are not yet integrated. Rapier supplies a separately packaged WASM physics solver. Public multiplayer, cloud saves, advanced Survival mechanics, and creator publishing remain future milestones.
+The project is TypeScript-first. Rapier supplies its own packaged WebAssembly physics solver; no separate native compilation toolchain is needed. Consider custom native/WASM optimizations only when profiling identifies a bottleneck and benchmarks demonstrate a measurable benefit. Public multiplayer, cloud saves, advanced Survival mechanics, and creator publishing remain future milestones.
 
 See [GAME_ROADMAP.md](./GAME_ROADMAP.md) for the master implementation plan.
