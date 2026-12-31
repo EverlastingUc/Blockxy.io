@@ -58,3 +58,9 @@ h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.06em;margin:0}
 #perf-overlay{position:absolute;top:88px;left:16px;z-index:3;padding:9px 11px;background:#101820d9;border:1px solid #ffffff30;color:#d9e8df;font:10px/1.8 'DM Mono',monospace;letter-spacing:.04em;white-space:pre;pointer-events:none;text-align:left}
 
 .health-label:not([hidden]) { position: absolute; top: 56px; left: 18px; color: #fff; font: 600 14px system-ui; text-shadow: 0 1px 3px #000; pointer-events: none; }
+
+.seed-controls{width:min(100%,360px);margin:16px auto 8px;text-align:left}
+.seed-controls label{font-size:12px;font-weight:600;letter-spacing:.06em;color:#e0eaf2}
+.seed-row{display:flex;gap:8px;margin-top:6px}
+.seed-row input{min-width:0;flex:1;background:#172431;color:#fff;border:1px solid #687d8e;padding:10px 12px;border-radius:4px;font:inherit}
+.seed-row #random-seed{padding:8px 12px;margin:0;min-width:0;font-size:12px;box-shadow:none}

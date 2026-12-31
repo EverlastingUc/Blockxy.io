@@ -40,8 +40,8 @@ This section records what exists in the repository now. It is not a claim that t
 
 - [x] TypeScript + Three.js browser client.
 - [x] First-person camera and basic movement.
-- [x] A starter floating island with trees.
-- [x] Block placement and removal.
+- [x] Seeded, streamed procedural terrain with hills, trees and ores (replaces the original starter island).
+- [x] Block placement and removal using grid ray traversal, with targeted voxel outline.
 - [x] Procedurally generated 16×16 pixel-art block textures, cached for reuse.
 - [x] Face-specific texture variations.
 - [x] Twenty original block types: grass, dirt, stone, cobblestone, bedrock, sand, sandstone, oak log, oak planks, leaves, bricks, glass, water, coal ore, iron ore, gold ore, diamond ore, snow, ice, and wool.
@@ -73,7 +73,7 @@ This section records what exists in the repository now. It is not a claim that t
 - [x] The chunk mesher is connected to the scene.
 - [ ] No online accounts, cloud saves, multiplayer, public world browser, or implemented achievement/profile backend yet.
 
-**Current reality:** Blockxy is an early playable Creative sandbox with chunk rendering, v2 saves, fixed-step player physics and integrated medium-grade fluids, traversal, weather, rigid-body demonstrations and greedy meshing. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for scope, controls and known limits. The next milestone is finishing core gameplay and eventually the interface. Six Hard physics and geometry labs and advanced spatial acoustics are implemented at model/prototype level. See [the Hard implementation checklist](docs/PHYSICS_HARD.md) for all 60 entries and their integration limits. Multiplayer and production-grade global simulation remain planned.
+**Current reality:** Blockxy is an early playable Creative sandbox with chunk rendering, version 3 seeded saves, fixed-step player physics and integrated medium-grade fluids, traversal, weather, rigid-body demonstrations and greedy meshing. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for scope, controls and known limits. The next milestone is finishing core gameplay and eventually the interface. Six Hard physics and geometry labs and advanced spatial acoustics are implemented at model/prototype level. See [the Hard implementation checklist](docs/PHYSICS_HARD.md) for all 60 entries and their integration limits. Multiplayer and production-grade global simulation remain planned.
 
 ---
 
@@ -154,17 +154,17 @@ A structured mode built around authored objectives and community maps.
 
 ### World foundation
 - [x] Chunk-based world storage using 16×16×64 sections.
-- [ ] Deterministic world seed: the same seed and generator version reproduce the same terrain.
+- [x] Deterministic world seed: the same seed and generator version reproduce the same terrain.
 - [x] Chunk loading and unloading around the player.
 - [x] Exposed-face meshing culls hidden block faces.
 - [x] Greedy meshing with repeating atlas coordinates for compatible opaque/cutout faces.
 - [~] Web Workers build chunk meshes; procedural world generation in workers remains planned.
 - [~] Render-distance setting is implemented; distance-based LOD works in the geometry lab, while chunk LOD remains planned.
-- [x] Changed-chunk merging is implemented for local saves.
+- [x] Sparse seed-edit persistence replaces full-chunk v2 snapshots; explicit legacy import remains available.
 
 ### World variety
 - [ ] Biomes with distinct terrain, vegetation, colour palettes, and resources.
-- [ ] Mountains, plains, forests, deserts, frozen regions, oceans, caves, and rare formations.
+- [~] Heightfield hills, grass/sand/snow surfaces and trees; named biomes, oceans, caves and rare formations remain planned.
 - [ ] Natural structures and points of interest.
 - [~] Source-based water and lava flow, swimming and waterfalls are implemented; generated rivers and lakes remain planned.
 - [~] Clear, rain, snow, hail and storm weather with wind and ambience foundation; full weather settings remain planned.
@@ -522,7 +522,7 @@ To protect quality and avoid endless scope expansion:
 - No pay-to-win items or paid gameplay advantages.
 - No giant feature list at the cost of broken basic controls.
 - No forced survival mechanics in Creative mode.
-- No claims of infinite terrain, cross-platform parity, or production-grade anti-cheat until verified.
+- Procedural horizontal streaming is implemented with a documented ±1,000,000-block precision boundary; do not claim unlimited coordinates, cross-platform parity or production-grade anti-cheat.
 
 ---
 
@@ -553,7 +553,7 @@ The next work should follow this order:
 4. **Material registry** — one source of truth for block IDs, textures, transparency, collision, and behaviour.
 5. **Save format v2** — versioned chunk-based persistence with safe migration.
 6. **Creative editing tools** — selection, fill, copy/paste, undo/redo.
-7. **World generation** — deterministic seeds, terrain, and biomes.
+7. **World generation** — seeded terrain and streaming implemented; richer biomes pending.
 8. **Complete Survival loop** — collision, mining, resources, crafting, and progression.
 9. **Profiles and achievements** — backed by persistent identity and server-side validation.
 10. **Community publishing and multiplayer** — only after the foundations are reliable.

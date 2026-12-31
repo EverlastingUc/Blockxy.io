@@ -9,9 +9,22 @@ export interface BlockChange {
   readonly current: BlockId;
 }
 
+export interface ChunkSource {
+  generate(position:ChunkPosition):Chunk;
+  blockAt(position:VoxelPosition):BlockId;
+  record(position:VoxelPosition,id:BlockId,previous:BlockId):void;
+}
 export class VoxelWorld {
+  constructor(private source?:ChunkSource){}
+  setSource(source?:ChunkSource):void{this.clear();this.source=source;}
+  get procedural():boolean{return !!this.source;}
+  isLoaded(position:VoxelPosition):boolean{return !this.source||this.getChunk(voxelToChunk(position))!==undefined;}
   private readonly chunks = new Map<string, Chunk>();
   private readonly dirtyChunks = new Set<string>();
+  private readonly chunkListeners = new Set<(position:ChunkPosition,chunk:Chunk)=>void>();
+  onChunkLoaded(listener:(position:ChunkPosition,chunk:Chunk)=>void):()=>void{
+    this.chunkListeners.add(listener);return ()=>this.chunkListeners.delete(listener);
+  }
   private readonly listeners = new Set<(change: BlockChange) => void>();
   onChange(listener: (change: BlockChange) => void): () => void {
     this.listeners.add(listener);
@@ -26,16 +39,17 @@ export class VoxelWorld {
     const key = chunkKey(position);
     let chunk = this.chunks.get(key);
     if (!chunk) {
-      chunk = new Chunk();
+      chunk = this.source?.generate(position) ?? new Chunk();
       this.chunks.set(key, chunk);
       this.dirtyChunks.add(key);
+      for(const listener of this.chunkListeners)listener(position,chunk);
     }
     return chunk;
   }
 
   getBlock(position: VoxelPosition): BlockId {
     const chunkPosition = voxelToChunk(position);
-    return this.getChunk(chunkPosition)?.get(voxelToLocal(position)) ?? BlockId.Air;
+    return this.getChunk(chunkPosition)?.get(voxelToLocal(position)) ?? this.source?.blockAt(position) ?? BlockId.Air;
   }
 
   setBlock(position: VoxelPosition, id: BlockId): BlockChange {
@@ -46,6 +60,7 @@ export class VoxelWorld {
     if (previous === id) return { position, previous, current: id };
 
     this.ensureChunk(chunkPosition).set(local, id);
+    this.source?.record(position,id,previous);
     this.dirtyChunks.add(chunkKey(chunkPosition));
 
     const neighbours: ChunkPosition[] = [];

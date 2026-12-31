@@ -22,9 +22,13 @@ const key=(p:VoxelPosition)=>`${p.x},${p.y},${p.z}`;
 export class FireSimulator {
   private active=new Map<string,{p:VoxelPosition;age:number}>();
   private unsubscribe:()=>void;
+  private detachChunk:()=>void;
   constructor(private world:VoxelWorld){
     this.unsubscribe=world.onChange(({position,current})=>{
       const k=key(position);if(current===BlockId.Fire)this.active.set(k,{p:position,age:0});else this.active.delete(k);
+    });this.detachChunk=world.onChunkLoaded((position,chunk)=>{
+      const o=chunkOrigin(position);
+      chunk.forEachOccupied((p,id)=>{if(id===BlockId.Fire){const q={x:o.x+p.x,y:o.y+p.y,z:o.z+p.z};this.active.set(key(q),{p:q,age:0});}});
     });this.reset();
   }
   reset():void {
@@ -39,17 +43,17 @@ export class FireSimulator {
     const batch=[...this.active.entries()].slice(0,budget);
     for(const [k,cell] of batch){
       this.active.delete(k);
-      if(this.world.getBlock(cell.p)!==BlockId.Fire)continue;
+      if(!this.world.isLoaded(cell.p)||this.world.getBlock(cell.p)!==BlockId.Fire)continue;
       cell.age++;
       if(wet||cell.age>=12){this.world.setBlock(cell.p,BlockId.Air);continue;}
       if(cell.age%3===0)for(const d of dir){
         const p={x:cell.p.x+d.x,y:cell.p.y+d.y,z:cell.p.z+d.z};
-        if(flammable(this.world.getBlock(p)))this.world.setBlock(p,BlockId.Fire);
+        if(this.world.isLoaded(p)&&flammable(this.world.getBlock(p)))this.world.setBlock(p,BlockId.Fire);
       }
       this.active.set(k,cell);
     }
   }
-  dispose():void{this.unsubscribe();this.active.clear();}
+  dispose():void{this.unsubscribe();this.detachChunk();this.active.clear();}
 }
 /** Breadth-first light propagation with per-material absorption. */
 export function propagateLight(origin:VoxelPosition,light:number,absorption:(p:VoxelPosition)=>number):Map<string,number>{

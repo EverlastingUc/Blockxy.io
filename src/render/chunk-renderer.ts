@@ -87,9 +87,9 @@ export class ChunkRenderManager {
   updateAroundPlayer(position: THREE.Vector3, renderDistance: number): void {
     if (this.disposed) return;
     const center = voxelToChunk({
-      x: Math.floor(position.x),
-      y: Math.floor(position.y),
-      z: Math.floor(position.z),
+      x: Math.floor(position.x+.5),
+      y: Math.floor(position.y+.5),
+      z: Math.floor(position.z+.5),
     });
     const centerKey = chunkKey(center);
     if (centerKey === this.lastCenterKey && renderDistance === this.lastRenderDistance) {
@@ -134,7 +134,8 @@ export class ChunkRenderManager {
   async rebuild(position: ChunkPosition): Promise<void> {
     if (this.disposed || !this.world.getChunk(position)) return;
     const key = chunkKey(position);
-    const revision = this.world.getChunk(position)!.revision;
+    const chunk=this.world.getChunk(position)!;
+    const revision = chunk.revision;
     const generation=this.generation;
     if (this.pendingRevisions.get(key) === revision) return;
     this.pendingRevisions.set(key, revision);
@@ -153,7 +154,8 @@ export class ChunkRenderManager {
     if(generation!==this.generation)return;
     if (this.pendingRevisions.get(key) === revision) this.pendingRevisions.delete(key);
     if (this.disposed || !this.activeKeys.has(key) || !this.world.getChunk(position)) return;
-    const currentRevision = this.world.getChunk(position)!.revision;
+    if(this.world.getChunk(position)!==chunk){void this.rebuild(position);return;}
+    const currentRevision = chunk.revision;
     if (currentRevision !== revision) {
       if (this.rendered.get(key)?.revision !== currentRevision) void this.rebuild(position);
       return;

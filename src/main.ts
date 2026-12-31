@@ -4,8 +4,11 @@ import "./style.css";
 import { BlockId, blockIdFromKey, getBlockDefinition } from "./world/registry";
 import { VoxelWorld } from "./world/world";
 import { BlockHistory } from "./world/history";
-import { chunkKey, chunkOrigin, voxelToChunk, type ChunkPosition } from "./world/coordinates";
-import { createSaveV2, mergeDirtyChunks, parseWorldSave, restoreWorld, type WorldSaveV2 } from "./world/save";
+import { chunkOrigin, indexToLocal } from "./world/coordinates";
+import { SeededTerrain, normalizeSeed, WORLD_LIMIT } from "./world/generation";
+import { TerrainStream } from "./world/terrain-stream";
+import { targetBlock } from "./world/targeting";
+import { parseWorldSave } from "./world/save";
 import { createTextureAtlas } from "./render/atlas-builder";
 import { ChunkRenderManager } from "./render/chunk-renderer";
 import { FixedClock } from "./physics/kinematics";
@@ -91,17 +94,29 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
-const voxelWorld = new VoxelWorld();
-const blockHistory = new BlockHistory(voxelWorld);
-const keyOf = (x: number, y: number, z: number) => `${x},${y},${z}`;
-const pendingSaveChunks = new Map<string, ChunkPosition>();
-let lastSaved: WorldSaveV2 | undefined;
-let buildingWorld = true;
-let renderDistance = 4;
-function trackSaveChange(position: { x: number; y: number; z: number }): void {
-  const chunk = voxelToChunk(position);
-  pendingSaveChunks.set(chunkKey(chunk), chunk);
+const SEED_LAST="blockxy.last-seed";
+const seedKey=(seed:string)=>"blockxy.world.v3:"+encodeURIComponent(seed);
+const randomSeed=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join("-");
+function stored(key:string):string|null{try{return localStorage.getItem(key);}catch{return null;}}
+const initialSeed=normalizeSeed(new URLSearchParams(location.search).get("seed")??stored(SEED_LAST)??randomSeed());
+function readSeed(seed:string):SeededTerrain{
+  const raw=stored(seedKey(seed));
+  if(!raw)return new SeededTerrain(seed);
+  const terrain=SeededTerrain.parse(JSON.parse(raw));if(terrain.seed!==seed)throw new Error("Seed mismatch");return terrain;
 }
+let currentTerrain:SeededTerrain,saveBlocked=false;
+try{currentTerrain=readSeed(initialSeed);}catch{currentTerrain=new SeededTerrain(initialSeed);saveBlocked=true;}
+const voxelWorld=new VoxelWorld(currentTerrain);
+let terrainStream=new TerrainStream(voxelWorld,currentTerrain);
+const blockHistory=new BlockHistory(voxelWorld);
+let renderDistance=4;
+let worldStarted=false;
+function spawnPosition():THREE.Vector3{
+  const x=0,z=0;let y=currentTerrain.generator.height(x,z)+1;
+  for(let i=0;i<128;i++){if(voxelWorld.getBlock({x,y,z})===BlockId.Air&&voxelWorld.getBlock({x,y:y+1,z})===BlockId.Air)break;y++;}
+  return new THREE.Vector3(x,y+1.2,z);
+}
+camera.position.copy(spawnPosition());
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
 function makeTexture(kind: BlockKind, face: number): THREE.CanvasTexture {
@@ -214,54 +229,25 @@ const atlasTiles = blocks.flatMap((block) =>
 const textureAtlas = createTextureAtlas(atlasTiles);
 const chunkRenderer = new ChunkRenderManager(scene, voxelWorld, textureAtlas.texture, textureAtlas.layout);
 
-function addBlock(x: number, y: number, z: number, kind: BlockKind, recordHistory = false): void {
-  const position = { x, y, z };
-  if (voxelWorld.getBlock(position) !== BlockId.Air) return;
-  const id = blockIdFromKey(kind);
-  if (recordHistory) {
-    blockHistory.edit(position, id);
-    trackSaveChange(position);
-  } else {
-    voxelWorld.setBlock(position, id);
-  }
-  if (!buildingWorld) chunkRenderer.rebuildDirty();
+function addBlock(x:number,y:number,z:number,kind:BlockKind):void{
+  const position={x,y,z};if([x,y,z].some(n=>Math.abs(n)>WORLD_LIMIT)||voxelWorld.getBlock(position)!==BlockId.Air)return;
+  blockHistory.edit(position,blockIdFromKey(kind));chunkRenderer.rebuildDirty();
 }
-function removeBlock(key: string): void {
-  const [x, y, z] = key.split(",").map(Number);
-  const position = { x, y, z };
-  if (voxelWorld.getBlock(position) === BlockId.Air) return;
-  blockHistory.edit(position, BlockId.Air);
-  trackSaveChange(position);
-  chunkRenderer.rebuildDirty();
+function removeBlock(position:{x:number;y:number;z:number}):void{
+  if(voxelWorld.getBlock(position)===BlockId.Air)return;
+  blockHistory.edit(position,BlockId.Air);chunkRenderer.rebuildDirty();
 }
-
-function buildStartingWorld(): void {
-  for (let x=-12;x<=12;x++) for(let z=-12;z<=12;z++) {
-    const d=Math.hypot(x,z);
-    if(d>12.4) continue;
-    const top=Math.max(0,Math.floor(2.4-d*.13+Math.sin(x*.42)*Math.cos(z*.37)*.65));
-    for(let y=-3;y<=top;y++) {
-      const kind:BlockKind=y===top?(d>9?"sand":"grass"):y>top-2?"dirt":"stone";
-      addBlock(x,y,z,kind);
-    }
-  }
-  for(const [x,z] of [[-5,-4],[6,3],[2,-8]] as const) {
-    let top = -4;
-    for (let y = 24; y >= -64; y -= 1) {
-      if (voxelWorld.getBlock({ x, y, z }) !== BlockId.Air) { top = y; break; }
-    }
-    for(let y=top+1;y<=top+5;y++)addBlock(x,y,z,"oak_log");
-    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=3;dy<=5;dy++){
-      if(Math.abs(dx)+Math.abs(dz)+Math.abs(dy-4)<5)addBlock(x+dx,top+dy,z+dz,"leaves");
-    }
-  }
+terrainStream.update(camera.position,renderDistance,6);
+chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
+const outlineBox=new THREE.BoxGeometry(1.006,1.006,1.006);
+const outlineGeometry=new THREE.EdgesGeometry(outlineBox);outlineBox.dispose();
+const outline=new THREE.LineSegments(outlineGeometry,new THREE.LineBasicMaterial({color:0x161b22,transparent:true,opacity:.95,depthWrite:false}));
+outline.visible=false;outline.renderOrder=2;scene.add(outline);
+const aimDirection=new THREE.Vector3();
+function aimTarget(){
+  camera.getWorldDirection(aimDirection);
+  return targetBlock(camera.position,aimDirection,p=>voxelWorld.getBlock(p)!==BlockId.Air,8);
 }
-buildStartingWorld();
-buildingWorld = false;
-chunkRenderer.updateAroundPlayer(camera.position, renderDistance);
-
-const raycaster=new THREE.Raycaster();
-raycaster.far=8;
 const hotbarIndices=[0,1,2,3,4,5,6,7,8];
 let selectedSlot=0;
 let selected=hotbarIndices[selectedSlot];
@@ -287,6 +273,8 @@ function updatePerformance(delta:number):void{
     `BLOCKS    ${blockCount.toLocaleString()}`,
     `CHUNKS    ${chunkRenderer.renderedChunkCount} rendered / ${voxelWorld.loadedChunkCount} stored`,
     `DISTANCE  ${renderDistance} chunks`,
+    `SEED      ${currentTerrain.seed}`,
+    `EDITS     ${currentTerrain.editCount}`,
     ...(hardLab?[hardLab.status]:[]),
   ].join("\n");
   perfFrames=0;
@@ -371,7 +359,20 @@ const welcome=document.querySelector<HTMLElement>("#welcome")!;
 const pause=document.querySelector<HTMLElement>("#pause")!;
 const hud=document.querySelector<HTMLElement>("#hud")!;
 const crosshair=document.querySelector<HTMLElement>("#crosshair")!;
-document.querySelector("#play-button")!.addEventListener("click",()=>controls.lock());
+const seedInput=document.querySelector<HTMLInputElement>("#world-seed")!;
+seedInput.value=currentTerrain.seed;
+document.querySelector("#random-seed")!.addEventListener("click",()=>{seedInput.value=randomSeed();});
+document.querySelector("#play-button")!.addEventListener("click",()=>{
+  const seed=normalizeSeed(seedInput.value);
+  if(seed!==currentTerrain.seed){
+    try{activateTerrain(readSeed(seed));saveBlocked=false;}catch{showToast("Invalid saved seed! Choose another seed.");return;}
+  }
+  seedInput.value=currentTerrain.seed;worldStarted=true;
+  if(saveBlocked)showToast("Save invalid; write disabled to protect original");
+  try{localStorage.setItem(SEED_LAST,currentTerrain.seed);}catch{/* Storage unavailable. */}
+  const url=new URL(location.href);url.searchParams.set("seed",currentTerrain.seed);history.replaceState(null,"",url);
+  controls.lock();
+});
 document.querySelector("#resume-button")!.addEventListener("click",()=>controls.lock());
 document.querySelector("#inventory-close")!.addEventListener("click",closeInventory);
 controls.addEventListener("lock",()=>{
@@ -394,7 +395,7 @@ let jumpPressed=false, thirdPerson=false, reducedMotion=false;
 let landingEffect=0;
 let weather:WeatherKind="clear";
 const fluids=new FluidSimulator(voxelWorld), fire=new FireSimulator(voxelWorld);
-voxelWorld.onChange(({position})=>trackSaveChange(position));
+
 const audio=new SpatialSound();
 const cameraInertia=new CameraInertia();
 const previousEye=camera.position.clone();
@@ -500,6 +501,7 @@ function updateSelectedDisplay():void{
   slotElements.forEach((slot,i)=>slot.classList.toggle("active",i===selectedSlot));
 }
 window.addEventListener("keydown",event=>{
+  if(event.target instanceof HTMLInputElement)return;
   if(["Space","ArrowUp","ArrowDown"].includes(event.code))event.preventDefault();
   keys.add(event.code);
   if(event.code==="Space"&&!event.repeat&&controls.isLocked)jumpPressed=true;
@@ -528,12 +530,12 @@ window.addEventListener("keydown",event=>{
   if(event.code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
   if(event.code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
   if(event.code==="F3"){event.preventDefault();perfOverlay.classList.toggle("hidden");perfFrames=0;perfElapsed=0;}
-  if(event.code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
-  if(event.code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
+  if(event.code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
+  if(event.code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);terrainStream.update(camera.position,renderDistance);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);showToast("Render distance · "+renderDistance+" chunks");}
   if(event.code==="KeyS"&&event.ctrlKey){event.preventDefault();saveWorld();}
   if(event.code==="KeyL"&&event.ctrlKey){event.preventDefault();loadWorld();}
-  if(event.code==="KeyZ"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.undo();if(change){trackSaveChange(change.position);chunkRenderer.rebuildDirty();showToast("Undo");}}
-  if(event.code==="KeyY"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.redo();if(change){trackSaveChange(change.position);chunkRenderer.rebuildDirty();showToast("Redo");}}
+  if(event.code==="KeyZ"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.undo();if(change){chunkRenderer.rebuildDirty();showToast("Undo");}}
+  if(event.code==="KeyY"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.redo();if(change){chunkRenderer.rebuildDirty();showToast("Redo");}}
   if(/^Digit[1-9]$/.test(event.code))chooseHotbarSlot(Number(event.code.slice(5))-1);
 });
 window.addEventListener("keyup",event=>keys.delete(event.code));
@@ -546,71 +548,52 @@ window.addEventListener("contextmenu",event=>event.preventDefault());
 
 window.addEventListener("mousedown",event=>{
   if(!controls.isLocked||inventoryOpen)return;
-  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
-  const hit=raycaster.intersectObjects(chunkRenderer.getRaycastTargets(),false)[0];
-  if(!hit||!hit.face)return;
-  const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-  const blockPoint=hit.point.clone().addScaledVector(normal,-0.001);
-  const blockX=Math.floor(blockPoint.x+0.5);
-  const blockY=Math.floor(blockPoint.y+0.5);
-  const blockZ=Math.floor(blockPoint.z+0.5);
-  if(event.button===0){
-    removeBlock(keyOf(blockX,blockY,blockZ));
-    showToast("Block removed");
-  }else if(event.button===2){
-    const x=blockX+Math.round(normal.x);
-    const y=blockY+Math.round(normal.y);
-    const z=blockZ+Math.round(normal.z);
-    const player=camera.position;
+  const hit=aimTarget();if(!hit)return;
+  const {position:p,normal}=hit;
+  if(event.button===0){removeBlock(p);showToast("Block removed");}
+  else if(event.button===2&&(normal.x||normal.y||normal.z)){
+    const x=p.x+normal.x,y=p.y+normal.y,z=p.z+normal.z,player=camera.position;
     if(Math.abs(x-player.x)<.8&&Math.abs(z-player.z)<.8&&Math.abs(y-player.y)<1.8)return;
-    addBlock(x,y,z,blocks[selected].kind,true);
+    addBlock(x,y,z,blocks[selected].kind);
   }
 });
-
 const SAVE_KEY_V2="blockxy.creative-world.v2";
 const SAVE_KEY_V1="blockxy.creative-world.v1";
 function persistWorld():void{
-  const save = lastSaved
-    ? mergeDirtyChunks(lastSaved, voxelWorld, [...pendingSaveChunks.values()])
-    : createSaveV2(voxelWorld);
-  localStorage.setItem(SAVE_KEY_V2, JSON.stringify(save));
-  lastSaved = save;
-  pendingSaveChunks.clear();
+  if(!worldStarted||saveBlocked)return;
+  localStorage.setItem(seedKey(currentTerrain.seed),JSON.stringify(currentTerrain.save()));
 }
 function saveWorld():void{
-  try{
-    persistWorld();
-    const count = [...voxelWorld.entries()].reduce((total, [, chunk]) => total + chunk.blocks.filter((id) => id !== BlockId.Air).length, 0);
-    showToast("World saved · "+count.toLocaleString()+" blocks");
-  }catch{showToast("Save failed: browser storage is full");}
+  if(saveBlocked){showToast("Save disabled: original save is invalid");return;}
+  try{persistWorld();showToast("World saved · "+currentTerrain.editCount+" edits");}
+  catch{showToast("Save failed: browser storage is full");}
+}
+function activateTerrain(terrain:SeededTerrain):void{
+  chunkRenderer.clear();clearPhysicsObjects();blockHistory.clear();
+  currentTerrain=terrain;voxelWorld.setSource(terrain);terrainStream=new TerrainStream(voxelWorld,terrain);
+  camera.position.copy(spawnPosition());playerState.position={x:camera.position.x,y:camera.position.y,z:camera.position.z};
+  playerState.velocity={x:0,y:0,z:0};previousEye.copy(camera.position);simulationClock.reset();
+  fluids.reset();fire.reset();
+  terrainStream.update(camera.position,renderDistance,6);chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
 }
 function loadWorld():void{
   try{
-    const raw=localStorage.getItem(SAVE_KEY_V2) ?? localStorage.getItem(SAVE_KEY_V1);
-    if(!raw){showToast("No saved world found");return;}
-    const parsed=parseWorldSave(JSON.parse(raw));
-    const restored=restoreWorld(parsed);
-    voxelWorld.clear();
-    for(const [key,chunk] of restored.entries()){
-      const [cx,cy,cz]=key.split(",").map(Number);
-      const origin=chunkOrigin({x:cx,y:cy,z:cz});
-      chunk.forEachOccupied((local,id)=>voxelWorld.setBlock({
-        x:origin.x+local.x,y:origin.y+local.y,z:origin.z+local.z,
-      },id));
+    const raw=stored(seedKey(currentTerrain.seed));
+    if(raw){activateTerrain(readSeed(currentTerrain.seed));saveBlocked=false;showToast("Seeded world loaded");return;}
+    // Legacy saves are imported only on explicit request, into the currently selected seed.
+    const legacy=stored(SAVE_KEY_V2)??stored(SAVE_KEY_V1);
+    if(!legacy){showToast("No saved world found");return;}
+    const parsed=parseWorldSave(JSON.parse(legacy)),terrain=new SeededTerrain(currentTerrain.seed);
+    for(const chunk of parsed.chunks){
+      const blocks=new Map(chunk.blocks.map(b=>[b.index,b.id])),o=chunkOrigin(chunk.position);
+      for(let i=0;i<16*16*64;i++){
+        const p=indexToLocal(i);terrain.record({x:o.x+p.x,y:o.y+p.y,z:o.z+p.z},blocks.get(i)??BlockId.Air);
+      }
     }
-    fluids.reset();fire.reset();clearPhysicsObjects();
-    blockHistory.clear();
-    pendingSaveChunks.clear();
-    lastSaved=parsed;
-    try{localStorage.setItem(SAVE_KEY_V2,JSON.stringify(parsed));}catch{/* Keep the migrated save in memory until storage is writable. */}
-    chunkRenderer.clear();
-    chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
-    showToast("World loaded · "+parsed.chunks.reduce((sum,chunk)=>sum+chunk.blocks.length,0).toLocaleString()+" blocks");
+    activateTerrain(terrain);saveBlocked=false;showToast("Legacy chunks imported · original save retained");
   }catch{showToast("Could not load this world save");}
 }
-window.addEventListener("pagehide",()=>{
-  try{persistWorld();}catch{/* Browser storage may be unavailable. */}
-});
+window.addEventListener("pagehide",()=>{try{persistWorld();}catch{/* Storage unavailable. */}});
 const clock=new THREE.Clock();
 const cameraArm=new THREE.Vector3();
 const localOffset=new THREE.Vector3();
@@ -655,6 +638,8 @@ function animate():void{
         jumpPressed,flying:creativeMode, glide:keys.has("KeyR"),slide:keys.has("KeyQ"),
         stance:keys.has("KeyC")?"crawling":keys.has("ShiftLeft")||keys.has("ShiftRight")?"crouching":"standing",
       },dt,solidAt,movement);
+      playerState.position.x=THREE.MathUtils.clamp(playerState.position.x,-WORLD_LIMIT+4,WORLD_LIMIT-4);
+      playerState.position.z=THREE.MathUtils.clamp(playerState.position.z,-WORLD_LIMIT+4,WORLD_LIMIT-4);
       if(!wasSwimming&&playerState.swimming){splashCenter.copy(playerState.position);splashAge=0;audio.play("water",playerState.position);}
       footstepTime+=dt;
       const speed=Math.hypot(playerState.velocity.x,playerState.velocity.z);
@@ -745,7 +730,10 @@ function animate():void{
     }
     splashGeo.attributes.position.needsUpdate=true;
   }
+  if(terrainStream.update(camera.position,renderDistance))fluids.pruneUnloaded();
   chunkRenderer.updateAroundPlayer(camera.position,renderDistance);
+  const target=controls.isLocked&&!inventoryOpen?aimTarget():undefined;outline.visible=!!target;
+  if(target)outline.position.copy(target.position);
   updatePerformance(frameDelta);
   renderer.render(scene,renderCamera);
 }

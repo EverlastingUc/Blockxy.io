@@ -25,14 +25,23 @@ export class FluidSimulator {
   private readonly cells = new Map<string,Cell>();
   private tick = 0;
   private detach: () => void;
+  private detachChunk:()=>void;
   constructor(private readonly world: VoxelWorld, readonly minY = -32, readonly budget = 256) {
     this.detach = world.onChange(({position}) => this.wake(position));
+    this.detachChunk=world.onChunkLoaded((position,chunk)=>{
+      const origin=chunkOrigin(position);
+      chunk.forEachOccupied((p,id)=>{if(liquidOf(id))this.wake(plus(origin,p));});
+    });
     this.reset();
   }
-  dispose(): void { this.detach(); this.pending.clear(); this.cells.clear(); }
+  dispose(): void { this.detach(); this.detachChunk(); this.pending.clear(); this.cells.clear(); }
+  pruneUnloaded():void{
+    for(const [k,p] of this.pending)if(!this.world.isLoaded(p))this.pending.delete(k);
+    for(const k of this.cells.keys()){const [x,y,z]=k.split(",").map(Number);if(!this.world.isLoaded({x,y,z}))this.cells.delete(k);}
+  }
   wake(p:VoxelPosition): void {
     for (const n of [p,...neighbours.map(d=>plus(p,d))]) {
-      if (n.y>=this.minY && n.y<=128) this.pending.set(key(n),n);
+      if (this.world.isLoaded(n)&&n.y>=this.minY && n.y<=128) this.pending.set(key(n),n);
     }
   }
   reset(): void {
@@ -74,6 +83,7 @@ export class FluidSimulator {
     for(const entry of this.pending){batch.push(entry);if(batch.length>=this.budget)break;}
     for (const [k,p] of batch) {
       this.pending.delete(k); examined++;
+      if(!this.world.isLoaded(p)){this.cells.delete(k);continue;}
       const id=this.world.getBlock(p), own=liquidOf(id);
       const adjacent=neighbours.map(d=>this.world.getBlock(plus(p,d)));
       if (own==="lava" && adjacent.some(n=>liquidOf(n)==="water")) {

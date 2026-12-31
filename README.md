@@ -4,13 +4,13 @@
 
 ## Current playable build
 
-- First-person creative voxel world with a generated starter island and trees.
+- First-person creative voxel world with deterministic, streamed terrain, hills, trees and ores.
 - Creative flight, with a prototype Survival mode enabled using **G**.
 - Twenty original block types plus lava, climbing, conveyor and fire blocks, with generated 16×16 textures and six directional texture tiles per material.
 - Nine-slot hotbar, number-key selection, and mouse-wheel switching.
 - Block inventory opened with **E**.
-- Left click breaks blocks; right click places the selected block.
-- **Ctrl+S** saves and **Ctrl+L** loads the world. Saves use version 2 chunk data; older v1 local saves are migrated on load.
+- The crosshair outlines exactly the targeted voxel within eight blocks. Left click breaks it; right click places the selected block on the hit face.
+- **Ctrl+S** saves and **Ctrl+L** loads the world. Saves use version 3 seed + sparse edits; legacy v1/v2 saves can be imported on explicit load.
 - **Ctrl+Z / Ctrl+Y** undo and redo single-block edits.
 - **F3** toggles the performance overlay.
 - **[ / ]** decreases or increases render distance (1–12 chunks).
@@ -24,10 +24,28 @@ The live scene now uses the TypeScript voxel world and chunk renderer:
 - A runtime texture atlas packs the existing face-specific textures.
 - Chunk visuals are streamed around the player and rebuilt when active chunks become dirty.
 - Meshing runs through a Web Worker when available, with a main-thread fallback.
-- Chunk save v2 serializes numeric IDs and merges changed chunks; legacy v1 saves are migrated.
-- The F3 overlay reports FPS, stored block count, rendered/stored chunks, and configured render distance.
+- Seeded save v3 stores only deviations from generated terrain, including mined air. Distant chunk buffers are released without deleting edits.
+- The F3 overlay reports FPS, stored block count, rendered/stored chunks, render distance, seed and edit count.
 
 The repository also contains bounded selection, fill, replace, copy, paste, and grouped undo/redo logic. Those selection operations are tested but are not yet exposed through in-game selection controls.
+
+## Seeded worlds and block targeting
+
+Enter a text or numeric seed on the welcome screen, or press **Random** to
+generate a new seed. The current seed is also shareable via `?seed=YOUR-SEED`
+and has its own browser-local save. Identical seeds and generator versions
+produce identical terrain, including negative coordinates and chunk borders.
+
+The procedural terrain streams outward as the player travels, with nearest
+chunks generated first and a bounded generation budget. The current practical
+horizontal precision boundary is ±1,000,000 blocks on each axis, with base
+terrain between Y=-32 and Y=63. This is effectively unbounded exploration for
+normal gameplay, not mathematically infinite. Terrain generation is on the
+main thread; meshing remains worker-backed. Terrain v1 includes heightfield
+hills, grass/sand/snow, stone, ores and trees, not caves, natural water bodies
+or named biomes.
+
+See [seeded world architecture and validation](docs/SEEDED_WORLD.md).
 
 ## Run locally
 

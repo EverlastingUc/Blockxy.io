@@ -32,9 +32,20 @@ resources when switched or cleared. Voxel persistence is isolated from the labs.
 The Web Audio listener samples movement and voxel occlusion for advanced effects.
 See [the Hard checklist](docs/PHYSICS_HARD.md) for exact status.
 
+## Seeded world runtime
+
+`TerrainGenerator` is deterministic and independent of rendering. `SeededTerrain`
+stores sparse edit overlays, including air, and supplies a chunk source to
+`VoxelWorld`. `TerrainStream` materializes nearby chunks by budget and evicts
+distant buffers. Worker chunk meshing consumes real voxel data and virtual
+procedural border samples. `targetBlock` traverses the center-aligned voxel
+grid, so the highlight and edits agree even across greedy faces.
+Browser-local v3 saves are keyed by seed and contain only permanent deltas.
+Legacy v1/v2 imports preserve the old source save. See [seeded worlds](docs/SEEDED_WORLD.md).
+
 ## Milestones
 
-- [x] Browser client and interactive voxel island.
+- [x] Browser client and interactive seeded voxel terrain.
 - [x] Chunk storage, exposed-face meshing and chunk rendering.
 - [x] Fixed-step player movement, basic voxel collision and camera effects.
 - [x] Greedy meshing, source-based fluid flow and game-grade medium movement.
