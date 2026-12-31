@@ -6,3 +6,5 @@ coverage/
 .cleanser-backups/
 .cleanser-history/
 .cleanser-cache/
+
+.blockxy/

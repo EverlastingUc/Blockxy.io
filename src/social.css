@@ -1,0 +1,16 @@
+.social-icon,.rail-label{position:relative}
+.social-count{position:absolute;top:-4px;right:-4px;min-width:18px;padding:2px 4px;border-radius:10px;background:#b93145;color:white;font-size:11px;font-weight:700;line-height:14px;text-align:center}
+.menu-dialog:is([data-section=friends],[data-section=mail],[data-section=notifications]){width:min(750px,calc(100vw - 24px))}
+.social-tabs,.social-actions,.social-account{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.social-tabs button{flex:1}
+.menu-dialog .social-tabs button[aria-pressed=true]{background:#176c9a;color:white;border-color:#176c9a}
+.social-account{font-size:12px;overflow-wrap:anywhere}
+.social-account span{flex:1;min-width:120px}
+.social-item{padding:12px;margin:8px 0;background:#f4faff;border:1px solid #bfd5e3;border-radius:8px;overflow-wrap:anywhere}
+.social-item strong,.social-item small{display:block}
+.social-item p{white-space:pre-wrap;margin:6px 0}
+.social-item button{margin:4px 5px 0 0}
+.social-empty,.social-error{padding:16px;border-radius:8px;background:#eaf4fa;color:#31556d}
+.social-error{background:#fff0f0;color:#8c2634}
+.menu-dialog textarea{display:block;width:100%;min-height:130px;resize:vertical;border:1px solid #a6c5d5;border-radius:7px;padding:10px;font:inherit;color:#24435a;background:white}
+@media(max-width:600px){.menu-header{flex-wrap:wrap}.menu-actions{flex-wrap:wrap}.social-tabs button{padding:6px;font-size:12px}}

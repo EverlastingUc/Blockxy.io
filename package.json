@@ -18,7 +18,9 @@
     "cleanser:check": "node tools/vendor/cleanser/src/cli.js check",
     "cleanser:analyze": "node tools/vendor/cleanser/src/cli.js analyze",
     "cleanser:preview": "node tools/vendor/cleanser/src/cli.js preview",
-    "security:test": "node --test server/security.test.mjs"
+    "security:test": "node --test server/security.test.mjs",
+    "social": "node server/social-http.mjs",
+    "social:test": "node --test server/social.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",

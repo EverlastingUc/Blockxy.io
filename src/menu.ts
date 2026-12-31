@@ -1,5 +1,6 @@
 import "./menu.css";
 import "./profile.css";
+import {mountSocialPanel} from "./social-panel";
 import {MenuState,readMenuMemory,saveMenuMemory,type MenuSection} from "./menu-state";
 import {type SavedWorldList} from "./menu-data";
 import {mountProfilePanel} from "./profile-panel";
@@ -37,6 +38,7 @@ export function mountMenu(options: MenuOptions) {
   const profileCount = element("#profile-world-count");
   let selected: HTMLButtonElement | undefined;
   const state = new MenuState();
+  const social = mountSocialPanel(options.profileStorage);
   const profile = mountProfilePanel({storage: options.profileStorage,
     isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary});
   let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
@@ -57,6 +59,9 @@ export function mountMenu(options: MenuOptions) {
     play.hidden = section !== "play";
     profilePanel.hidden = section !== "profile";
     friendsPanel.hidden = section !== "friends";
+    element("#mail-options").hidden = section !== "mail";
+    element("#notifications-options").hidden = section !== "notifications";
+    if (section !== "friends" && section !== "mail" && section !== "notifications") social.close();
     if (!dialog.open) dialog.showModal();
     return true;
   }
@@ -136,7 +141,11 @@ export function mountMenu(options: MenuOptions) {
     profile.open();
     void refreshWorlds("profile");
   });
-  element("#friends-button").addEventListener("click", () => {if(open("Friends", "Friend requests and online status are unavailable until the friends service exists.", "friends"))opener=element("#friends-button");});
+  element("#friends-button").addEventListener("click", () => {if(open("Friends", "Friend requests and live status are unavailable until you connect the local service.", "friends")){opener=element("#friends-button");social.open("friends");}});
+  const openMail=()=>{if(open("Blockxymail","Internal player mail.","mail"))social.open("mail");};
+  element("#mail-button").addEventListener("click",openMail);
+  element("#profile-open-mail").addEventListener("click",openMail);
+  element("#notifications-button").addEventListener("click",()=>{if(open("Notifications","Official updates and personal game notices.","notifications"))social.open("notifications");});
   element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); options.openSettings(); });
   element("#shop-button").addEventListener("click", () => {if(open("Shop", "The shop is not available yet."))opener=element("#shop-button");});
   element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet."))opener=element("#pet-button");});
@@ -150,7 +159,7 @@ export function mountMenu(options: MenuOptions) {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    state.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
+    state.close(); social.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
     if(state.screen==="home"&&opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
     opener=undefined;
   });

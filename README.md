@@ -416,3 +416,48 @@ Historical pre-greedy CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71
 The project is TypeScript-first. Rapier supplies its own packaged WebAssembly physics solver; no separate native compilation toolchain is needed. Consider custom native/WASM optimizations only when profiling identifies a bottleneck and benchmarks demonstrate a measurable benefit. Public multiplayer, cloud saves, advanced Survival mechanics, and creator publishing remain future milestones.
 
 See [GAME_ROADMAP.md](./GAME_ROADMAP.md) for the master implementation plan.
+
+## Friends, Blockxymail and notifications
+
+The main menu has an independent Friends rail, envelope and bell. Friends
+has Friends, Requests and Sent tabs; incoming requests never enter the bell
+feed. Blockxymail has Inbox, Sent, Drafts and Trash, threaded replies, read
+state and search. Notices have independent per-player read state. Empty
+lists contain no fabricated players, messages, badges or events.
+
+### Local testing
+
+Run `npm run social` in one terminal and `npm run dev` in another.
+The development and preview servers proxy `/api/social` to the loopback
+service on port 8788. In two independent browser profiles (or regular and
+private windows), save different valid usernames in Profile, then open
+Friends or Mail and select **Connect local profile**. Use exact username,
+UID or the displayed internal mail address to find players. Sync profile
+copies the saved username and preferred presence to the social service.
+UIDs and mail addresses stay stable across username changes.
+
+The local service persists a bounded database in `.blockxy/social.json`
+(ignored by Git), uses randomly generated device credentials stored in
+browser storage and hashes those credentials on the server. Clearing the
+browser key loses access to that local identity. The directory and mail
+addresses are local to this service; no external email delivery is provided.
+Polling refreshes menu counts every 15 seconds while visible. Offline is
+derived from heartbeat expiry; there is no manual invisible setting.
+
+Official notices can be published on the local server by setting
+`BLOCKXY_SOCIAL_ADMIN_KEY` to a private random value of at least 32
+characters and sending a JSON POST to `http://127.0.0.1:8788/api/social`
+with that value in the Bearer authorization header and
+`{"op":"publish","input":{"type":"announcement","title":"Game update","body":"Details"}}`.
+A targeted notice also accepts a player UID in `input.to`. The admin key
+must never be embedded in a client build. Game Day, rewards, achievement,
+badge and like events must be connected to their authoritative systems
+when implemented; no event is simulated.
+
+This is a local development service, not a production identity provider.
+Account recovery, public deployment, authenticated global profiles,
+verified avatars, event producers, production database migrations and
+load testing remain future work. Mail is text-only, and the service
+enforces device authentication, participant-only reads, per-user folders,
+blocking, payload/rate limits and capacity bounds.
+Run `npm run social:test` for local persistence and permission regression tests.

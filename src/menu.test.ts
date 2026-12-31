@@ -91,6 +91,27 @@ describe("main menu foundation", () => {
       expect(get("#menu-dialog").open).toBe(false);
     }
   });
+  it("routes mail and notifications independently from friends", () => {
+    const {get} = harness();
+    get("#friends-button").click();
+    expect(get("#friends-options").hidden).toBe(false);
+    expect(get("#mail-options").hidden).toBe(true);
+    expect(get("#notifications-options").hidden).toBe(true);
+    get("#dialog-close").click();
+    get("#mail-button").click();
+    expect(get("#mail-options").hidden).toBe(false);
+    expect(get("#friends-options").hidden).toBe(true);
+    get("#dialog-close").click();
+    get("#notifications-button").click();
+    expect(get("#notifications-options").hidden).toBe(false);
+    expect(get("#mail-options").hidden).toBe(true);
+    get("#dialog-close").click();
+    get("#profile-button").click();
+    get("#profile-mail").click();
+    get("#profile-open-mail").click();
+    expect(get("#mail-options").hidden).toBe(false);
+    expect(get("#profile-options").hidden).toBe(true);
+  });
   it("shows saved worlds and selects a real seed", async () => {
     const {tiles,get} = harness();
     tiles[0].click();

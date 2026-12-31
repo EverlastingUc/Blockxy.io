@@ -21,7 +21,7 @@
               <svg id="avatar-fallback" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><img id="avatar-image" alt="" hidden />
             </button>
             <div class="rail-divider"></div>
-            <button id="friends-button" class="rail-label" type="button" aria-label="Friends and requests">Friends</button>
+            <button id="friends-button" class="rail-label" type="button" aria-label="Friends and requests">Friends <span id="friends-count" class="social-count" hidden></span></button>
             <div id="friend-list" aria-label="Friend list"><p class="friends-empty">No friends yet</p></div>
           </aside>
           <section class="character-panel" aria-label="Reserved character area">
@@ -35,6 +35,8 @@
             <header class="menu-header">
               <h1 class="menu-brand">Blockxy<span>.io</span></h1>
               <nav class="menu-actions" aria-label="Menu options">
+                <button id="mail-button" class="icon-button social-icon" type="button" title="Blockxymail" aria-label="Blockxymail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span id="mail-count" class="social-count" hidden></span></button>
+                <button id="notifications-button" class="icon-button social-icon" type="button" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notifications-count" class="social-count" hidden></span></button>
                 <button id="settings-button" class="icon-button" type="button" title="Settings" aria-label="Settings">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5l.6 2.5 1.7 1 2.4-.8 2.5 4.3-1.9 1.7v1.9l1.9 1.7-2.5 4.3-2.4-.8-1.7 1-.6 2.5h-5l-.6-2.5-1.7-1-2.4.8-2.5-4.3 1.9-1.7v-1.9l-1.9-1.7 2.5-4.3 2.4.8 1.7-1z" transform="translate(0 -1) scale(1 .96)"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
@@ -192,7 +194,7 @@
                   <nav class="profile-detail-tabs" aria-label="Mailbox">
                     <button id="profile-mail-inbox" type="button" aria-pressed="true">Inbox</button>
                     <button id="profile-mail-sent" type="button" aria-pressed="false">Sent</button>
-                    <button type="button" disabled>Compose</button>
+                    <button id="profile-open-mail" type="button">Open Blockxymail</button>
                   </nav>
                   <div class="profile-empty-state"><h4 id="profile-mail-title">Inbox</h4><p>No mailbox assigned yet.</p></div>
                 </div>
@@ -209,13 +211,9 @@
               </section>
               <p id="profile-status" role="status"></p>
             </div>
-            <div id="friends-options" hidden>
-              <label for="friend-request">Player ID</label>
-              <input id="friend-request" type="text" disabled />
-              <button type="button" disabled>Send request</button>
-              <div class="friends-request-section"><h3>Incoming requests</h3><p>Unavailable until friends service is connected.</p></div>
-              <div class="friends-request-section"><h3>Outgoing requests</h3><p>Unavailable until friends service is connected.</p></div>
-            </div>
+            <div id="friends-options" hidden></div>
+            <div id="mail-options" hidden></div>
+            <div id="notifications-options" hidden></div>
           </dialog>
         </section>
         <section id="hud" class="hidden">
