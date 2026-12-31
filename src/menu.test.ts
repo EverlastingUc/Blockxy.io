@@ -91,6 +91,18 @@ describe("main menu foundation", () => {
       expect(get("#menu-dialog").open).toBe(false);
     }
   });
+  it("opens the rewarded ad placeholder without launching a game or granting coins", () => {
+    const {get,menu,storage} = harness();
+    const before = [...storage.entries()];
+    get("#reward-ad-button").click();
+    expect(get("#menu-dialog").open).toBe(true);
+    expect(get("#dialog-title").textContent).toBe("Watch Ad");
+    expect(get("#dialog-message").textContent).toContain("No coins have been awarded.");
+    expect(menu.canLaunch()).toBe(false);
+    expect([...storage.entries()]).toEqual(before);
+    get("#dialog-close").click();
+    expect(get("#menu-dialog").open).toBe(false);
+  });
   it("routes mail and notifications independently from friends", () => {
     const {get} = harness();
     get("#friends-button").click();

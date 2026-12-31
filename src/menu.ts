@@ -149,6 +149,7 @@ export function mountMenu(options: MenuOptions) {
   element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); options.openSettings(); });
   element("#shop-button").addEventListener("click", () => {if(open("Shop", "The shop is not available yet."))opener=element("#shop-button");});
   element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet."))opener=element("#pet-button");});
+  element("#reward-ad-button").addEventListener("click", () => {if(open("Watch Ad", "Rewarded ads are not available yet. No coins have been awarded."))opener=element("#reward-ad-button");});
   element("#dialog-close").addEventListener("click", () => dialog.close());
   seed.addEventListener("input", () => { clearError(); syncSavedSeed(); });
   seed.addEventListener("keydown", event => { if (event.key === "Enter" && !playButton.disabled) { event.preventDefault(); playButton.click(); } });

@@ -105,7 +105,19 @@
 .tile-action { padding: 4px 8px 9px; font-size: calc(11px * var(--text-scale, 1)); color: #d5f2ff; font-weight: 600; }
 .game-tile.available:hover, .game-tile.selected { transform: translateY(-2px); box-shadow: 0 4px 0 #80a7bc, 0 0 0 2px #4297c4; }
 .game-tile.available:active { transform: translateY(1px); }
-.menu-bottom { background: linear-gradient(145deg,#f5f9fb,#e4eef3); }
+.menu-bottom { background: linear-gradient(145deg,#f5f9fb,#e4eef3); display: flex; align-items: center; justify-content: flex-end; padding: 10px 14px; }
+.reward-ad-button {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%;
+  padding: 7px 12px; border-radius: 9px; border: 1px solid #d4ab39;
+  background: #fff3c7; color: #664b0b; box-shadow: 0 2px 0 #d4ab39;
+  font: 750 calc(14px * var(--text-scale, 1))/1.2 system-ui, sans-serif; text-align: left;
+}
+.reward-ad-button small { display: block; font-size: .8em; font-weight: 600; }
+.reward-ad-button svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.reward-ad-button .reward-coin { fill: #f5c74d; }
+.reward-ad-button:hover { background: #ffeb9f; }
+.reward-ad-button:active { transform: translateY(1px); box-shadow: none; }
+
 .menu-dialog {
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px); overflow: auto;

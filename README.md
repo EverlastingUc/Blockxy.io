@@ -73,7 +73,9 @@ profile is local to the browser and there is no account or friend backend.
 One of the 18 slots opens the existing seed-based voxel world (or the existing
 local room when using room mode). The other 17 are disabled question-mark
 placeholders. Invalid seed saves leave the setup dialog open with an error.
-The wide bottom panel remains reserved. Responsive layouts retain the
+The wide bottom panel includes a Watch Ad / Earn coins button. It currently
+shows an availability message only; no ad provider, currency balance or
+reward delivery is connected. The remaining panel space is reserved. Responsive layouts retain the
 character area on phones and allow vertical scrolling on smaller displays.
 Keyboard focus and reduced-motion preferences are supported.
 

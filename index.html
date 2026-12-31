@@ -47,7 +47,13 @@
               </nav>
             </header>
             <div id="game-grid" class="game-grid" aria-label="Game slots"></div>
-            <div class="menu-bottom" aria-label="Reserved panel"></div>
+            <div class="menu-bottom" aria-label="Rewards and reserved space">
+              <button id="reward-ad-button" class="reward-ad-button" type="button" title="Watch an ad to earn coins (coming soon)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+                <span>Watch Ad <small>Earn coins</small></span>
+                <svg class="reward-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/></svg>
+              </button>
+            </div>
           </section>
           <p id="menu-status" role="status" hidden></p>
           <dialog id="menu-dialog" class="menu-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-message">
