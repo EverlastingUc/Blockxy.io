@@ -18,8 +18,17 @@ describe("local profile and saved worlds", () => {
     expect(writeProfile({setItem:()=>{throw Error();}},emptyProfile)).toBe(false);
   });
   it("retains optional local bio and language without altering legacy records", () => {
-    expect(validateProfile({name:"Ever",bio:"  A\nB  ",language:"Hindi"})).toEqual({name:"Ever",avatar:"",bio:"A\nB",language:"Hindi"});
+    expect(validateProfile({name:"Ever",bio:"  A\nB  ",language:"Hindi"})).toEqual({name:"Ever",avatar:"",bio:"A\nB",languages:["Hindi"]});
     expect(validateProfile({bio:"x".repeat(450), language:"unknown"})).toEqual({name:"",avatar:"",bio:"x".repeat(400)});
+  });
+  it("migrates v1 language and preserves local presence and links in v2", () => {
+    let raw = JSON.stringify({version:1,profile:{name:"Ever",avatar:"",language:"Hindi"}});
+    const storage = {getItem:()=>raw,setItem:(_key:string,value:string)=>{raw=value;}};
+    const old = readProfile(storage);
+    expect(old.languages).toEqual(["Hindi"]);
+    expect(writeProfile(storage,{...old,languages:["Hindi","English"],presence:"idle",socialLinks:{Reddit:"https://www.reddit.com/user/ever/"}})).toBe(true);
+    expect(JSON.parse(raw).version).toBe(2);
+    expect(readProfile(storage)).toEqual({name:"Ever",avatar:"",languages:["English","Hindi"],presence:"idle",socialLinks:{Reddit:"https://www.reddit.com/user/ever/"}});
   });
   it("rejects disallowed types and oversized avatar files before decoding", async () => {
     await expect(decodeAvatar({type:"image/svg+xml",size:10} as File)).rejects.toThrow("PNG");

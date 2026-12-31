@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {GAME_SLOT_COUNT, menuSlots, mountMenu} from "./menu";
 import {PROFILE_KEY, type SavedWorldList} from "./menu-data";
+import {type ProfileCapture} from "./profile-model";
 
 // Minimal DOM contract double tests event wiring without a browser or GPU.
 class MenuElement {
@@ -30,7 +31,7 @@ class MenuElement {
   close() { this.open = false; this.dispatch("close"); }
 }
 
-function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = async () => ({entries: [{seed:"alpha",local:true,checkpoint:false}],partial:false})) {
+function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = async () => ({entries: [{seed:"alpha",local:true,checkpoint:false}],partial:false}), captures: readonly ProfileCapture[] = [], storage = new Map<string,string>()) {
   const elements = new Map<string, MenuElement>();
   const get = (selector: string) => {
     if (!elements.has(selector)) elements.set(selector, new MenuElement());
@@ -38,9 +39,8 @@ function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = as
   };
   vi.stubGlobal("document", {querySelector: get, createElement: () => new MenuElement()});
   const openSettings = vi.fn();
-  const storage = new Map<string,string>();
   const profileStorage = {getItem: (key:string) => storage.get(key)??null, setItem: (key:string,value:string) => {storage.set(key,value);}};
-  const menu = mountMenu({openSettings, online, savedWorlds, profileStorage});
+  const menu = mountMenu({openSettings, online, savedWorlds, profileStorage, getProfileCaptures: () => captures});
   return {get, menu, openSettings, storage, tiles: get("#game-grid").children};
 }
 
@@ -103,7 +103,7 @@ describe("main menu foundation", () => {
     const {get,storage} = harness();
     get("#profile-button").click();
     expect(get("#profile-options").hidden).toBe(false);
-    get("#profile-name").value=" Ever ";get("#profile-save").click();
+    get("#profile-edit").click();get("#profile-name").value=" Ever ";get("#profile-save").click();
     expect(JSON.parse(storage.get(PROFILE_KEY)!).profile.name).toBe("Ever");
     expect(get("#profile-status").textContent).toBe("Profile saved.");
     await Promise.resolve(); await Promise.resolve();
@@ -126,8 +126,9 @@ describe("main menu foundation", () => {
     get("#profile-name").value = "Ever";
     get("#profile-bio").value = "Building worlds";
     get("#profile-language").value = "Hindi";
+    get("#profile-language-add").click();
     get("#profile-save").click();
-    expect(JSON.parse(storage.get(PROFILE_KEY)!).profile).toMatchObject({name:"Ever",bio:"Building worlds",language:"Hindi"});
+    expect(JSON.parse(storage.get(PROFILE_KEY)!).profile).toMatchObject({name:"Ever",bio:"Building worlds",languages:["Hindi"]});
     expect(get("#profile-bio-display").textContent).toBe("Building worlds");
     expect(get("#profile-language-display").textContent).toBe("Hindi");
     get("#profile-edit").click();
@@ -148,6 +149,105 @@ describe("main menu foundation", () => {
     get("#profile-button").click();
     expect(get("#profile-bio-display").textContent).toBe("Building worlds");
     expect(get("#profile-detail-view").hidden).toBe(true);
+  });
+  it("validates username and bio, persists multiple languages and preferred presence across remount", () => {
+    const {get,storage} = harness();
+    get("#profile-button").click();
+    get("#profile-edit").click();
+    get("#profile-name").value = "ab";
+    get("#profile-save").click();
+    expect(get("#profile-name").attributes.get("aria-invalid")).toBe("true");
+    expect(storage.has(PROFILE_KEY)).toBe(false);
+    get("#profile-name").value = "Ever_1";
+    get("#profile-bio").value = "x".repeat(401);
+    get("#profile-save").click();
+    expect(get("#profile-status").textContent).toContain("400");
+    get("#profile-bio").value = "Hello";
+    get("#profile-bio").dispatch("input");
+    expect(get("#profile-bio-count").textContent).toBe("5 / 400");
+    for (const value of ["English","Hindi","Hindi","Marathi"]) {
+      get("#profile-language").value = value;
+      get("#profile-language-add").click();
+    }
+    expect(get("#profile-language-chips").children.map(chip => chip.textContent)).toEqual(["English ×","Hindi ×","Marathi ×"]);
+    get("#profile-language-chips").children[2].click();
+    get("#profile-presence").value = "dnd";
+    get("#profile-save").click();
+    expect(JSON.parse(storage.get(PROFILE_KEY)!).profile).toMatchObject({name:"Ever_1",bio:"Hello",languages:["English","Hindi"],presence:"dnd"});
+    const reloaded = harness(false,undefined,[],storage).get;
+    reloaded("#profile-button").click();
+    expect(reloaded("#profile-language-display").textContent).toBe("English, Hindi");
+    expect(reloaded("#profile-presence-display").textContent).toContain("Do not disturb (local)");
+    reloaded("#profile-edit").click();
+    reloaded("#profile-language-chips").children[0].click();
+    reloaded("#profile-cancel").click();
+    expect(reloaded("#profile-language-display").textContent).toBe("English, Hindi");
+  });
+  it("adds, edits and removes local social links and rejects mismatched platforms", () => {
+    const {get,storage} = harness();
+    get("#profile-button").click();
+    get("#profile-instagram").click();
+    expect(get("#profile-detail-social").hidden).toBe(false);
+    expect(get("#profile-social-visit").hidden).toBe(true);
+    get("#profile-social-url").value = "https://example.com/user";
+    get("#profile-social-save").click();
+    expect(get("#profile-social-feedback").textContent).toContain("valid HTTPS Instagram");
+    expect(storage.has(PROFILE_KEY)).toBe(false);
+    get("#profile-social-url").value = "https://www.instagram.com/ever/?source=test";
+    get("#profile-social-save").click();
+    expect(get("#profile-social-visit").attributes.get("href")).toBe("https://www.instagram.com/ever/");
+    get("#profile-social-url").value = "https://www.instagram.com/another/";
+    get("#profile-social-save").click();
+    expect(JSON.parse(storage.get(PROFILE_KEY)!).profile.socialLinks.Instagram).toBe("https://www.instagram.com/another/");
+    get("#profile-back").click();
+    get("#profile-instagram").click();
+    expect(get("#profile-social-url").value).toBe("https://www.instagram.com/another/");
+    get("#profile-social-remove").click();
+    expect(get("#profile-social-visit").hidden).toBe(true);
+    expect(JSON.parse(storage.get(PROFILE_KEY)!).profile.socialLinks).toBeUndefined();
+  });
+  it("opens independent empty states and updates collection and mailbox filters", () => {
+    const {get} = harness();
+    get("#profile-button").click();
+    get("#profile-achievements").click();
+    get("#profile-collection-earned").click();
+    expect(get("#profile-collection-empty-title").textContent).toBe("No unlocked achievements");
+    get("#profile-back").click();
+    get("#profile-stats").click();
+    expect(get("#profile-detail-stats").hidden).toBe(false);
+    expect(get("#profile-detail-collection").hidden).toBe(true);
+    get("#profile-back").click();
+    get("#profile-mail").click();
+    get("#profile-mail-sent").click();
+    expect(get("#profile-mail-title").textContent).toBe("Sent");
+    get("#profile-back").click();
+    get("#profile-status-card").click();
+    get("#profile-gallery-video").click();
+    expect(get("#profile-gallery-empty").textContent).toBe("No videos yet.");
+  });
+  it("previews only supplied camera captures and releases object URLs on filter and close", () => {
+    const create = vi.spyOn(URL,"createObjectURL").mockReturnValue("blob:camera");
+    const revoke = vi.spyOn(URL,"revokeObjectURL").mockImplementation(() => {});
+    try {
+      const {get} = harness(false,undefined,[
+        {id:"s",kind:"screenshot",blob:new Blob(["image"],{type:"image/png"})},
+        {id:"v",kind:"video",blob:new Blob(["video"],{type:"video/webm"})},
+      ]);
+      get("#profile-button").click();
+      get("#profile-status-card").click();
+      expect(get("#profile-gallery-list").children).toHaveLength(2);
+      get("#profile-gallery-list").children[0].click();
+      expect(get("#profile-capture-image").hidden).toBe(false);
+      expect(get("#profile-capture-video").hidden).toBe(true);
+      get("#profile-gallery-video").click();
+      expect(revoke).toHaveBeenCalledWith("blob:camera");
+      expect(get("#profile-gallery-list").children).toHaveLength(1);
+      get("#profile-gallery-list").children[0].click();
+      expect(get("#profile-capture-video").hidden).toBe(false);
+      get("#dialog-close").click();
+      expect(revoke).toHaveBeenCalledTimes(2);
+      expect(create).toHaveBeenCalledTimes(2);
+    } finally { create.mockRestore(); revoke.mockRestore(); }
   });
   it("does not apply results to a closed or switched dialog", async () => {
     let resolve!: (v: SavedWorldList)=>void;

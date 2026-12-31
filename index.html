@@ -72,12 +72,16 @@
                       <div id="profile-display-name">Choose a username</div>
                       <span id="profile-badges" aria-label="Player badges" hidden></span>
                     </div>
-                    <span class="profile-presence"><span aria-hidden="true"></span>Presence unavailable</span>
+                    <span class="profile-presence"><span aria-hidden="true"></span><span id="profile-presence-display">Presence unavailable</span></span>
                     <button id="profile-edit" type="button">Edit</button>
                   </div>
                   <div id="profile-name-editor" class="profile-card" hidden>
                     <label for="profile-name">Username</label>
-                    <input id="profile-name" type="text" maxlength="32" autocomplete="off" placeholder="Enter a local username" />
+                    <input id="profile-name" type="text" maxlength="15" autocomplete="off" spellcheck="false" aria-describedby="profile-name-hint" placeholder="Enter a local username" />
+                    <p id="profile-name-hint">3–15 letters, numbers or underscores. Global availability is not checked yet.</p>
+                    <label for="profile-presence">Preferred presence</label>
+                    <select id="profile-presence"><option value="">Not selected</option><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option></select>
+                    <p>Saved on this device. Live presence is not connected.</p>
                   </div>
                   <div class="profile-card profile-uid">
                     <span>UID <strong id="profile-uid">Not assigned yet</strong></span>
@@ -95,7 +99,8 @@
                         <p id="profile-bio-display">No bio yet.</p>
                         <div id="profile-bio-editor" hidden>
                           <label for="profile-bio">About me</label>
-                          <textarea id="profile-bio" maxlength="400" rows="4" placeholder="Tell players about yourself"></textarea>
+                          <textarea id="profile-bio" maxlength="400" rows="4" placeholder="Tell players about yourself" aria-describedby="profile-bio-count"></textarea>
+                          <p id="profile-bio-count" class="profile-counter">0 / 400</p>
                         </div>
                       </section>
                       <section class="profile-card profile-stats">
@@ -110,8 +115,10 @@
                         <h3>Languages</h3>
                         <p id="profile-language-display">None selected</p>
                         <div id="profile-language-editor" hidden>
-                          <label for="profile-language">Spoken language</label>
-                          <select id="profile-language"><option value="">None selected</option><option>English</option><option>Hindi</option><option>Marathi</option><option>Bengali</option><option>Tamil</option><option>Telugu</option><option>Spanish</option><option>French</option><option>German</option><option>Arabic</option><option>Japanese</option><option>Korean</option><option>Portuguese</option><option>Chinese</option><option>Other</option></select>
+                          <label for="profile-language">Add a spoken language</label>
+                          <div id="profile-language-chips" class="profile-language-chips" aria-label="Selected languages"></div>
+                          <div class="profile-input-row">
+                          <select id="profile-language"><option value="">Choose a language</option><option>English</option><option>Hindi</option><option>Marathi</option><option>Bengali</option><option>Tamil</option><option>Telugu</option><option>Spanish</option><option>French</option><option>German</option><option>Arabic</option><option>Japanese</option><option>Korean</option><option>Portuguese</option><option>Chinese</option><option>Other</option></select><button id="profile-language-add" type="button">Add</button></div>
                         </div>
                       </section>
                       <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span>No camera captures yet</span></button>
@@ -139,6 +146,58 @@
                 <button id="profile-back" type="button">‹ Back to profile</button>
                 <h3 id="profile-detail-title"></h3>
                 <p id="profile-detail-message"></p>
+                <div id="profile-detail-stats" class="profile-detail-grid" hidden>
+                  <section class="profile-card"><h3>Overview</h3><dl><dt>Playtime</dt><dd>—</dd><dt>Games played</dt><dd>—</dd></dl></section>
+                  <section class="profile-card"><h3>Building</h3><dl><dt>Blocks placed</dt><dd>—</dd><dt>Blocks broken</dt><dd>—</dd></dl></section>
+                  <section class="profile-card"><h3>Exploration</h3><dl><dt>Distance travelled</dt><dd>—</dd><dt>Worlds visited</dt><dd>—</dd></dl></section>
+                  <section class="profile-card"><h3>Progress</h3><dl><dt>Achievements earned</dt><dd>—</dd><dt>Trophies and medals</dt><dd>—</dd></dl></section>
+                </div>
+                <div id="profile-detail-collection" class="profile-collection-empty" hidden>
+                  <nav id="profile-collection-filters" class="profile-detail-tabs" aria-label="Collection filter" hidden>
+                    <button id="profile-collection-all" type="button" aria-pressed="true">All</button>
+                    <button id="profile-collection-earned" type="button" aria-pressed="false">Unlocked</button>
+                    <button id="profile-collection-locked" type="button" aria-pressed="false">Locked</button>
+                  </nav>
+                  <div class="profile-empty-state"><h4 id="profile-collection-empty-title"></h4><p id="profile-collection-empty-text"></p></div>
+                </div>
+                <div id="profile-detail-gallery" hidden>
+                  <nav class="profile-detail-tabs" aria-label="Camera media filter">
+                    <button id="profile-gallery-all" type="button" aria-pressed="true">All</button>
+                    <button id="profile-gallery-screenshot" type="button" aria-pressed="false">Screenshots</button>
+                    <button id="profile-gallery-video" type="button" aria-pressed="false">Videos</button>
+                  </nav>
+                  <div id="profile-gallery-list" class="profile-gallery-list"></div>
+                  <p id="profile-gallery-empty" class="profile-empty-state">No camera captures yet.</p>
+                  <section id="profile-capture-preview" class="profile-card" hidden aria-label="Capture preview">
+                    <h3 id="profile-capture-title">Capture preview</h3>
+                    <img id="profile-capture-image" alt="In-game screenshot" hidden />
+                    <video id="profile-capture-video" controls playsinline preload="metadata" hidden></video>
+                    <button id="profile-capture-close" type="button">Close preview</button>
+                  </section>
+                </div>
+                <div id="profile-detail-game-day" class="profile-detail-grid" hidden>
+                  <section class="profile-card"><h3>First played</h3><p>Not recorded yet.</p></section>
+                  <section class="profile-card"><h3>Next Game Day</h3><p>Available after the first play date is recorded.</p></section>
+                  <section class="profile-card"><h3>Anniversary rewards</h3><p>Not available yet.</p></section>
+                </div>
+                <div id="profile-detail-mail" hidden>
+                  <nav class="profile-detail-tabs" aria-label="Mailbox">
+                    <button id="profile-mail-inbox" type="button" aria-pressed="true">Inbox</button>
+                    <button id="profile-mail-sent" type="button" aria-pressed="false">Sent</button>
+                    <button type="button" disabled>Compose</button>
+                  </nav>
+                  <div class="profile-empty-state"><h4 id="profile-mail-title">Inbox</h4><p>No mailbox assigned yet.</p></div>
+                </div>
+                <div id="profile-detail-social" class="profile-social-editor" hidden>
+                  <a id="profile-social-visit" target="_blank" rel="noopener noreferrer" hidden>Open profile ↗</a>
+                  <label for="profile-social-url">Profile URL</label>
+                  <input id="profile-social-url" type="url" maxlength="512" placeholder="https://…" autocomplete="off" spellcheck="false" />
+                  <div class="profile-edit-actions">
+                    <button id="profile-social-remove" type="button">Remove link</button>
+                    <button id="profile-social-save" type="button">Save link</button>
+                  </div>
+                  <p id="profile-social-feedback" role="status"></p>
+                </div>
               </section>
               <p id="profile-status" role="status"></p>
             </div>

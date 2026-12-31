@@ -93,12 +93,36 @@ External picture selection is no longer offered in the profile UI; previously
 stored local avatars are preserved. Status publishing is reserved for a
 future in-game camera. No sample player statistics, badges, account UID,
 mail address, or presence are fabricated. The UID copy button stays disabled
-until a UID exists. Multi-language selection, globally unique usernames,
-detailed secondary screens, and persistent online identity remain future work.
+until a UID exists.
+
+### Profile interface — Medium
+
+The profile editor now validates usernames (3–15 ASCII letters, digits or
+underscores), shows a 400-character About Me counter, supports multiple spoken
+languages, and saves the player's Online, Idle or Do not disturb preference
+locally. Live presence remains unavailable. Existing version-1 records
+migrate to version 2 when saved, including the previous single language; old
+display names remain readable until edited. Username uniqueness and permanent
+UID assignment still require an online account service.
+
+Each secondary screen has its own layout: stats categories with unavailable
+values, achievements with All/Unlocked/Locked filters, trophy and medal empty
+states, camera gallery with screenshot/video filters and native media preview,
+Game Day details, and Blockxymail Inbox/Sent navigation. Camera media previews
+accept a future in-game camera provider through `MenuOptions.getProfileCaptures`;
+the present game does not supply captures. No device upload control is exposed.
+Capture object URLs are released when changing views or closing the profile.
+
+YouTube, Reddit, Instagram, Snapchat and Discord links can be added, edited,
+opened in a separate tab, and removed. Links are local HTTPS profile URLs
+restricted to the selected platform, not authenticated social accounts.
+All editable preferences persist locally and cancel discards unsaved edits.
+Real gameplay records, achievement awards, live presence, mailbox delivery,
+first-play dates, camera capture/publishing and Blockxpoints remain unconnected.
 
 ### Medium interface
 
-- The profile circle opens the full profile overview described below. The
+- The profile circle opens the full profile overview described above. The
   browser-local profile and saved-world count are preserved. Saving commits
   the draft; closing discards unapplied edits.
 - Friends opens a separate panel with disabled request controls and explicit

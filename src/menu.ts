@@ -1,13 +1,16 @@
 import "./menu.css";
 import "./profile.css";
 import {MenuState,readMenuMemory,saveMenuMemory,type MenuSection} from "./menu-state";
-import {emptyProfile, readProfile, validateProfile, writeProfile, type SavedWorldList} from "./menu-data";
+import {type SavedWorldList} from "./menu-data";
+import {mountProfilePanel} from "./profile-panel";
+import {type ProfileCapture} from "./profile-model";
 
 type MenuOptions = {
   openSettings: () => void;
   online?: boolean;
   profileStorage?: Pick<Storage, "getItem" | "setItem">;
   savedWorlds?: () => Promise<SavedWorldList>;
+  getProfileCaptures?: () => readonly ProfileCapture[];
 };
 
 export const GAME_SLOT_COUNT = 18;
@@ -28,66 +31,21 @@ export function mountMenu(options: MenuOptions) {
   const seed = element<HTMLInputElement>("#world-seed");
   const savedSelect = element<HTMLSelectElement>("#saved-world-select"), savedStatus = element("#saved-world-status");
   const playButton = element<HTMLButtonElement>("#play-button");
-  const profileName = element<HTMLInputElement>("#profile-name"), avatar = element<HTMLImageElement>("#avatar-image");
-  const profileBio = element<HTMLTextAreaElement>("#profile-bio"), profileLanguage = element<HTMLSelectElement>("#profile-language");
-  const profileStatus = element("#profile-status"), profileCount = element("#profile-world-count");
-  const profileOverview = element("#profile-overview"), profileDetail = element("#profile-detail-view");
-  const profileEdit = element<HTMLButtonElement>("#profile-edit");
-  let detailOpener: HTMLButtonElement | undefined;
-  let editing = false;
+  const profileCount = element("#profile-world-count");
   let selected: HTMLButtonElement | undefined;
   const state = new MenuState();
+  const profile = mountProfilePanel({storage: options.profileStorage,
+    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures});
   let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
   let opener:HTMLElement|undefined;
   function persistMemory(){if(options.profileStorage)saveMenuMemory(options.profileStorage,memory);}
-  let profile = options.profileStorage ? readProfile(options.profileStorage) : {...emptyProfile};
 
   function clearError() { error.textContent = ""; error.hidden = true; }
   function showMenuStatus(description: string) { menuStatus.textContent = description; menuStatus.hidden = !description; }
-  function picture(img: HTMLImageElement, value: string) {
-    img.hidden = !value;
-    if (value) img.src = value; else img.removeAttribute("src");
-  }
-  avatar.addEventListener("error", () => { avatar.hidden = true; });
-  picture(avatar, profile.avatar);
-
-  function renderProfile() {
-    element("#profile-display-name").textContent = profile.name || "Choose a username";
-    element("#profile-bio-display").textContent = profile.bio || "No bio yet.";
-    element("#profile-language-display").textContent = profile.language || "None selected";
-    profileName.value = profile.name;
-    profileBio.value = profile.bio ?? "";
-    profileLanguage.value = profile.language ?? "";
-  }
-  function setEditing(value: boolean) {
-    editing = value;
-    for (const id of ["profile-name-editor", "profile-bio-editor", "profile-language-editor", "profile-edit-actions"])
-      element("#" + id).hidden = !value;
-    profileEdit.hidden = value;
-    element("#profile-bio-display").hidden = value;
-    element("#profile-language-display").hidden = value;
-    if (!value) renderProfile();
-  }
-  function showProfileOverview() {
-    profileOverview.hidden = false;
-    profileDetail.hidden = true;
-  }
-  function showProfileDetail(button: HTMLButtonElement, heading: string, description: string) {
-    if (state.screen !== "profile" || !dialog.open) return;
-    if (editing) {
-      profileStatus.textContent = "Save or cancel your edits first.";
-      return;
-    }
-    detailOpener = button;
-    profileOverview.hidden = true;
-    profileDetail.hidden = false;
-    element("#profile-detail-title").textContent = heading;
-    element("#profile-detail-message").textContent = description;
-    element("#profile-back").focus?.();
-  }
   function open(name: string, description: string, section: MenuSection = "message") {
     if (!dialog.open && typeof document.querySelectorAll === "function" && document.querySelectorAll("dialog[open]").length) return false;
     if (!state.open(section)) return false;
+    if (section !== "profile") profile.close();
     if(!dialog.open)opener=document.activeElement as HTMLElement|undefined;
     dialog.setAttribute("data-section", section);
     if (section !== "play") { selected?.classList.remove("selected"); selected = undefined; }
@@ -172,52 +130,8 @@ export function mountMenu(options: MenuOptions) {
   element("#profile-button").addEventListener("click", () => {
     if(!open("Profile", "Your profile is stored on this browser only.", "profile"))return;
     opener=element("#profile-button");
-    showProfileOverview();
-    setEditing(false);
-    profileStatus.textContent = "";
+    profile.open();
     void refreshWorlds("profile");
-  });
-  profileEdit.addEventListener("click", () => {
-    renderProfile();
-    profileStatus.textContent = "";
-    setEditing(true);
-    profileName.focus?.();
-  });
-  element("#profile-cancel").addEventListener("click", () => {
-    setEditing(false);
-    profileStatus.textContent = "";
-    profileEdit.focus?.();
-  });
-  element("#profile-save").addEventListener("click", () => {
-    const next = validateProfile({...profile, name: profileName.value, bio: profileBio.value, language: profileLanguage.value});
-    if (!options.profileStorage || !writeProfile(options.profileStorage, next)) {
-      profileStatus.textContent = "Could not save profile. Check browser storage.";
-      return;
-    }
-    profile = next;
-    setEditing(false);
-    picture(avatar, profile.avatar);
-    profileStatus.textContent = "Profile saved.";
-    profileEdit.focus?.();
-  });
-  const profileSections = [
-    ["achievements", "Achievements", "No achievements yet."],
-    ["trophies", "Trophies", "No trophies yet."],
-    ["medals", "Medals", "No medals yet."],
-    ["stats", "Stats", "Gameplay stats will be available when game modes are connected."],
-    ["status-card", "Status", "No camera captures yet. Status publishing will use the in-game camera only."],
-    ["mail", "Blockxymail", "No mailbox assigned yet."],
-    ["game-day", "Game Day", "Your first play anniversary has not been recorded yet."],
-    ...["YouTube", "Reddit", "Instagram", "Snapchat", "Discord"].map(name => [name.toLowerCase(), name, "No account linked yet."]),
-  ];
-  for (const [id, heading, description] of profileSections) {
-    const button = element<HTMLButtonElement>("#profile-" + id);
-    button.addEventListener("click", () => showProfileDetail(button, heading, description));
-  }
-  element("#profile-back").addEventListener("click", () => {
-    showProfileOverview();
-    detailOpener?.focus?.();
-    detailOpener = undefined;
   });
   element("#friends-button").addEventListener("click", () => {if(open("Friends", "Friend requests and online status are unavailable until the friends service exists.", "friends"))opener=element("#friends-button");});
   element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); options.openSettings(); });
@@ -233,7 +147,7 @@ export function mountMenu(options: MenuOptions) {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    state.close(); editing = false; detailOpener = undefined; selected?.classList.remove("selected"); selected = undefined; clearError();
+    state.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
     if(state.screen==="home"&&opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
     opener=undefined;
   });
