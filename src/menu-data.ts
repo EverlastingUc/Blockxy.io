@@ -3,7 +3,8 @@ import { normalizeSeed } from "./world/generation";
 export const PROFILE_KEY = "blockxy.profile.v1";
 export const WORLD_KEY_PREFIX = "blockxy.world.v3:";
 export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
-export type LocalProfile = { name: string; avatar: string };
+export type LocalProfile = { name: string; avatar: string; bio?: string; language?: string };
+export const PROFILE_LANGUAGES = ["English", "Hindi", "Marathi", "Bengali", "Tamil", "Telugu", "Spanish", "French", "German", "Arabic", "Japanese", "Korean", "Portuguese", "Chinese", "Other"] as const;
 export const emptyProfile: LocalProfile = { name: "", avatar: "" };
 const avatarPattern = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 
@@ -14,7 +15,9 @@ export function validateProfile(value: unknown): LocalProfile {
     ? Array.from(Array.from(p.name).filter(c => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join("").trim()).slice(0, 32).join("")
     : "";
   const avatar = typeof p.avatar === "string" && p.avatar.length <= 100_000 && avatarPattern.test(p.avatar) ? p.avatar : "";
-  return {name, avatar};
+  const bio = typeof p.bio === "string" ? Array.from(p.bio.trim()).slice(0, 400).join("") : "";
+  const language = PROFILE_LANGUAGES.find(item => item === p.language);
+  return {name, avatar, ...(bio ? {bio} : {}), ...(language ? {language} : {})};
 }
 
 export function readProfile(storage: Pick<Storage, "getItem">): LocalProfile {

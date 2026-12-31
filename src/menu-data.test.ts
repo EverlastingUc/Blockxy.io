@@ -17,6 +17,10 @@ describe("local profile and saved worlds", () => {
     expect(readProfile({getItem:()=>JSON.stringify({version:5,profile:{name:"wrong"}})})).toEqual(emptyProfile);
     expect(writeProfile({setItem:()=>{throw Error();}},emptyProfile)).toBe(false);
   });
+  it("retains optional local bio and language without altering legacy records", () => {
+    expect(validateProfile({name:"Ever",bio:"  A\nB  ",language:"Hindi"})).toEqual({name:"Ever",avatar:"",bio:"A\nB",language:"Hindi"});
+    expect(validateProfile({bio:"x".repeat(450), language:"unknown"})).toEqual({name:"",avatar:"",bio:"x".repeat(400)});
+  });
   it("rejects disallowed types and oversized avatar files before decoding", async () => {
     await expect(decodeAvatar({type:"image/svg+xml",size:10} as File)).rejects.toThrow("PNG");
     await expect(decodeAvatar({type:"image/png",size:3e6} as File)).rejects.toThrow("2 MiB");

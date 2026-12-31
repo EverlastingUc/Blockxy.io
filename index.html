@@ -62,19 +62,85 @@
               <button id="play-button" type="button">Play world <span>→</span></button>
             </div>
             <div id="profile-options" hidden>
-              <div class="profile-preview">
-                <div class="profile-avatar-preview"><span id="profile-avatar-fallback" aria-hidden="true">—</span><img id="profile-avatar-preview" alt="Selected profile picture" hidden /></div>
-                <div class="profile-photo-controls">
-                  <label for="profile-photo">Profile picture</label>
-                  <input id="profile-photo" type="file" accept="image/png,image/jpeg,image/webp" />
-                  <button id="profile-photo-remove" type="button">Remove picture</button>
+              <div id="profile-overview" class="profile-frame">
+                <section class="profile-character" aria-label="Reserved character preview">
+                  <h3>Character preview</h3>
+                </section>
+                <div class="profile-details">
+                  <div class="profile-card profile-identity">
+                    <div class="profile-name-row">
+                      <div id="profile-display-name">Choose a username</div>
+                      <span id="profile-badges" aria-label="Player badges" hidden></span>
+                    </div>
+                    <span class="profile-presence"><span aria-hidden="true"></span>Presence unavailable</span>
+                    <button id="profile-edit" type="button">Edit</button>
+                  </div>
+                  <div id="profile-name-editor" class="profile-card" hidden>
+                    <label for="profile-name">Username</label>
+                    <input id="profile-name" type="text" maxlength="32" autocomplete="off" placeholder="Enter a local username" />
+                  </div>
+                  <div class="profile-card profile-uid">
+                    <span>UID <strong id="profile-uid">Not assigned yet</strong></span>
+                    <button id="profile-copy-uid" type="button" disabled>Copy</button>
+                  </div>
+                  <nav class="profile-collection" aria-label="Player collections">
+                    <button id="profile-achievements" type="button">Achievements <span aria-hidden="true">›</span></button>
+                    <button id="profile-trophies" type="button">Trophies <span aria-hidden="true">›</span></button>
+                    <button id="profile-medals" type="button">Medals <span aria-hidden="true">›</span></button>
+                  </nav>
+                  <div class="profile-columns">
+                    <div class="profile-column profile-primary">
+                      <section class="profile-card profile-about">
+                        <h3>About me</h3>
+                        <p id="profile-bio-display">No bio yet.</p>
+                        <div id="profile-bio-editor" hidden>
+                          <label for="profile-bio">About me</label>
+                          <textarea id="profile-bio" maxlength="400" rows="4" placeholder="Tell players about yourself"></textarea>
+                        </div>
+                      </section>
+                      <section class="profile-card profile-stats">
+                        <h3>Stats</h3>
+                        <p>No gameplay stats yet.</p>
+                        <button id="profile-stats" type="button">View detailed stats <span aria-hidden="true">›</span></button>
+                      </section>
+                      <button class="profile-card profile-game-day" id="profile-game-day" type="button"><strong>Game Day</strong><span>Not recorded yet</span><span aria-hidden="true">›</span></button>
+                    </div>
+                    <div class="profile-column profile-secondary">
+                      <section class="profile-card">
+                        <h3>Languages</h3>
+                        <p id="profile-language-display">None selected</p>
+                        <div id="profile-language-editor" hidden>
+                          <label for="profile-language">Spoken language</label>
+                          <select id="profile-language"><option value="">None selected</option><option>English</option><option>Hindi</option><option>Marathi</option><option>Bengali</option><option>Tamil</option><option>Telugu</option><option>Spanish</option><option>French</option><option>German</option><option>Arabic</option><option>Japanese</option><option>Korean</option><option>Portuguese</option><option>Chinese</option><option>Other</option></select>
+                        </div>
+                      </section>
+                      <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span>No camera captures yet</span></button>
+                      <button id="profile-mail" class="profile-card profile-link-card" type="button"><strong>Blockxymail</strong><span>No mailbox assigned</span></button>
+                      <section class="profile-card profile-social">
+                        <h3>Social links</h3>
+                        <div class="profile-social-list" aria-label="Supported social platforms">
+                          <button id="profile-youtube" type="button">YouTube</button>
+                          <button id="profile-reddit" type="button">Reddit</button>
+                          <button id="profile-instagram" type="button">Instagram</button>
+                          <button id="profile-snapchat" type="button">Snapchat</button>
+                          <button id="profile-discord" type="button">Discord</button>
+                        </div>
+                      </section>
+                    </div>
+                  </div>
+                  <div id="profile-edit-actions" class="profile-edit-actions" hidden>
+                    <button id="profile-cancel" type="button">Cancel</button>
+                    <button id="profile-save" type="button">Save profile</button>
+                  </div>
+                  <p id="profile-world-count" role="status"></p>
                 </div>
               </div>
-              <label for="profile-name">Display name</label>
-              <input id="profile-name" type="text" maxlength="32" autocomplete="off" placeholder="Enter a display name" />
-              <p id="profile-world-count" role="status"></p>
+              <section id="profile-detail-view" class="profile-card profile-detail-view" hidden aria-labelledby="profile-detail-title">
+                <button id="profile-back" type="button">‹ Back to profile</button>
+                <h3 id="profile-detail-title"></h3>
+                <p id="profile-detail-message"></p>
+              </section>
               <p id="profile-status" role="status"></p>
-              <button id="profile-save" type="button">Save profile</button>
             </div>
             <div id="friends-options" hidden>
               <label for="friend-request">Player ID</label>

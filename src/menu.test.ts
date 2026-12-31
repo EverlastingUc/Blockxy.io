@@ -116,6 +116,39 @@ describe("main menu foundation", () => {
     expect(get("#profile-options").hidden).toBe(true);
     expect(get("#dialog-message").textContent).toContain("unavailable");
   });
+  it("edits and cancels profile details and opens honest collection previews", () => {
+    const {get, storage} = harness();
+    get("#profile-button").click();
+    expect(get("#profile-display-name").textContent).toBe("Choose a username");
+    expect(get("#profile-edit-actions").hidden).toBe(true);
+    get("#profile-edit").click();
+    expect(get("#profile-bio-editor").hidden).toBe(false);
+    get("#profile-name").value = "Ever";
+    get("#profile-bio").value = "Building worlds";
+    get("#profile-language").value = "Hindi";
+    get("#profile-save").click();
+    expect(JSON.parse(storage.get(PROFILE_KEY)!).profile).toMatchObject({name:"Ever",bio:"Building worlds",language:"Hindi"});
+    expect(get("#profile-bio-display").textContent).toBe("Building worlds");
+    expect(get("#profile-language-display").textContent).toBe("Hindi");
+    get("#profile-edit").click();
+    get("#profile-bio").value = "Discard me";
+    get("#profile-stats").click();
+    expect(get("#profile-detail-view").hidden).toBe(true);
+    get("#profile-cancel").click();
+    expect(get("#profile-bio").value).toBe("Building worlds");
+    for (const [id, heading] of [["achievements","Achievements"],["trophies","Trophies"],["medals","Medals"],["stats","Stats"],["status-card","Status"],["mail","Blockxymail"],["game-day","Game Day"],["reddit","Reddit"]]) {
+      get("#profile-"+id).click();
+      expect(get("#profile-overview").hidden).toBe(true);
+      expect(get("#profile-detail-view").hidden).toBe(false);
+      expect(get("#profile-detail-title").textContent).toBe(heading);
+      get("#profile-back").click();
+      expect(get("#profile-overview").hidden).toBe(false);
+    }
+    get("#dialog-close").click();
+    get("#profile-button").click();
+    expect(get("#profile-bio-display").textContent).toBe("Building worlds");
+    expect(get("#profile-detail-view").hidden).toBe(true);
+  });
   it("does not apply results to a closed or switched dialog", async () => {
     let resolve!: (v: SavedWorldList)=>void;
     const pending = new Promise<SavedWorldList>(r=>resolve=r);

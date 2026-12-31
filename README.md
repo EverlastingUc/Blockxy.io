@@ -80,12 +80,27 @@ Keyboard focus and reduced-motion preferences are supported.
 Use **Esc** to pause and **Main menu** to return. Solo worlds are saved before
 returning. The local room session ends when returning to the menu.
 
+### Profile interface — Easy
+
+The approved profile layout uses original voxel landscape artwork, a large
+outer frame, an empty reserved character area, an identity header, and a
+larger About Me card with decorative trees. Achievements, trophies, medals,
+stats, status, Game Day, Blockxymail, and five social platforms open basic
+availability views with a back button. The layout adapts to smaller screens.
+The username, bio, and one spoken language can be edited, saved to local
+browser storage, or cancelled. Legacy local profile records remain readable.
+External picture selection is no longer offered in the profile UI; previously
+stored local avatars are preserved. Status publishing is reserved for a
+future in-game camera. No sample player statistics, badges, account UID,
+mail address, or presence are fabricated. The UID copy button stays disabled
+until a UID exists. Multi-language selection, globally unique usernames,
+detailed secondary screens, and persistent online identity remain future work.
+
 ### Medium interface
 
-- The profile circle opens a local profile editor, with a saved display name,
-  optional PNG/JPEG/WebP picture (up to 2 MiB, cropped/re-encoded to 128 pixels),
-  and a count of saved world entries. Saving commits the draft; closing discards
-  unapplied edits. No public profile, playtime, or online identity is invented.
+- The profile circle opens the full profile overview described below. The
+  browser-local profile and saved-world count are preserved. Saving commits
+  the draft; closing discards unapplied edits.
 - Friends opens a separate panel with disabled request controls and explicit
   service availability for incoming/outgoing requests. The rail stays empty.
 - World setup enumerates seed keys from local backups and IndexedDB checkpoints
