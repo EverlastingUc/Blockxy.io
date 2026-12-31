@@ -2,6 +2,8 @@ import {afterEach, describe, expect, it, vi} from "vitest";
 import {GAME_SLOT_COUNT, menuSlots, mountMenu} from "./menu";
 import {PROFILE_KEY, type SavedWorldList} from "./menu-data";
 import {type ProfileCapture} from "./profile-model";
+import {type CaptureLibrary} from "./profile-captures";
+import {FIRST_PLAY_KEY} from "./profile-game-day";
 
 // Minimal DOM contract double tests event wiring without a browser or GPU.
 class MenuElement {
@@ -31,7 +33,7 @@ class MenuElement {
   close() { this.open = false; this.dispatch("close"); }
 }
 
-function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = async () => ({entries: [{seed:"alpha",local:true,checkpoint:false}],partial:false}), captures: readonly ProfileCapture[] = [], storage = new Map<string,string>()) {
+function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = async () => ({entries: [{seed:"alpha",local:true,checkpoint:false}],partial:false}), captures: readonly ProfileCapture[] = [], storage = new Map<string,string>(), captureLibrary?:CaptureLibrary) {
   const elements = new Map<string, MenuElement>();
   const get = (selector: string) => {
     if (!elements.has(selector)) elements.set(selector, new MenuElement());
@@ -40,7 +42,7 @@ function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = as
   vi.stubGlobal("document", {querySelector: get, createElement: () => new MenuElement()});
   const openSettings = vi.fn();
   const profileStorage = {getItem: (key:string) => storage.get(key)??null, setItem: (key:string,value:string) => {storage.set(key,value);}};
-  const menu = mountMenu({openSettings, online, savedWorlds, profileStorage, getProfileCaptures: () => captures});
+  const menu = mountMenu({openSettings, online, savedWorlds, profileStorage, getProfileCaptures: () => captures,captureLibrary});
   return {get, menu, openSettings, storage, tiles: get("#game-grid").children};
 }
 
@@ -248,6 +250,65 @@ describe("main menu foundation", () => {
       expect(revoke).toHaveBeenCalledTimes(2);
       expect(create).toHaveBeenCalledTimes(2);
     } finally { create.mockRestore(); revoke.mockRestore(); }
+  });
+  it("records Game Day only when the world launch succeeds", () => {
+    const {get,storage,tiles,menu}=harness();
+    get("#profile-button").click();
+    expect(get("#profile-first-play").textContent).toBe("Not recorded yet.");
+    get("#dialog-close").click();
+    tiles[0].click();
+    expect(storage.has(FIRST_PLAY_KEY)).toBe(false);
+    menu.closeWorldSetup();
+    expect(storage.has(FIRST_PLAY_KEY)).toBe(false);
+    menu.enteredWorld("alpha");
+    expect(storage.get(FIRST_PLAY_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const reloaded=harness(false,undefined,[],storage).get;
+    reloaded("#profile-button").click();
+    reloaded("#profile-game-day").click();
+    expect(reloaded("#profile-first-play").textContent).toBe(storage.get(FIRST_PLAY_KEY));
+    expect(reloaded("#profile-next-game-day").textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it("loads persistent captures, publishes local status, unpublishes and confirms deletion", async () => {
+    let records:ProfileCapture[]=[{id:"capture",kind:"screenshot",blob:new Blob(["image"],{type:"image/png"}),published:false}];
+    const library:CaptureLibrary={
+      list:async()=>records.map(item=>({...item})),
+      save:async()=>{throw Error("Not used");},
+      publish:async(id,published)=>{records=records.map(item=>item.id===id?{...item,published}:item);},
+      remove:async id=>{records=records.filter(item=>item.id!==id);},
+    };
+    const {get}=harness(false,undefined,[],new Map(),library);
+    get("#profile-button").click();get("#profile-status-card").click();
+    await vi.waitFor(()=>expect(get("#profile-gallery-list").children).toHaveLength(1));
+    get("#profile-gallery-list").children[0].click();
+    get("#profile-capture-publish").click();
+    await vi.waitFor(()=>expect(get("#profile-status-summary").textContent).toBe("1 local status"));
+    expect(get("#profile-status-thumb").hidden).toBe(false);
+    get("#profile-gallery-published").click();
+    expect(get("#profile-gallery-list").children).toHaveLength(1);
+    get("#profile-gallery-list").children[0].click();
+    expect(get("#profile-capture-publish").textContent).toBe("Unpublish local status");
+    get("#profile-capture-publish").click();
+    await vi.waitFor(()=>expect(get("#profile-gallery-list").children).toHaveLength(0));
+    get("#profile-gallery-all").click();
+    get("#profile-gallery-list").children[0].click();
+    get("#profile-capture-delete").click();
+    expect(records).toHaveLength(1);
+    expect(get("#profile-capture-delete").textContent).toBe("Confirm deletion");
+    get("#profile-capture-delete").click();
+    await vi.waitFor(()=>expect(get("#profile-status-summary").textContent).toBe("No camera captures yet"));
+    expect(records).toHaveLength(0);
+    expect(get("#profile-status-thumb").hidden).toBe(true);
+  });
+  it("ignores a camera gallery result after leaving the profile", async () => {
+    let resolve!:(items:ProfileCapture[])=>void;
+    const library:CaptureLibrary={list:()=>new Promise(r=>{resolve=r;}),save:async()=>{throw Error();},publish:async()=>{},remove:async()=>{}};
+    const {get}=harness(false,undefined,[],new Map(),library);
+    get("#profile-button").click();get("#profile-status-card").click();
+    get("#dialog-close").click();get("#friends-button").click();
+    resolve([{id:"late",kind:"video",blob:new Blob(["video"],{type:"video/webm"})}]);
+    await Promise.resolve();await Promise.resolve();
+    expect(get("#profile-gallery-list").children).toHaveLength(0);
+    expect(get("#dialog-title").textContent).toBe("Friends");
   });
   it("does not apply results to a closed or switched dialog", async () => {
     let resolve!: (v: SavedWorldList)=>void;

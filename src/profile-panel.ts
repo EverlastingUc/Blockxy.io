@@ -1,3 +1,5 @@
+import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile-captures";
+import {readFirstPlay,nextGameDay} from "./profile-game-day";
 import {emptyProfile, readProfile, validateProfile, writeProfile, type LocalProfile} from "./menu-data";
 import {
   BIO_LIMIT, PRESENCE_NAMES, SOCIAL_PLATFORMS, filterCaptures, normalizeLanguages, normalizeSocialLink,
@@ -7,8 +9,9 @@ import {
 type ProfilePanelOptions = {
   storage?: Pick<Storage, "getItem" | "setItem">;
   isActive: () => boolean;
-  /** Future in-game camera can supply its own captures. No device file picker. */
+  /** Optional read-only capture provider. The game uses its persistent camera library. */
   getCaptures?: () => readonly ProfileCapture[];
+  captureLibrary?: CaptureLibrary;
 };
 
 type DetailId = "achievements" | "trophies" | "medals" | "stats" | "status-card" | "mail" | "game-day";
@@ -42,6 +45,15 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   let activePlatform: SocialPlatform | undefined;
   let captureUrl: string | undefined;
   let captureOpener: HTMLButtonElement | undefined;
+  let previewCapture: ProfileCapture | undefined;
+  let galleryFilter: CaptureFilter = "all";
+  let galleryItems: readonly ProfileCapture[] = [];
+  let galleryLoading = false;
+  let galleryError = "";
+  let galleryGeneration = 0;
+  let mutationBusy = false;
+  let deleteConfirm = false;
+  let statusUrl: string | undefined;
 
   function renderAvatar() {
     avatar.hidden = !profile.avatar;
@@ -119,6 +131,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     element("profile-capture-preview").hidden = true;
     captureUrl = undefined;
     captureOpener = undefined;
+    previewCapture = undefined;
+    deleteConfirm = false;
   }
   function showOverview() {
     closePreview();
@@ -159,9 +173,53 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       ? "Achievement definitions and progress will appear once gameplay achievements are available."
       : "Earned rewards will be listed here when the reward system is available.";
   }
+  function renderGameDay() {
+    const first = options.storage ? readFirstPlay(options.storage) : undefined;
+    element("profile-first-play").textContent = first ?? "Not recorded yet.";
+    element("profile-next-game-day").textContent = first ? nextGameDay(first) ?? "Unavailable" : "Available after the first play date is recorded.";
+    element("profile-game-day-summary").textContent = first ? nextGameDay(first) ?? "Unavailable" : "Not recorded yet";
+  }
+  function releaseStatusPreview(){
+    const image=element<HTMLImageElement>("profile-status-thumb"),video=element<HTMLVideoElement>("profile-status-video");
+    image.hidden=video.hidden=true;
+    if(statusUrl){
+      video.pause?.();video.removeAttribute("src");video.load?.();image.removeAttribute("src");
+      URL.revokeObjectURL(statusUrl);statusUrl=undefined;
+    }
+  }
+  function renderStatusSummary() {
+    releaseStatusPreview();
+    const published=galleryItems.filter(item=>item.published);
+    const count = published.length;
+    if(count&&!galleryLoading&&!galleryError){
+      const latest=published[0];
+      statusUrl=URL.createObjectURL(latest.blob);
+      const media=latest.kind==="video"?element<HTMLVideoElement>("profile-status-video"):element<HTMLImageElement>("profile-status-thumb");
+      media.src=statusUrl;media.hidden=false;
+    }
+    element("profile-status-summary").textContent = galleryLoading ? "Checking camera gallery…" : galleryError ? "Camera gallery unavailable" :
+      count ? `${count} local status${count===1?"":"es"}` : galleryItems.length ? `${galleryItems.length} camera capture${galleryItems.length===1?"":"s"}` : "No camera captures yet";
+  }
+  async function refreshGallery() {
+    if(!options.captureLibrary)return;
+    const generation=++galleryGeneration;
+    galleryLoading=true;galleryError="";renderStatusSummary();
+    if(activeDetail==="status-card")renderGallery(galleryFilter);
+    try{
+      const items=await options.captureLibrary.list();
+      if(generation!==galleryGeneration||!options.isActive())return;
+      galleryItems=items;
+    }catch{
+      if(generation!==galleryGeneration||!options.isActive())return;
+      galleryItems=[];galleryError="Could not read camera gallery.";
+    }
+    if(generation!==galleryGeneration||!options.isActive())return;
+    galleryLoading=false;renderStatusSummary();
+    if(activeDetail==="status-card")renderGallery(galleryFilter);
+  }
   function showCapture(capture: ProfileCapture, button: HTMLButtonElement) {
     closePreview();
-    captureOpener = button;
+    captureOpener = button;previewCapture=capture;
     captureUrl = URL.createObjectURL(capture.blob);
     const isVideo = capture.kind === "video";
     const media = isVideo ? captureVideo : captureImage;
@@ -169,26 +227,62 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     media.hidden = false;
     element("profile-capture-title").textContent = isVideo ? "Video preview" : "Screenshot preview";
     element("profile-capture-preview").hidden = false;
+    const publish=element<HTMLButtonElement>("profile-capture-publish"),remove=element<HTMLButtonElement>("profile-capture-delete");
+    publish.hidden=remove.hidden=!options.captureLibrary;
+    publish.disabled=remove.disabled=mutationBusy;
+    publish.textContent=capture.published?"Unpublish local status":"Publish local status";
+    remove.textContent="Delete capture";
+    element("profile-capture-feedback").textContent=capture.published?"Published on this browser only.":"";
     element("profile-capture-close").focus?.();
   }
   function renderGallery(filter: CaptureFilter = "all") {
     if (activeDetail !== "status-card") return;
+    galleryFilter=filter;
     closePreview();
     element("profile-detail-gallery").hidden = false;
-    setPressed("profile-gallery-", ["all", "screenshot", "video"], filter);
+    setPressed("profile-gallery-", ["all", "screenshot", "video", "published"], filter);
     const list = element("profile-gallery-list");
     list.replaceChildren();
-    const captures = filterCaptures(options.getCaptures?.() ?? [], filter);
+    const all=options.captureLibrary ? galleryItems : options.getCaptures?.() ?? [];
+    const captures = filterCaptures(all, filter);
+    element("profile-gallery-usage").textContent=options.captureLibrary&&!galleryLoading&&!galleryError
+      ? `${all.length} / ${MAX_GALLERY_COUNT} captures · ${(all.reduce((sum,item)=>sum+item.blob.size,0)/1048576).toFixed(1)} / ${MAX_GALLERY_BYTES/1048576} MiB local storage` : "";
     const empty = element("profile-gallery-empty");
-    empty.hidden = captures.length > 0;
-    empty.textContent = filter === "screenshot" ? "No screenshots yet." : filter === "video" ? "No videos yet." : "No camera captures yet.";
+    empty.hidden = !galleryLoading&&!galleryError&&captures.length > 0;
+    empty.textContent = galleryLoading?"Loading camera gallery…":galleryError||(
+      filter === "screenshot" ? "No screenshots yet." : filter === "video" ? "No videos yet." : filter==="published"?"No local statuses yet.":"No camera captures yet.");
+    if(galleryLoading||galleryError)return;
     for (const capture of captures) {
       const button = document.createElement("button");
       button.type = "button";
       const date = capture.capturedAt === undefined ? "" : " · " + new Date(capture.capturedAt).toLocaleString();
-      button.textContent = (capture.kind === "video" ? "Video" : "Screenshot") + date;
+      button.textContent = (capture.kind === "video" ? "Video" : "Screenshot") + date + (capture.published?" · Local status":"");
       button.addEventListener("click", () => { if (activeDetail === "status-card" && options.isActive()) showCapture(capture, button); });
       list.append(button);
+    }
+  }
+  async function mutateCapture(remove=false){
+    const library=options.captureLibrary,item=previewCapture;
+    if(!library||!item||mutationBusy||!options.isActive()||activeDetail!=="status-card")return;
+    if(remove&&!deleteConfirm){
+      deleteConfirm=true;element("profile-capture-delete").textContent="Confirm deletion";
+      element("profile-capture-feedback").textContent="Delete this capture and its local status? Click Confirm deletion to proceed.";
+      return;
+    }
+    mutationBusy=true;
+    const generation=galleryGeneration;
+    for(const id of ["profile-capture-publish","profile-capture-delete"])element<HTMLButtonElement>(id).disabled=true;
+    try{
+      if(remove)await library.remove(item.id);
+      else await library.publish(item.id,!item.published);
+      if(generation!==galleryGeneration||!options.isActive())return;
+      element("profile-gallery-feedback").textContent=remove?"Capture deleted.":item.published?"Local status unpublished.":"Status published on this browser only.";
+      await refreshGallery();
+    }catch(error){
+      if(generation===galleryGeneration&&options.isActive())element("profile-gallery-feedback").textContent=error instanceof Error?error.message:"Could not update capture.";
+    }finally{
+      mutationBusy=false;
+      if(options.isActive())for(const id of ["profile-capture-publish","profile-capture-delete"])element<HTMLButtonElement>(id).disabled=false;
     }
   }
   function renderMail(tab: "inbox" | "sent" = "inbox") {
@@ -273,7 +367,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     button.addEventListener("click", () => {
       if (!openDetail(button, id, heading, description)) return;
       if (id === "stats" || id === "game-day") element("profile-detail-" + id).hidden = false;
-      else if (id === "status-card") renderGallery();
+      else if (id === "status-card") {element("profile-gallery-feedback").textContent="";renderGallery();if(!galleryLoading)void refreshGallery();}
       else if (id === "mail") renderMail();
       else renderCollection();
     });
@@ -288,10 +382,12 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     });
   }
   for (const filter of ["all", "earned", "locked"]) element("profile-collection-" + filter).addEventListener("click", () => renderCollection(filter));
-  for (const filter of ["all", "screenshot", "video"] as const) element("profile-gallery-" + filter).addEventListener("click", () => renderGallery(filter));
+  for (const filter of ["all", "screenshot", "video", "published"] as const) element("profile-gallery-" + filter).addEventListener("click", () => renderGallery(filter));
   for (const tab of ["inbox", "sent"] as const) element("profile-mail-" + tab).addEventListener("click", () => renderMail(tab));
   element("profile-social-save").addEventListener("click", () => saveSocial());
   element("profile-social-remove").addEventListener("click", () => saveSocial(true));
+  element("profile-capture-publish").addEventListener("click",()=>void mutateCapture());
+  element("profile-capture-delete").addEventListener("click",()=>void mutateCapture(true));
   element("profile-capture-close").addEventListener("click", () => {
     const opener = captureOpener;
     closePreview();
@@ -310,10 +406,14 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       showOverview();
       setEditing(false);
       renderAvatar();
+      renderGameDay();
+      galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
+      void refreshGallery();
       report("");
     },
     close() {
       editing = false;
+      galleryGeneration++;galleryLoading=false;releaseStatusPreview();
       detailOpener = undefined;
       showOverview();
     },

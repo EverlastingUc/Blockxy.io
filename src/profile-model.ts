@@ -64,9 +64,9 @@ export function normalizeSocialLinks(value: unknown): SocialLinks {
 }
 
 export type CaptureKind = "screenshot" | "video";
-export type ProfileCapture = { id: string; kind: CaptureKind; blob: Blob; capturedAt?: number };
-export type CaptureFilter = "all" | CaptureKind;
+export type ProfileCapture = { id: string; kind: CaptureKind; blob: Blob; capturedAt?: number; published?: boolean };
+export type CaptureFilter = "all" | "published" | CaptureKind;
 
 export function filterCaptures(captures: readonly ProfileCapture[], filter: CaptureFilter): ProfileCapture[] {
-  return captures.filter(capture => filter === "all" || capture.kind === filter);
+  return captures.filter(capture => filter === "all" || (filter === "published" ? capture.published === true : capture.kind === filter));
 }

@@ -67,3 +67,8 @@ h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.06em;margin:0}
 .touch-pad{pointer-events:auto;position:absolute;bottom:82px;left:8px;right:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;touch-action:none}
 .touch-pad button{background:#132333cd;color:white;min-width:42px;min-height:42px;border:1px solid #ffffff65;border-radius:8px;touch-action:none}
 @media(pointer:coarse){.help,.controls-note,.top-hint{display:none}.overlay{overflow:auto;justify-content:safe center}.overlay h1{font-size:46px}.overlay p{margin:10px 0}.seed-controls{margin:6px auto}#topbar{height:32px}}
+.game-camera-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:12px; }
+.game-camera-controls button { background:#daeefe; color:#163e60; border:1px solid #a7cbe1; padding:10px 14px; min-height:44px; border-radius:7px; }
+.game-camera-controls button:disabled { opacity:.6; cursor:default; }
+#game-camera-info { max-width:440px; margin:8px 15px; font-size:12px; }
+#camera-recording-indicator { position:absolute; top:max(12px,env(safe-area-inset-top)); right:12px; color:#fff; background:#902b36e6; padding:7px 10px; font:600 12px system-ui,sans-serif; border-radius:6px; }

@@ -90,8 +90,8 @@ availability views with a back button. The layout adapts to smaller screens.
 The username, bio, and one spoken language can be edited, saved to local
 browser storage, or cancelled. Legacy local profile records remain readable.
 External picture selection is no longer offered in the profile UI; previously
-stored local avatars are preserved. Status publishing is reserved for a
-future in-game camera. No sample player statistics, badges, account UID,
+stored local avatars are preserved. Status publishing uses the in-game
+camera described in the Hard section. No sample player statistics, badges, account UID,
 mail address, or presence are fabricated. The UID copy button stays disabled
 until a UID exists.
 
@@ -109,16 +109,47 @@ Each secondary screen has its own layout: stats categories with unavailable
 values, achievements with All/Unlocked/Locked filters, trophy and medal empty
 states, camera gallery with screenshot/video filters and native media preview,
 Game Day details, and Blockxymail Inbox/Sent navigation. Camera media previews
-accept a future in-game camera provider through `MenuOptions.getProfileCaptures`;
-the present game does not supply captures. No device upload control is exposed.
+accept an optional read-only camera provider through `MenuOptions.getProfileCaptures`
+or the persistent camera library. No device upload control is exposed.
 Capture object URLs are released when changing views or closing the profile.
 
 YouTube, Reddit, Instagram, Snapchat and Discord links can be added, edited,
 opened in a separate tab, and removed. Links are local HTTPS profile URLs
 restricted to the selected platform, not authenticated social accounts.
 All editable preferences persist locally and cancel discards unsaved edits.
-Real gameplay records, achievement awards, live presence, mailbox delivery,
-first-play dates, camera capture/publishing and Blockxpoints remain unconnected.
+Real gameplay records, achievement awards, live presence, mailbox delivery
+and Blockxpoints remain unconnected.
+
+### Profile interface — Hard
+
+- The pause menu includes **Take screenshot** and **Record video & resume**.
+  During play use Alt+Shift+S for a screenshot and Alt+Shift+R to start or
+  stop video recording. Captures copy the game-rendered canvas immediately
+  after a frame is drawn, excluding the HTML HUD and menus. No camera,
+  microphone, desktop capture, or device upload permission is requested.
+- Screenshots are PNG; supported browsers can record silent WebM or MP4
+  video at up to 1280 × 720, 24 fps and 30 seconds. Recording stops on pause,
+  hidden tabs, context loss or the duration limit. Returning to the main
+  menu waits for an active save to finish. Video controls are disabled in
+  browsers without the required recording APIs.
+- The browser's IndexedDB camera library persists captures, supports
+  screenshot/video/local-status filters, preview, local publication,
+  unpublication and confirmed deletion. Current local quota is 40 captures,
+  64 MiB total and 32 MiB per capture. Capture media and publication state
+  stay on this device; status likes, public distribution, points and purchased
+  storage require the account/backend service.
+- Game Day records the first successful world entry observed by this version
+  of the game using the browser’s local calendar date and shows the next annual anniversary. A February 29
+  anniversary falls on February 28 in non-leap years. Historical play dates
+  are not fabricated; friend notifications and yearly rewards are pending.
+- A dedicated character portrait scene reuses the configured actual GLB,
+  entry/idle clips, lighting and ground shadow with the shared renderer. It is
+  loaded only when a real character asset is configured in `src/menu-character.ts`.
+  No dummy model is supplied, so the approved character area stays empty.
+- No modes, fake badges, simulated achievements, trophies, medals, stats,
+  real account UID, or mail deliveries are added. The remaining integration
+  needs actual game-mode records, character assets and authenticated player
+  services.
 
 ### Medium interface
 

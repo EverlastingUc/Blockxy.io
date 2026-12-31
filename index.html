@@ -108,7 +108,7 @@
                         <p>No gameplay stats yet.</p>
                         <button id="profile-stats" type="button">View detailed stats <span aria-hidden="true">›</span></button>
                       </section>
-                      <button class="profile-card profile-game-day" id="profile-game-day" type="button"><strong>Game Day</strong><span>Not recorded yet</span><span aria-hidden="true">›</span></button>
+                      <button class="profile-card profile-game-day" id="profile-game-day" type="button"><strong>Game Day</strong><span id="profile-game-day-summary">Not recorded yet</span><span aria-hidden="true">›</span></button>
                     </div>
                     <div class="profile-column profile-secondary">
                       <section class="profile-card">
@@ -121,7 +121,7 @@
                           <select id="profile-language"><option value="">Choose a language</option><option>English</option><option>Hindi</option><option>Marathi</option><option>Bengali</option><option>Tamil</option><option>Telugu</option><option>Spanish</option><option>French</option><option>German</option><option>Arabic</option><option>Japanese</option><option>Korean</option><option>Portuguese</option><option>Chinese</option><option>Other</option></select><button id="profile-language-add" type="button">Add</button></div>
                         </div>
                       </section>
-                      <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span>No camera captures yet</span></button>
+                      <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button>
                       <button id="profile-mail" class="profile-card profile-link-card" type="button"><strong>Blockxymail</strong><span>No mailbox assigned</span></button>
                       <section class="profile-card profile-social">
                         <h3>Social links</h3>
@@ -165,19 +165,27 @@
                     <button id="profile-gallery-all" type="button" aria-pressed="true">All</button>
                     <button id="profile-gallery-screenshot" type="button" aria-pressed="false">Screenshots</button>
                     <button id="profile-gallery-video" type="button" aria-pressed="false">Videos</button>
+                    <button id="profile-gallery-published" type="button" aria-pressed="false">Local statuses</button>
                   </nav>
+                  <p id="profile-gallery-usage"></p>
+                  <p id="profile-gallery-feedback" role="status"></p>
                   <div id="profile-gallery-list" class="profile-gallery-list"></div>
                   <p id="profile-gallery-empty" class="profile-empty-state">No camera captures yet.</p>
                   <section id="profile-capture-preview" class="profile-card" hidden aria-label="Capture preview">
                     <h3 id="profile-capture-title">Capture preview</h3>
                     <img id="profile-capture-image" alt="In-game screenshot" hidden />
                     <video id="profile-capture-video" controls playsinline preload="metadata" hidden></video>
-                    <button id="profile-capture-close" type="button">Close preview</button>
+                    <div class="profile-capture-actions">
+                      <button id="profile-capture-publish" type="button" hidden>Publish local status</button>
+                      <button id="profile-capture-delete" type="button" hidden>Delete capture</button>
+                      <button id="profile-capture-close" type="button">Close preview</button>
+                    </div>
+                    <p id="profile-capture-feedback" role="status"></p>
                   </section>
                 </div>
                 <div id="profile-detail-game-day" class="profile-detail-grid" hidden>
-                  <section class="profile-card"><h3>First played</h3><p>Not recorded yet.</p></section>
-                  <section class="profile-card"><h3>Next Game Day</h3><p>Available after the first play date is recorded.</p></section>
+                  <section class="profile-card"><h3>First recorded play</h3><p id="profile-first-play">Not recorded yet.</p></section>
+                  <section class="profile-card"><h3>Next Game Day</h3><p id="profile-next-game-day">Available after the first play date is recorded.</p></section>
                   <section class="profile-card"><h3>Anniversary rewards</h3><p>Not available yet.</p></section>
                 </div>
                 <div id="profile-detail-mail" hidden>
@@ -217,6 +225,7 @@
           <div id="perf-overlay" class="hidden" aria-live="off"></div>
           <div id="selected-name">Grass Block</div>
           <div id="hotbar"></div>
+          <div id="camera-recording-indicator" role="status" hidden>● Recording</div>
           <div class="help">WASD <span>MOVE</span> · SPACE / SHIFT <span>FLY</span> · LMB <span>BREAK</span> · RMB <span>PLACE</span> · E <span>BLOCKS</span> · G <span>MODE</span> · 1–9 <span>HOTBAR</span> · F3 <span>PERFORMANCE</span> · [ / ] <span>RENDER DISTANCE</span></div>
         </section>
         <section id="inventory" class="inventory-panel hidden">
@@ -234,6 +243,11 @@
           <h2>Ready to build?</h2>
           <button id="resume-button">RESUME WORLD <span>→</span></button>
           <button id="pause-settings" type="button">Settings</button>
+          <div class="game-camera-controls" aria-label="In-game camera">
+            <button id="camera-screenshot" type="button">Take screenshot</button>
+            <button id="camera-record" type="button">Record video &amp; resume</button>
+          </div>
+          <p id="game-camera-info">Camera captures are saved locally. Alt+Shift+S screenshot · Alt+Shift+R record/stop.</p>
           <button id="return-menu-button" type="button">Main menu</button>
           <div class="controls-note">PRESS E TO OPEN YOUR BLOCK INVENTORY</div>
         </section>

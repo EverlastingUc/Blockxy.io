@@ -8,6 +8,9 @@ import { mountSettings } from "./settings/panel";
 import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
 import { MenuSceneHost } from "./menu-scene-host";
+import { MENU_CHARACTER } from "./menu-character";
+import { LocalCaptureLibrary } from "./profile-captures";
+import { GameCamera } from "./camera/game-camera";
 import { listSavedWorlds, WORLD_KEY_PREFIX } from "./menu-data";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
@@ -461,6 +464,7 @@ document.querySelector("#play-button")!.addEventListener("click",()=>{
 });
 document.querySelector("#resume-button")!.addEventListener("click",()=>enterPlay());
 document.querySelector("#return-menu-button")!.addEventListener("click",()=>{
+  if(gameCamera.busy){gameCamera.stop();showToast("Wait for the camera to finish saving.");return;}
   if(!online){
     try{persistWorld();}catch{showToast("Local backup full · export your world first");return;}
   }
@@ -475,7 +479,7 @@ controls.addEventListener("lock",()=>{
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
-controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();padKeys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
+controls.addEventListener("unlock",()=>{gameCamera.stop();mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();padKeys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
   if(inventoryOpen)return;
   if(welcome.classList.contains("hidden"))pause.classList.remove("hidden");
   crosshair.style.display="none";
@@ -494,6 +498,7 @@ const touch=matchMedia("(pointer: coarse)").matches;
 let touchPlaying=false;
 function playing(){return controllerPlaying||(touch?touchPlaying:controls.isLocked);}
 function enterPlay(){
+  profileScene?.leave();
   menuScene.leave();
   if(controllerMenuDispatch){controllerPlaying=true;padReady=false;controls.dispatchEvent({type:"lock"});return;}
   if(!touch){controls.lock();return;}
@@ -700,6 +705,12 @@ function updateSelectedDisplay():void{
 window.addEventListener("keydown",event=>{
   if(!welcome.classList.contains("hidden")||settingsPanel.isOpen())return;
   if(event.target instanceof HTMLInputElement)return;
+  if(playing()&&!event.repeat&&event.altKey&&event.shiftKey&&["KeyS","KeyR"].includes(event.code)){
+    event.preventDefault();
+    if(event.code==="KeyS")gameCamera.screenshot();
+    else if(gameCamera.recordingActive)gameCamera.stop();else gameCamera.start();
+    return;
+  }
   const code=mobileDispatch?event.code:resolveKey(preferences.bindings,event.code,event.ctrlKey);
   if(!code&&!event.altKey)return;
   if(code==="Save"){event.preventDefault();if(!online&&!event.repeat)saveWorld();return;}
@@ -851,7 +862,7 @@ function loadWorld():void{
     activateTerrain(terrain);saveBlocked=false;showToast("Legacy chunks imported · original save retained");
   }catch{showToast("Could not load this world save");}
 }
-window.addEventListener("pagehide",()=>{try{persistWorld();}catch{/* Storage unavailable. */}});
+window.addEventListener("pagehide",()=>{gameCamera.cancelPending();try{persistWorld();}catch{/* Storage unavailable. */}});
 let lastAutosave=Date.now();
 setInterval(()=>{if(worldStarted&&!online&&!saveBlocked&&(worldOverride()?.autosave??preferences.autosave)>0&&Date.now()-lastAutosave>=(worldOverride()?.autosave??preferences.autosave)*1000){lastAutosave=Date.now();try{persistWorld();}catch{showToast("Local backup full · check storage");}}},1000);
 const clock=new THREE.Clock();
@@ -864,9 +875,15 @@ function animate():void{
   accumulatedFrame+=clock.getDelta();
   if(contextLost){accumulatedFrame=0;return;}
   if(!welcome.classList.contains("hidden")){
-    menuScene.tick(performance.now(),preferences.menuScene&&!preferences.lowMemory&&preferences.particles&&menu.sceneVisible(),!document.hidden,{
-      motion:preferences.menuMotion&&!reducedMotion,resolution:preferences.resolution,particles:preferences.particles,flashReduction:preferences.flashReduction
-    });
+    const menuQuality={motion:preferences.menuMotion&&!reducedMotion,resolution:preferences.resolution,particles:preferences.particles,flashReduction:preferences.flashReduction};
+    const profilePreview=!!MENU_CHARACTER&&menu.profileSceneVisible();
+    if(profilePreview){
+      menuScene.leave();
+      profileScene?.tick(performance.now(),true,!document.hidden,menuQuality);
+    }else{
+      profileScene?.leave();
+      menuScene.tick(performance.now(),preferences.menuScene&&!preferences.lowMemory&&preferences.particles&&menu.sceneVisible(),!document.hidden,menuQuality);
+    }
     accumulatedFrame=0;return;
   }
   const limit=document.hidden?preferences.backgroundFps:preferences.fpsLimit;
@@ -1073,6 +1090,7 @@ function animate():void{
   collisionDebug.visible=preferences.collisionBoxes&&thirdPerson;
   if(collisionDebug.visible){const p=playerState.position;collisionDebug.box.min.set(p.x-PLAYER.radius,p.y-playerState.eyeHeight,p.z-PLAYER.radius);collisionDebug.box.max.set(p.x+PLAYER.radius,p.y+.1,p.z+PLAYER.radius);}
   if(composer&&renderPass){renderPass.camera=renderCamera;composer.render();}else renderer.render(scene,renderCamera);
+  gameCamera.frame(renderer.domElement,performance.now(),playing()&&!inventoryOpen&&!document.hidden);
 }
 const chunkDebug=new THREE.Box3Helper(new THREE.Box3(),0xffff55), collisionDebug=new THREE.Box3Helper(new THREE.Box3(),0xff5533);
 scene.add(chunkDebug,collisionDebug);chunkDebug.visible=collisionDebug.visible=false;
@@ -1136,16 +1154,38 @@ const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
   const cores=navigator.hardwareConcurrency,maxTexture=renderer.capabilities.maxTextureSize;
   return {description:`Memory hint: ${memory??"unknown"} GiB · logical cores: ${cores||"unknown"} · max texture: ${maxTexture}`,tier:recommendedTier(memory,cores,maxTexture)};
 });
-const menu=mountMenu({openSettings:settingsPanel.open,online,
+const captureLibrary=new LocalCaptureLibrary();
+const screenshotButton=document.querySelector<HTMLButtonElement>("#camera-screenshot")!;
+const recordButton=document.querySelector<HTMLButtonElement>("#camera-record")!;
+const recordingIndicator=document.querySelector<HTMLElement>("#camera-recording-indicator")!;
+const gameCamera=new GameCamera(captureLibrary,showToast,()=>{
+  recordButton.disabled=gameCamera.recordingActive||!gameCamera.videoSupported;
+  recordingIndicator.hidden=!gameCamera.recordingActive;
+  recordingIndicator.textContent="● Recording / saving";
+});
+recordButton.disabled=!gameCamera.videoSupported;
+if(!gameCamera.videoSupported)recordButton.textContent="Video recording unavailable";
+screenshotButton.addEventListener("click",()=>{if(welcome.classList.contains("hidden")&&!contextLost)gameCamera.screenshot();});
+recordButton.addEventListener("click",()=>{
+  if(!welcome.classList.contains("hidden")||contextLost||!gameCamera.videoSupported)return;
+  gameCamera.start();enterPlay();
+});
+const menu=mountMenu({openSettings:settingsPanel.open,online,captureLibrary,
   profileStorage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},
   savedWorlds:()=>listSavedWorlds({get length(){return localStorage.length;},key:index=>localStorage.key(index)},checkpointKeys),
 });
 document.addEventListener("pointerlockerror",()=>{
+  gameCamera.cancelPending();
   if(!welcome.classList.contains("hidden"))menu.entryError("Could not enter the world. Select Play and try again.");
   else showToast("Could not lock the pointer. Try resuming again.");
 });
 const menuScene=new MenuSceneHost(renderer,document.querySelector<HTMLElement>(".character-panel")!,document.querySelector<HTMLElement>("#game")!,()=>{renderer.setSize(innerWidth,innerHeight);applyGraphics();});
-const syncMenuVisibility=()=>document.body.classList.toggle("menu-background-paused",document.hidden);
+const profileScene=MENU_CHARACTER?new MenuSceneHost(renderer,document.querySelector<HTMLElement>(".profile-character")!,document.querySelector<HTMLElement>("#game")!,()=>{renderer.setSize(innerWidth,innerHeight);applyGraphics();},async()=>{
+  const asset=MENU_CHARACTER;if(!asset)throw Error("No profile character asset configured.");
+  const {ProfileCharacterScene}=await import("./profile-character-scene");
+  return (renderer,panel)=>new ProfileCharacterScene(renderer,panel,asset);
+}):undefined;
+const syncMenuVisibility=()=>{document.body.classList.toggle("menu-background-paused",document.hidden);if(document.hidden)gameCamera.cancelPending();};
 document.addEventListener("visibilitychange",syncMenuVisibility);syncMenuVisibility();
 document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
 for(const kind of ["pointerdown","keydown"])document.addEventListener(kind,()=>document.body.classList.remove("controller-navigation"),{capture:true});
@@ -1153,7 +1193,7 @@ for(const event of ["focus","blur","visibilitychange"]) {
   (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());
 }
 renderer.domElement.addEventListener("webglcontextlost",event=>{
-  event.preventDefault();contextLost=true;menuScene.contextLost();if(playing())leavePlay();showToast("Graphics context lost · waiting for recovery");
+  event.preventDefault();contextLost=true;gameCamera.cancelPending();menuScene.contextLost();profileScene?.contextLost();if(playing())leavePlay();showToast("Graphics context lost · waiting for recovery");
 });
 renderer.domElement.addEventListener("webglcontextrestored",()=>{
   contextLost=false;renderer.setSize(innerWidth,innerHeight);if(preferences.autoRecovery){quality.scale=.5;quality.limit=2;quality.budget=1;quality.pressure=true;}

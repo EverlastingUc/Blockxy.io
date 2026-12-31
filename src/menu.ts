@@ -3,6 +3,8 @@ import "./profile.css";
 import {MenuState,readMenuMemory,saveMenuMemory,type MenuSection} from "./menu-state";
 import {type SavedWorldList} from "./menu-data";
 import {mountProfilePanel} from "./profile-panel";
+import {type CaptureLibrary} from "./profile-captures";
+import {recordFirstPlay} from "./profile-game-day";
 import {type ProfileCapture} from "./profile-model";
 
 type MenuOptions = {
@@ -11,6 +13,7 @@ type MenuOptions = {
   profileStorage?: Pick<Storage, "getItem" | "setItem">;
   savedWorlds?: () => Promise<SavedWorldList>;
   getProfileCaptures?: () => readonly ProfileCapture[];
+  captureLibrary?: CaptureLibrary;
 };
 
 export const GAME_SLOT_COUNT = 18;
@@ -35,7 +38,7 @@ export function mountMenu(options: MenuOptions) {
   let selected: HTMLButtonElement | undefined;
   const state = new MenuState();
   const profile = mountProfilePanel({storage: options.profileStorage,
-    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures});
+    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary});
   let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
   let opener:HTMLElement|undefined;
   function persistMemory(){if(options.profileStorage)saveMenuMemory(options.profileStorage,memory);}
@@ -155,8 +158,9 @@ export function mountMenu(options: MenuOptions) {
   return {
     closeWorldSetup() { if(!state.launch())return; if (dialog.open) dialog.close(); showMenuStatus("Opening world…"); },
     canLaunch() { return state.screen==="play"; },
+    profileSceneVisible() {return state.screen==="profile"&&dialog.open&&!element("#profile-overview").hidden;},
     sceneVisible() { return state.screen!=="launching"&&state.screen!=="playing"; },
-    enteredWorld(seed?:string) {state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
+    enteredWorld(seed?:string) {if(state.screen==="launching"&&options.profileStorage)recordFirstPlay(options.profileStorage);state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
     entryError(description: string) { state.failed();showMenuStatus(description); },
     worldSetupError(description: string) { error.textContent = description; error.hidden = false; },
   };

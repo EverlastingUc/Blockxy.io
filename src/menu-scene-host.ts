@@ -1,14 +1,20 @@
 import type {WebGLRenderer} from "three";
-import type {MenuScene,SceneQuality} from "./menu-scene";
+import type {SceneQuality} from "./menu-scene";
+type SceneView = {render(now:number,quality:SceneQuality):boolean;dispose():void};
+type SceneFactory = (renderer:WebGLRenderer,panel:HTMLElement)=>SceneView;
+const loadDefault=async():Promise<SceneFactory>=>{
+  const {MenuScene}=await import("./menu-scene");
+  return (renderer,panel)=>new MenuScene(renderer,panel);
+};
 
 export class MenuSceneHost {
-  private view?:MenuScene;
+  private view?:SceneView;
   private loading=false;
   private generation=0;
   private failed=false;
   private attached=false;
   private inViewport=true;
-  constructor(private renderer:WebGLRenderer,private panel:HTMLElement,private game:HTMLElement,private restore:()=>void) {
+  constructor(private renderer:WebGLRenderer,private panel:HTMLElement,private game:HTMLElement,private restore:()=>void,private loadScene:()=>Promise<SceneFactory>=loadDefault) {
     if(typeof IntersectionObserver!=="undefined"){
       // One observation for the lifespan of the menu; scrolling away stops draws.
       const observer=new IntersectionObserver(entries=>{this.inViewport=entries.some(entry=>entry.isIntersecting);});
@@ -21,9 +27,9 @@ export class MenuSceneHost {
     if(!this.view){
       if(this.loading)return;
       this.loading=true;const token=this.generation;
-      void import("./menu-scene").then(({MenuScene})=>{
+      void this.loadScene().then(create=>{
         if(token!==this.generation)return;
-        this.view=new MenuScene(this.renderer,this.panel);
+        this.view=create(this.renderer,this.panel);
       }).catch(()=>{if(token===this.generation)this.failed=true;}).finally(()=>{if(token===this.generation)this.loading=false;});
       return;
     }
