@@ -1,5 +1,4 @@
-import { gravityVelocity } from "./kinematics";
-import type { Vec3 } from "./kinematics";
+import { gravityVelocity, type Vec3 } from "./kinematics";
 import type { MovementSurface } from "./terrain";
 import { fluidDrag, buoyantAcceleration, FLUID } from "./fluids";
 

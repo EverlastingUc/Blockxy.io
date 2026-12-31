@@ -1,5 +1,4 @@
-import { BlockId,getBlockDefinition } from "../world/registry";
-import type { BlockId as Id } from "../world/registry";
+import { BlockId, getBlockDefinition, type BlockId as Id } from "../world/registry";
 /** Local padded light volume. Skylight enters from the top of the supplied volume. */
 export function chunkLight(sample:(x:number,y:number,z:number)=>Id){
   const W=18,D=18,H=66,volume=W*D*H;

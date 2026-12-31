@@ -1,8 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
-import type { Vec3 } from "./kinematics";
 import {overlapsSolid,type PlayerState,type SolidAt} from "./player";
 import { collisionMesh, convexHull } from "../geometry/collision";
-import { add, scale, subtract } from "./kinematics";
+import { add, scale, subtract, type Vec3 } from "./kinematics";
 
 export const quadraticDrag=(velocity:Vec3, coefficient:number, dt:number):Vec3 => {
   const speed=Math.hypot(velocity.x,velocity.y,velocity.z);

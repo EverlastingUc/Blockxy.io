@@ -1,10 +1,9 @@
 import {activePad,padDefaults,padLabels,remapPad,type PadAction} from "./gamepad";
 import {History} from "./hud-share";
-import {validateCore,exportPreferences,importPreferences} from "./preferences";
+import { validateCore, exportPreferences, importPreferences, categories, defaults, presets, presetName, validate, type Preferences, type Field } from "./preferences";
 import {actionLabels,bindingLabel,changeBinding,canonicalKey,keyDefaults,type Action} from "./input";
 import {renderHudEditor} from "./hud-editor";
 import {defaultProfiles} from "./hud-layout";
-import {categories, defaults, presets, presetName, validate, type Preferences, type Field} from "./preferences";
 
 export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolean, preview:(p:Preferences)=>void, worldActions: (root:HTMLElement)=>void, getSeed:()=>string, deviceInfo:()=>{description:string;tier:keyof typeof presets}) {
   const dialog=document.createElement("dialog");

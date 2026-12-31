@@ -11,7 +11,7 @@ import { MenuSceneHost } from "./menu-scene-host";
 import { listSavedWorlds, WORLD_KEY_PREFIX } from "./menu-data";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
-import {checkpoint,checkpointKeys,recover,decode,deletePrevious,type Archive} from "./world/archive";
+import {checkpoint,checkpointKeys,recover,decode,deletePrevious,canRestoreCheckpoint,type Archive} from "./world/archive";
 import {Quality} from "./world/quality";
 import {Peer} from "./world/peer";
 import * as THREE from "three";
@@ -451,8 +451,12 @@ document.querySelector("#play-button")!.addEventListener("click",()=>{
   const url=new URL(location.href);url.searchParams.set("seed",currentTerrain.seed);history.replaceState(null,"",url);
   menu.closeWorldSetup();
   enterPlay();
+  const recoveryState=()=>({terrain:currentTerrain,worldRevision:voxelWorld.editRevision,runtimeRevision:runtime.editRevision,stamp});
+  const before=recoveryState();
   if(!saveBlocked)void recover(seed).then(a=>{
-    if(a&&a.seed===seed&&(a.stamp??0)>stamp&&currentTerrain.seed===seed&&(!currentTerrain.editCount||stamp>0)){activateTerrain(decode(a));runtime.reset(a.runtime);stamp=a.stamp??0;showToast("Checkpoint restored");}
+    if(a&&!saveBlocked&&canRestoreCheckpoint(before,recoveryState(),a)&&(!currentTerrain.editCount||stamp>0)){
+      activateTerrain(decode(a));runtime.reset(a.runtime);stamp=a.stamp??0;showToast("Checkpoint restored");
+    }
   }).catch(()=>{});
 });
 document.querySelector("#resume-button")!.addEventListener("click",()=>enterPlay());

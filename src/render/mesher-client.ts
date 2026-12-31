@@ -19,9 +19,12 @@ interface WorkerResponse {
   readonly mesh: ChunkMesh;
 }
 
+const WORKER_TIMEOUT_MS = 15_000;
 interface PendingMesh {
   readonly resolve: (mesh: ChunkMesh) => void;
+  readonly reject: (reason: unknown) => void;
   readonly fallback: () => ChunkMesh;
+  readonly timer: ReturnType<typeof setTimeout>;
 }
 
 interface WorkerLike {
@@ -38,20 +41,28 @@ export class MeshingExecutor {
 
   constructor(worker?: WorkerLike) {
     this.activeWorker = worker;
-    this.activeWorker?.addEventListener("message", (event) => {
+    worker?.addEventListener("message", (event) => {
+      if (this.activeWorker !== worker) return;
       const pending = this.pending.get(event.data.id);
       if (!pending) return;
       this.pending.delete(event.data.id);
+      clearTimeout(pending.timer);
       pending.resolve(event.data.mesh);
     });
-    this.activeWorker?.addEventListener("error", () => {
-      this.activeWorker?.terminate();
-      this.activeWorker = undefined;
-      for (const [id, pending] of this.pending) {
-        this.pending.delete(id);
-        pending.resolve(pending.fallback());
-      }
+    worker?.addEventListener("error", () => {
+      if (this.activeWorker === worker) this.fallbackAll();
     });
+  }
+
+  private fallbackAll(): void {
+    this.activeWorker?.terminate();
+    this.activeWorker = undefined;
+    for (const [id, pending] of this.pending) {
+      this.pending.delete(id);
+      clearTimeout(pending.timer);
+      try { pending.resolve(pending.fallback()); }
+      catch (error) { pending.reject(error); }
+    }
   }
 
   build(
@@ -62,17 +73,17 @@ export class MeshingExecutor {
     const fallback = (): ChunkMesh => buildChunkMesh((x,y,z)=>
       blocks[x+1+PADDED_CHUNK_WIDTH*(z+1+PADDED_CHUNK_DEPTH*(y+1))] as BlockId,atlas,true);
     void _fallbackSample;
-    if (!this.activeWorker) return Promise.resolve(fallback());
+    if (!this.activeWorker) return Promise.resolve().then(fallback);
 
     const id = this.nextId++;
-    return new Promise((resolve) => {
-      this.pending.set(id, { resolve, fallback });
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => this.fallbackAll(), WORKER_TIMEOUT_MS);
+      this.pending.set(id, { resolve, reject, fallback, timer });
       const transferable = blocks.slice();
       try {
         this.activeWorker?.postMessage({ id, blocks: transferable, atlas: [...atlas] }, [transferable.buffer]);
       } catch {
-        this.pending.delete(id);
-        resolve(fallback());
+        this.fallbackAll();
       }
     });
   }
@@ -80,7 +91,10 @@ export class MeshingExecutor {
   dispose(): void {
     this.activeWorker?.terminate();
     this.activeWorker = undefined;
-    for (const pending of this.pending.values()) pending.resolve(pending.fallback());
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Meshing executor disposed"));
+    }
     this.pending.clear();
   }
 }

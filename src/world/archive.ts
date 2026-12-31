@@ -6,17 +6,37 @@ export interface Archive extends SeedSave {
 }
 export function decode(a: Archive) {
   const terrain = SeededTerrain.parse(a);
-  if (a.runtime) validateRuntime(a.runtime);
+  if (a.runtime !== undefined) validateRuntime(a.runtime);
+  if (a.stamp !== undefined && (!Number.isSafeInteger(a.stamp) || a.stamp < 0)) throw new TypeError("Invalid archive timestamp");
   return terrain;
+}
+/** A late automatic recovery must not overwrite edits to the running session. */
+export interface RecoveryState {
+  terrain: SeededTerrain;
+  worldRevision: number;
+  runtimeRevision: number;
+  stamp: number;
+}
+export function canRestoreCheckpoint(before: RecoveryState, current: RecoveryState, checkpoint: Archive): boolean {
+  return before.terrain === current.terrain &&
+    before.worldRevision === current.worldRevision &&
+    before.runtimeRevision === current.runtimeRevision &&
+    before.stamp === current.stamp &&
+    checkpoint.seed === current.terrain.seed &&
+    Number.isSafeInteger(checkpoint.stamp) && (checkpoint.stamp ?? 0) > current.stamp;
 }
 let db: Promise<IDBDatabase> | undefined;
 function open() {
-  return (db ??= new Promise((resolve, reject) => {
+  return (db ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("blockxy-archive", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("worlds");
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => { database.close(); db = undefined; };
+      resolve(database);
+    };
     request.onerror = () => reject(request.error);
-  }));
+  }).catch(error => { db = undefined; throw error; }));
 }
 export async function checkpoint(data: Archive) {
   const database = await open();

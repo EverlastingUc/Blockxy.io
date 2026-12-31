@@ -1,6 +1,5 @@
 import { chunkLight } from "./voxel-light";
-import { getBlockDefinition, BlockId, type BlockFace, type RenderLayer } from "../world/registry";
-import { CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH } from "../world/registry";
+import { getBlockDefinition, BlockId, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, type BlockFace, type RenderLayer } from "../world/registry";
 import { appendQuad, createGeometry, type GeometryArrays } from "../geometry/mesh";
 import { atlasUv, textureForFace, type TextureAtlasLayout } from "./atlas";
 

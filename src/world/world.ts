@@ -1,7 +1,6 @@
-import { BlockId, getBlockDefinition } from "./registry";
+import { BlockId, getBlockDefinition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH } from "./registry";
 import { Chunk } from "./chunk";
 import { chunkKey, voxelToChunk, voxelToLocal, type ChunkPosition, type VoxelPosition } from "./coordinates";
-import { CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH } from "./registry";
 
 export interface BlockChange {
   readonly position: VoxelPosition;
@@ -30,6 +29,8 @@ export class VoxelWorld {
   get procedural():boolean{return !!this.source;}
   isLoaded(position:VoxelPosition):boolean{return !this.source||this.getChunk(voxelToChunk(position))!==undefined;}
   private readonly chunks = new Map<string, Chunk>();
+  private edits = 0;
+  get editRevision(): number { return this.edits; }
   private readonly dirtyChunks = new Set<string>();
   private readonly chunkListeners = new Set<(position:ChunkPosition,chunk:Chunk)=>void>();
   onChunkLoaded(listener:(position:ChunkPosition,chunk:Chunk)=>void):()=>void{
@@ -70,6 +71,7 @@ export class VoxelWorld {
     if (previous === id) return { position, previous, current: id };
 
     this.ensureChunk(chunkPosition).set(local, id);
+    this.edits++;
     this.source?.record(position,id,previous);
     this.dirtyChunks.add(chunkKey(chunkPosition));
 

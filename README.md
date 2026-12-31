@@ -329,6 +329,8 @@ A deterministic mesher benchmark is available with:
 npm run benchmark
 ```
 
+The reliability regression suite checks invalid runtime archives, delayed checkpoint recovery, stationary chunk eviction, worker watchdog fallback and cancellation. Terrain and meshing workers fall back to the existing deterministic main-thread implementations after a 15-second unanswered job.
+
 Automated CI checks validate the code and unit tests. Manual browser gameplay regression testing and representative in-game performance measurements are still required before declaring the engine production-ready.
 
 Historical pre-greedy CI runs (GitHub-hosted Ubuntu, Node.js 22) measured **0.71–1.17 ms per 16×64×16 chunk** (about **855–1,407 chunks/second**, depending on runner load). Individual runs used 428–704 samples with 1.10–1.45% relative margin of error. The medium-phase local benchmark measured 2.22 ms for the exposed-face path and 1.37 ms for the greedy path on the same sample (1.61× throughput). The Hard-phase local regression measured 2.58 ms and 1.82 ms respectively (1.42× throughput). These CPU microbenchmarks do not measure browser FPS or full-world throughput.

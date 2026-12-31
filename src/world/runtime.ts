@@ -4,6 +4,7 @@ import type { Vec3 } from "../physics/kinematics";
 import { voxelAt } from "../physics/terrain";
 import { isSolid } from "../physics/fluids";
 import type { PlayerState } from "../physics/player";
+import { WORLD_LIMIT } from "./generation";
 const key = (p: Vec3) => [p.x, p.y, p.z].join(",");
 const offsets = [
   [0, 0, 0],
@@ -33,37 +34,55 @@ export const item = (id: B) =>
   id <= B.Fire &&
   id !== B.FlowingWater &&
   id !== B.FlowingLava;
-export const validPoint = (p: Vec3) =>
-  p && [p.x, p.y, p.z].every((n) => Number.isFinite(n) && Math.abs(n) <= 1e6);
-export function validateRuntime(r: RuntimeSave) {
-  if (
-    !r ||
-    !Number.isFinite(r.time) ||
-    !Array.isArray(r.items) ||
-    !Array.isArray(r.faces) ||
-    !Array.isArray(r.drops) ||
-    r.drops.length > 256 ||
-    r.items.some(
-      ([id, n]) => !item(id) || !Number.isInteger(n) || n < 1 || n > 99,
-    ) ||
-    r.faces.some(
-      ([k, n]) =>
-        !/^(-?\d+,){2}-?\d+$/.test(k) || !Number.isInteger(n) || n < 0 || n > 3,
-    ) ||
-    r.drops.some(
-      (d) =>
-        !validPoint(d.p) ||
-        !item(d.id) ||
-        !Number.isSafeInteger(d.uid) ||
-        d.uid < 1 ||
-        !Number.isFinite(d.vy) ||
-        !Number.isFinite(d.age) ||
-        d.age < 0,
-    ) ||
-    new Set(r.drops.map((d) => d.uid)).size !== r.drops.length
-  )
-    throw Error("Invalid runtime data");
-  return r;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+export const validPoint = (p: unknown): p is Vec3 =>
+  isRecord(p) && [p.x, p.y, p.z].every((n) => finite(n) && Math.abs(n) <= WORLD_LIMIT);
+
+function validFaceKey(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 26) return false;
+  const coordinates = value.split(",");
+  return coordinates.length === 3 && coordinates.every((coordinate) => {
+    const n = Number(coordinate);
+    return Number.isSafeInteger(n) && Math.abs(n) <= WORLD_LIMIT && String(n) === coordinate;
+  });
+}
+
+/** Validate imported runtime state before replacing the active world. */
+export function validateRuntime(value: unknown): RuntimeSave {
+  const invalid = () => { throw new Error("Invalid runtime data"); };
+  if (!isRecord(value)) throw new Error("Invalid runtime data");
+  const { time, items, faces, drops } = value;
+  if (!finite(time) || time < 0 ||
+      !Array.isArray(items) || items.length > B.Fire ||
+      !Array.isArray(faces) || !Array.isArray(drops) || drops.length > 256)
+    throw new Error("Invalid runtime data");
+
+  const itemIds = new Set<number>(), faceKeys = new Set<string>(), dropIds = new Set<number>();
+  for (const entry of items) {
+    if (!Array.isArray(entry) || entry.length !== 2) invalid();
+    const [id, count] = entry;
+    if (!item(id) || !Number.isInteger(count) || count < 1 || count > 99 || itemIds.has(id)) invalid();
+    itemIds.add(id);
+  }
+  for (const entry of faces) {
+    if (!Array.isArray(entry) || entry.length !== 2) invalid();
+    const [k, direction] = entry;
+    if (!validFaceKey(k) || !Number.isInteger(direction) || direction < 0 || direction > 3 || faceKeys.has(k)) invalid();
+    faceKeys.add(k);
+  }
+  for (const d of drops) {
+    if (!isRecord(d) || !validPoint(d.p) || !finite(d.id) || !item(d.id) ||
+        !finite(d.uid) || !Number.isSafeInteger(d.uid) || d.uid < 1 ||
+        d.uid >= Number.MAX_SAFE_INTEGER || dropIds.has(d.uid) ||
+        !finite(d.vy) || !finite(d.age) || d.age < 0)
+      throw new Error("Invalid runtime data");
+    dropIds.add(d.uid);
+  }
+  return value as unknown as RuntimeSave;
 }
 export function intersects(p: Vec3, player: PlayerState) {
   const eye = player.position;
@@ -80,6 +99,8 @@ export class Runtime {
   drops = new Map<number, Drop>();
   time = 0;
   private next = 1;
+  private changes = 0;
+  get editRevision(): number { return this.changes; }
   private pending = new Map<string, Vec3>();
   private ticks = 0;
   private mining = "";
@@ -103,17 +124,19 @@ export class Runtime {
   }
   reset(data?: RuntimeSave) {
     if (data) validateRuntime(data);
+    this.changes++;
     this.pending.clear();
     this.cancel();
     this.faces = new Map(data?.faces);
     this.items = new Map(data?.items);
-    this.drops = new Map(data?.drops.map((d) => [d.uid, d]));
+    this.drops = new Map(data?.drops.map((d) => [d.uid, { ...d, p: { ...d.p } }]));
     this.time = data?.time ?? 0;
     this.next = Math.max(0, ...this.drops.keys()) + 1;
   }
   rotate(p: Vec3, turn?: number) {
     if (this.world.getBlock(p) !== B.Conveyor) return false;
     this.faces.set(key(p), turn ?? ((this.faces.get(key(p)) ?? 0) + 1) % 4);
+    this.changes++;
     return true;
   }
   belt(p: Vec3) {
@@ -156,6 +179,7 @@ export class Runtime {
   take(id: B) {
     const count = this.items.get(id) ?? 0;
     if (!count) return false;
+    this.changes++;
     if (count === 1) this.items.delete(id);
     else this.items.set(id, count - 1);
     return true;
@@ -203,6 +227,7 @@ export class Runtime {
       d.age += dt;
       if (d.age > 180 || d.p.y < -50) {
         this.drops.delete(uid);
+        this.changes++;
         continue;
       }
       if (Math.abs(d.p.x - eye.x) > 48 || Math.abs(d.p.z - eye.z) > 48)
@@ -223,6 +248,7 @@ export class Runtime {
         if (count < 99) {
           this.items.set(d.id, count + 1);
           this.drops.delete(uid);
+          this.changes++;
         }
       }
     }
