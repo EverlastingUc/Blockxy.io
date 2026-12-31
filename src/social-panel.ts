@@ -1,4 +1,5 @@
 import {readProfile} from "./menu-data";
+import {loadPreferences} from "./settings/preferences";
 import "./social.css";
 type Section = "friends"|"mail"|"notifications";
 type User = {id:string; name:string;address:string;presence:string};
@@ -48,8 +49,16 @@ export function mountSocialPanel(storage?:StorageLike) {
     }
   }
   el("profile-copy-uid").addEventListener("click",()=>{if(data&&typeof navigator!=="undefined")void navigator.clipboard?.writeText(data.me.id).catch(()=>undefined);});
+  let lastFriendPreference:boolean|undefined;
+  async function syncFriendPreference(){
+    if(!token||!storage)return;
+    const allowFriendRequests=loadPreferences(storage).allowFriendRequests;
+    if(lastFriendPreference===allowFriendRequests)return;
+    await api("friend-preference",{allowFriendRequests});lastFriendPreference=allowFriendRequests;
+  }
   async function refresh(renderPanel=true){
     if(!token)return;
+    await syncFriendPreference();
     const fresh=await api<Snapshot>("state");
     data=fresh;badges();
     if(renderPanel&&section&&!compose&&!conversation&&!viewingUser)render();
@@ -70,7 +79,7 @@ export function mountSocialPanel(storage?:StorageLike) {
         token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
         storage.setItem(key,token);
       }
-      await api("connect",{name:p.name,presence:p.presence??"online"});await refresh(false);
+      await api("connect",{name:p.name,presence:p.presence??"online",allowFriendRequests:loadPreferences(storage).allowFriendRequests});lastFriendPreference=undefined;await refresh(false);
     });
   }
   function tabs(root:HTMLElement,names:string[]){
@@ -151,6 +160,6 @@ export function mountSocialPanel(storage?:StorageLike) {
     }).catch(()=>{/* explicit refresh reports service failure */}).finally(()=>{polling=false;});};
     window.setInterval(poll,15000);poll();
   }
-  return {open(next:Section){generation++;section=next;tab=next==="friends"?"Friends":"Inbox";page=0;filter="";error="";target=null;compose=undefined;conversation=undefined;viewingUser=undefined;replyBody="";render();if(token)void run(()=>refresh(false));},
+  return {syncFriendPreference,open(next:Section){generation++;section=next;tab=next==="friends"?"Friends":"Inbox";page=0;filter="";error="";target=null;compose=undefined;conversation=undefined;viewingUser=undefined;replyBody="";render();if(token)void run(()=>refresh(false));},
     close(){generation++;section=undefined;compose=undefined;conversation=undefined;viewingUser=undefined;}};
 }

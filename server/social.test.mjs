@@ -70,3 +70,12 @@ test("targeted notices and official announcements have independent read state",t
   call(a,"notices-read");assert.ok(call(a,"state").notices.every(n=>!n.unread));
   assert.equal(adminAllowed("x","x"),false);assert.equal(adminAllowed("a".repeat(32),"a".repeat(32)),true);
 });
+test("friend privacy preference rejects new requests and can be enabled again",t=>{
+  const {call,a,b,bob}=fixture(t);
+  call(b,"friend-preference",{allowFriendRequests:false});
+  assert.throws(()=>call(a,"request",{target:bob.id}),/not accepting/);
+  assert.equal(call(b,"state").relations.length,0);
+  call(b,"friend-preference",{allowFriendRequests:true});
+  call(a,"request",{target:bob.id});
+  assert.equal(call(b,"state").relations.length,1);
+});

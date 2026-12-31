@@ -4,7 +4,8 @@ describe("settings preferences",()=>{
   it("has one descriptor for every preference",()=>{
     expect(new Set(fields.map(f=>f.key)).size).toBe(fields.length);
     expect(fields.map(f=>f.key).sort()).toEqual(Object.keys(scalarDefaults).sort());
-    expect(categories.length).toBe(14);
+    expect(categories.length).toBe(15);
+    expect(categories.find(c=>c.name==="Social")?.fields.map(f=>f.key)).toContain("allowFriendRequests");
   });
   it("bounds and quantizes numbers and rejects invalid values",()=>{
     expect(validate({renderDistance:100,resolution:63,fov:NaN,master:-9,shadows:"false",crosshairColor:"bad",crosshairShape:"invalid"})).toEqual({...defaults,renderDistance:12,resolution:65,master:0});

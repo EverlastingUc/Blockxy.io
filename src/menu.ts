@@ -1,5 +1,8 @@
 import "./menu.css";
 import "./profile.css";
+import "./menu-polish.css";
+import {mountActivities,activityTitles,type Activity} from "./menu-activities";
+import {mountEventCarousel} from "./menu-events";
 import {mountSocialPanel} from "./social-panel";
 import {MenuState,readMenuMemory,saveMenuMemory,type MenuSection} from "./menu-state";
 import {type SavedWorldList} from "./menu-data";
@@ -38,6 +41,8 @@ export function mountMenu(options: MenuOptions) {
   const profileCount = element("#profile-world-count");
   let selected: HTMLButtonElement | undefined;
   const state = new MenuState();
+  const activities=mountActivities(element("#activity-options"));
+  mountEventCarousel();
   const social = mountSocialPanel(options.profileStorage);
   const profile = mountProfilePanel({storage: options.profileStorage,
     isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary});
@@ -51,6 +56,7 @@ export function mountMenu(options: MenuOptions) {
     if (!dialog.open && typeof document.querySelectorAll === "function" && document.querySelectorAll("dialog[open]").length) return false;
     if (!state.open(section)) return false;
     if (section !== "profile") profile.close();
+    if(section!=="activity")activities.close();
     if(!dialog.open)opener=document.activeElement as HTMLElement|undefined;
     dialog.setAttribute("data-section", section);
     if (section !== "play") { selected?.classList.remove("selected"); selected = undefined; }
@@ -61,6 +67,7 @@ export function mountMenu(options: MenuOptions) {
     friendsPanel.hidden = section !== "friends";
     element("#mail-options").hidden = section !== "mail";
     element("#notifications-options").hidden = section !== "notifications";
+    element("#activity-options").hidden = section !== "activity";
     if (section !== "friends" && section !== "mail" && section !== "notifications") social.close();
     if (!dialog.open) dialog.showModal();
     return true;
@@ -150,6 +157,7 @@ export function mountMenu(options: MenuOptions) {
   element("#shop-button").addEventListener("click", () => {if(open("Shop", "The shop is not available yet."))opener=element("#shop-button");});
   element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet."))opener=element("#pet-button");});
   element("#reward-ad-button").addEventListener("click", () => {if(open("Watch Ad", "Rewarded ads are not available yet. No coins have been awarded."))opener=element("#reward-ad-button");});
+  for(const activity of Object.keys(activityTitles) as Activity[])element("#"+activity+"-button").addEventListener("click",()=>{if(open(activityTitles[activity],"","activity")){opener=element("#"+activity+"-button");activities.open(activity);}});
   element("#dialog-close").addEventListener("click", () => dialog.close());
   seed.addEventListener("input", () => { clearError(); syncSavedSeed(); });
   seed.addEventListener("keydown", event => { if (event.key === "Enter" && !playButton.disabled) { event.preventDefault(); playButton.click(); } });
@@ -160,12 +168,13 @@ export function mountMenu(options: MenuOptions) {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    state.close(); social.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
+    state.close(); activities.close(); social.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
     if(state.screen==="home"&&opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
     opener=undefined;
   });
 
   return {
+    syncFriendPreference: social.syncFriendPreference,
     closeWorldSetup() { if(!state.launch())return; if (dialog.open) dialog.close(); showMenuStatus("Opening world…"); },
     canLaunch() { return state.screen==="play"; },
     profileSceneVisible() {return state.screen==="profile"&&dialog.open&&!element("#profile-overview").hidden;},

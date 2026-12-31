@@ -1,0 +1,70 @@
+/* Shared square dismissal controls. */
+#dialog-close,.settings-dialog header [data-action=close],#inventory-close{box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;max-width:44px;flex:0 0 44px;padding:0!important;display:grid;place-items:center;line-height:1;font-size:25px}
+#dialog-close{margin-left:auto}
+.menu-header{flex-wrap:wrap}
+.menu-actions{flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.menu-bottom{display:flex;gap:10px;justify-content:flex-start;min-width:0}
+.event-carousel{position:relative;flex:1 1 180px;min-width:0;height:100%;min-height:54px;max-height:132px;border:1px solid #b3cfdf;border-radius:8px;overflow:hidden;background:#d9eaf3}
+.event-slide{width:100%;height:100%;display:grid;place-items:center;position:relative;color:#496778;font-size:13px}
+.event-slide img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.event-slide strong{position:absolute;bottom:0;left:0;right:0;padding:5px 10px;color:white;background:#17384cbb}
+.event-arrow{position:absolute;top:50%;translate:0 -50%;background:#f8fcffdc;color:#17384c;border:1px solid #b3cfdf;border-radius:6px;width:30px;height:30px}
+#event-previous{left:5px}#event-next{right:5px}#event-pause{right:40px}
+.utility-actions{order:-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.reward-ad-button{flex:none;margin-left:auto}
+#activity-options{display:grid;gap:10px}
+.menu-dialog #activity-options button.cps-area{min-height:110px;background:#c9e9fc;font-size:20px;touch-action:manipulation;user-select:none}
+.cps-score{font-size:24px;font-weight:750;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0}
+.cps-time{text-align:center;font-variant-numeric:tabular-nums}
+.calendar-header{display:flex;align-items:center;justify-content:space-between}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:13px}
+.calendar-grid span,.calendar-grid strong{padding:8px 0;border-radius:5px;min-width:0}
+.calendar-today{background:#176c9a;color:white;font-weight:700}
+.profile-social-list button{width:44px;min-width:44px;height:44px;padding:0!important;display:grid;place-items:center}
+.profile-social-list svg{width:24px;height:24px}
+.menu-dialog[data-section=profile] .profile-social-list button{border-radius:8px}
+.menu-dialog[data-section=profile] .profile-presence[hidden]{display:none!important}
+.menu-dialog[data-section=profile]:has(#profile-overview:not([hidden])) #dialog-message{display:none}
+.menu-dialog[data-section=profile] #profile-status:empty{display:none}
+@media(min-width:761px) {
+  .menu-dialog[data-section=profile]{padding:12px 16px}
+  .profile-frame{padding:8px;gap:9px}
+  .profile-character{min-height:0}
+  .profile-details,.profile-column,.profile-columns{gap:6px}
+  .profile-card{padding:7px 10px}
+  .profile-card h3{margin-bottom:3px;font-size:calc(15px * var(--text-scale,1))}
+  .profile-card p{font-size:calc(13px * var(--text-scale,1));line-height:1.32}
+  .profile-about{min-height:110px}
+  #profile-bio-display{max-height:none;overflow:visible}
+  .profile-stats button{margin-top:4px}
+  .profile-collection{gap:6px}
+  .profile-collection button span{font-size:17px}
+  .menu-dialog[data-section=profile] .profile-collection button,.menu-dialog[data-section=profile] button.profile-card,.menu-dialog[data-section=profile] #profile-edit,.menu-dialog[data-section=profile] #profile-copy-uid,.menu-dialog[data-section=profile] #profile-stats{min-height:36px;padding:5px 8px}
+  #profile-status-thumb,#profile-status-video{max-height:50px}
+  #profile-world-count{font-size:11px}
+}
+@media(max-width:900px){
+  .menu-bottom{height:auto;flex-wrap:wrap;align-items:center}
+  .event-carousel{flex-basis:100%;height:65px}
+  .game-panel{grid-template-rows:auto minmax(min-content,1fr) auto}
+}
+@media(max-width:380px){.utility-actions{gap:4px}.utility-actions .icon-button{width:40px;height:40px}.reward-ad-button{margin-left:0}}
+/* Theme applies to UI surfaces while preserving voxel art and render colors. */
+body.theme-dark{color-scheme:dark}
+body.theme-dark .block-menu{--menu-ink:#e5f1f9;--menu-line:#48677d;--panel-shadow:0 3px 0 #0c1824,0 8px 18px #0003;background:linear-gradient(145deg,#162b41,#101c2a)}
+body.theme-dark :is(.menu-header,.social-rail,.menu-bottom,.event-carousel,.menu-dialog,.settings-dialog){background:#1e3043;color:#e5f1f9;border-color:#48677d}
+body.theme-dark .menu-dialog[data-section=profile]{background:linear-gradient(#122638b8,#0e1f2cdb),url("./assets/profile-landscape.webp") center/cover}
+body.theme-dark :is(.avatar-button,.icon-button,.menu-dialog button:not(#play-button),.settings-dialog button,.settings-dialog select,.settings-search,.menu-dialog input,.menu-dialog select,.menu-dialog textarea){background:#293f54;color:#e7f4fc;border-color:#52748b}
+body.theme-dark .game-tile.unassigned{background:linear-gradient(150deg,#263c51,#182b3c);color:#b2ccdd;border-color:#48677d;box-shadow:none}
+body.theme-dark :is(.profile-card,.profile-empty-state,.social-item,.social-empty,.social-account,.settings-row,.profile-character){background:#24394de8;color:#e6f3fc;border-color:#52748b}
+body.theme-dark :is(.profile-card h3,.profile-card p,#dialog-title,#dialog-message,#profile-world-count,.friends-empty,.settings-row small,.settings-status,.event-slide){color:#d9eaf7}
+body.theme-dark .settings-row{background:transparent}
+body.theme-dark :is(.settings-dialog [data-action=apply],.settings-dialog nav button[aria-pressed=true],.social-tabs button[aria-pressed=true]){background:#237cab;color:white}
+body.theme-dark .menu-dialog #profile-status{background:#24394d}
+body.theme-dark .profile-about{background:linear-gradient(90deg,#203549f5,#203549aa),url("./assets/profile-landscape.webp") right bottom/auto 145%}
+body.theme-dark .menu-dialog #activity-options button.cps-area{background:#274d69}
+body.theme-dark .profile-detail-grid dd{color:#b8d0e5}
+.event-slide img{animation:event-fade .35s ease-out}
+@keyframes event-fade{from{opacity:0}to{opacity:1}}
+body.settings-reduced .event-slide img,body.menu-static .event-slide img{animation:none}
+@media(prefers-reduced-motion:reduce){.event-slide img{animation:none}}

@@ -8,8 +8,9 @@ export class Peer {
   private pending: Command[] = [];
   private seq = 0;
   private sentAt=new Map<number,number>();
-  private sent=0;private received=0;private bytesOut=0;private bytesIn=0;private latency=0;
-  get diagnostics(){return `ROOM      ${this.ready?"connected":"offline"} · ack ${this.latency.toFixed(0)} ms · messages ${this.sent}/${this.received} · KiB ${(this.bytesOut/1024).toFixed(1)}/${(this.bytesIn/1024).toFixed(1)}`;}
+  private sent=0;private received=0;private bytesOut=0;private bytesIn=0;private latency:number|undefined;
+  get ping(){return this.ready?this.latency:undefined;}
+  get diagnostics(){return `ROOM      ${this.ready?"connected":"offline"} · ack ${this.latency?.toFixed(0)??"—"} ms · messages ${this.sent}/${this.received} · KiB ${(this.bytesOut/1024).toFixed(1)}/${(this.bytesIn/1024).toFixed(1)}`;}
   private send(data:object){const payload=JSON.stringify(data);this.socket!.send(payload);this.sent++;this.bytesOut+=new TextEncoder().encode(payload).length;}
   private peers = new Map<number, { mesh: T.Mesh; target: T.Vector3 }>();
   private geometry = new T.BoxGeometry(0.6, 1.7, 0.6);

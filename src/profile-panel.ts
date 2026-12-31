@@ -86,8 +86,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     element("profile-display-name").textContent = profile.name || "Choose a username";
     element("profile-bio-display").textContent = profile.bio || "No bio yet.";
     element("profile-language-display").textContent = profile.languages?.join(", ") || "None selected";
-    element("profile-presence-display").textContent = profile.presence
-      ? `Preferred: ${PRESENCE_NAMES[profile.presence]} (local)` : "Presence unavailable";
+    element("profile-presence-wrap").hidden = !profile.presence;
+    element("profile-presence-display").textContent = profile.presence ? PRESENCE_NAMES[profile.presence] + " (local)" : "";
     name.value = profile.name;
     bio.value = profile.bio ?? "";
     presence.value = profile.presence ?? "";

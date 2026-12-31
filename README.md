@@ -463,3 +463,20 @@ load testing remain future work. Mail is text-only, and the service
 enforces device authentication, participant-only reads, per-user folders,
 blocking, payload/rate limits and capacity bounds.
 Run `npm run social:test` for local persistence and permission regression tests.
+
+### Interface polish and activities
+
+The main menu has an updates book, CPS test, calendar, missions, and Royale
+(Luck Royal, Gold Royal, Gem Royal). The event banner beside Watch Ad rotates
+active event images every five seconds, supports manual navigation and pause,
+and respects reduced motion. Populate the published event, update and mission
+lists in `src/menu-events.ts`; empty lists are intentional. No missions,
+event art, prizes, draws or currency mechanics are invented.
+
+The profile uses a compact desktop overview, square close controls, icon-only
+social links and hides unselected presence. Smaller screens and enlarged
+accessibility text may still scroll to keep all content accessible. Settings
+include Light/Dark UI theme, Keybinds, FPS, room acknowledgement ping, rolling
+one-second CPS and incoming friend request permission. The local social server
+enforces the latter for new requests after preference synchronization. The
+standalone CPS board supports 1, 5, 10, 15, 30 and 60-second tests.

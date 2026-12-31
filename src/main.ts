@@ -7,6 +7,7 @@ import { followDistance, recommendedTier } from "./settings/camera-quality";
 import { mountSettings } from "./settings/panel";
 import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
+import {ClickWindow} from "./menu-activities";
 import { MenuSceneHost } from "./menu-scene-host";
 import { MENU_CHARACTER } from "./menu-character";
 import { LocalCaptureLibrary } from "./profile-captures";
@@ -1077,10 +1078,10 @@ function animate():void{
   chunkRenderer.updateAroundPlayer(camera.position,radius);
   const target=playing()&&!inventoryOpen?aimTarget():undefined;outline.visible=!!target;
   if(target)outline.position.copy(target.position);
-  if(preferences.coordinates||preferences.fps){
+  if(preferences.coordinates||preferences.fps||preferences.ping||preferences.cps){
     statsTime+=frameDelta;statsFrames++;
     if(statsTime>=.5){
-      quickStats.textContent=[...(preferences.fps?["FPS "+Math.round(statsFrames/statsTime)]:[]),...(preferences.coordinates?["XYZ "+[camera.position.x,camera.position.y,camera.position.z].map(n=>n.toFixed(1)).join(" / ")]:[])].join("\n");
+      quickStats.textContent=[...(preferences.fps?["FPS "+Math.round(statsFrames/statsTime)]:[]),...(preferences.ping?["PING "+(peer?.ping!==undefined?Math.round(peer.ping)+" ms":online?"—":"Offline")]:[]),...(preferences.cps?["CPS "+gameClicks.count(performance.now())]:[]),...(preferences.coordinates?["XYZ "+[camera.position.x,camera.position.y,camera.position.z].map(n=>n.toFixed(1)).join(" / ")]:[])].join("\n");
       statsTime=0;statsFrames=0;
     }
   }
@@ -1096,6 +1097,8 @@ const chunkDebug=new THREE.Box3Helper(new THREE.Box3(),0xffff55), collisionDebug
 scene.add(chunkDebug,collisionDebug);chunkDebug.visible=collisionDebug.visible=false;
 const quickStats=document.querySelector<HTMLElement>("#quick-stats")!;
 let statsTime=0,statsFrames=0;
+const gameClicks=new ClickWindow();
+window.addEventListener("pointerdown",event=>{if(event.isTrusted&&playing()&&!inventoryOpen&&!settingsPanel.isOpen()&&(event.button===0||event.button===2))gameClicks.record(performance.now());});
 let composer:EffectComposer|undefined,renderPass:RenderPass|undefined,fxaa:ShaderPass|undefined,outputPass:OutputPass|undefined;
 const frameHistory:number[]=[];
 function updateAntialias(){
@@ -1138,7 +1141,8 @@ function applyPreferences(p:Preferences){
   document.body.dataset.palette=p.colorPalette;
   soundCue.hidden=true;
   crosshair.dataset.shape=p.crosshairShape;
-  selectedName.hidden=!p.blockName;quickStats.hidden=!(p.coordinates||p.fps);
+  selectedName.hidden=!p.blockName;quickStats.hidden=!(p.coordinates||p.fps||p.ping||p.cps);
+  document.body.classList.toggle("theme-dark",p.theme==="dark");
   document.body.classList.toggle("settings-large",p.largeText);
   document.body.classList.toggle("settings-contrast",p.highContrast);
   document.body.classList.toggle("settings-reduced",reducedMotion);
@@ -1148,7 +1152,7 @@ function applyPreferences(p:Preferences){
   }
 }
 const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
-  applyPreferences(p);return savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},p);
+  applyPreferences(p);const saved=savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},p);if(saved)void menu.syncFriendPreference().catch(()=>showToast("Friend request preference will sync when the social service reconnects."));return saved;
 },p=>{void audio.preview(p).catch(()=>showToast("Audio unavailable"));},mountWorldActions,()=>currentTerrain.seed,()=>{
   const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
   const cores=navigator.hardwareConcurrency,maxTexture=renderer.capabilities.maxTextureSize;

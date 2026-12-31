@@ -38,7 +38,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
     const current=draft[f.key];
     const input=document.createElement(f.choices||f.numbers?"select":"input");input.id=label.htmlFor;
     if(input instanceof HTMLSelectElement){
-      for(const c of f.choices??f.numbers?.map(String)??[])input.add(new Option(c==="0"&&f.key==="fpsLimit"?"Unlimited":c,c));
+      for(const c of f.choices??f.numbers?.map(String)??[])input.add(new Option(c==="0"&&f.key==="fpsLimit"?"Unlimited":f.key==="theme"?c[0].toUpperCase()+c.slice(1):c,c));
       input.value=String(current);input.onchange=()=>updateField(f,f.numbers?Number(input.value):input.value);div.append(input);
     }else if(typeof current==="number"){
       const controls=document.createElement("div");controls.className="settings-range";
@@ -57,7 +57,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   function render(){
     track();capture=undefined;content.oninput=null;nav.replaceChildren();content.replaceChildren();
     visibleCategories.forEach((c,i)=>{
-      const b=document.createElement("button");b.textContent=c.name;b.type="button";b.setAttribute("aria-pressed",String(i===active&&!search.value));
+      const b=document.createElement("button");b.textContent=c.name==="PC Controls"?"Keybinds":c.name;b.type="button";b.setAttribute("aria-pressed",String(i===active&&!search.value));
       b.onclick=()=>{active=i;search.value="";render();};nav.append(b);
     });
     const term=search.value.trim().toLowerCase();
@@ -71,8 +71,8 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       div.append(label,select);content.append(div);
     }
     content.append(...fields.map(row));
-    if(!fields.length&&term)content.textContent="No matching settings.";
-    if(!term&&visibleCategories[active].name==="PC Controls"){
+    if(!fields.length&&term&&!["keybind","keybinds","controls"].includes(term))content.textContent="No matching settings.";
+    if((!term&&visibleCategories[active].name==="PC Controls")||["keybind","keybinds","controls"].includes(term)){
       for(const action of Object.keys(keyDefaults) as Action[]){
         const row=document.createElement("div");row.className="settings-row";
         const label=document.createElement("span");label.textContent=actionLabels[action];

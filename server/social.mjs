@@ -50,6 +50,7 @@ export function createSocialStore(file, now = Date.now) {
         d.users.push(u);
       }
       u.name = name; u.presence = preferred;
+      if(typeof input.allowFriendRequests==="boolean")u.allowFriendRequests=input.allowFriendRequests;
       return u;
     });
     presence.set(result.id, now());
@@ -75,6 +76,10 @@ export function createSocialStore(file, now = Date.now) {
     const me = identify(token);
     if (!me) fail("Connect your local profile first.", 401);
     if (op === "state") return snapshot(me);
+    if(op==="friend-preference"){
+      if(typeof input.allowFriendRequests!=="boolean")fail("Invalid friend request preference.");
+      return mutate(d=>{userFor(d,me.id).allowFriendRequests=input.allowFriendRequests;return {ok:true};});
+    }
     if (op === "search") {
       const target = lookup(db, clean(input.query, 80));
       return target && target.id !== me.id && !blocked(db, me.id,target.id) ? publicUser(target) : null;
@@ -93,6 +98,7 @@ export function createSocialStore(file, now = Date.now) {
       switch (op) {
         case "request":
           assertTarget();
+          if(target.allowFriendRequests===false)fail("Player is not accepting friend requests.",403);
           if(d.relations.some(r=>r.key===pair(me.id,target.id))) fail("Friend or pending request already exists.",409);
           for(const id of [me.id,target.id]) limit(d.relations.filter(r=>r.from===id||r.to===id),200);
           d.relations.push({id:randomUUID(),key:pair(me.id,target.id),from:me.id,to:target.id,status:"pending",at:now()}); break;

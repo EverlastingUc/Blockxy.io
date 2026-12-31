@@ -103,6 +103,17 @@ describe("main menu foundation", () => {
     get("#dialog-close").click();
     expect(get("#menu-dialog").open).toBe(false);
   });
+  it("opens activity panels without changing gameplay or generating rewards", () => {
+    const {get,menu}=harness();
+    for(const [id,title] of [["book","Updates"],["mission","Missions"],["wheel","Royale"]]){
+      get("#"+id+"-button").click();
+      expect(get("#dialog-title").textContent).toBe(title);
+      expect(get("#activity-options").hidden).toBe(false);
+      expect(menu.canLaunch()).toBe(false);
+      get("#dialog-close").click();
+      expect(get("#activity-options").hidden).toBe(true);
+    }
+  });
   it("routes mail and notifications independently from friends", () => {
     const {get} = harness();
     get("#friends-button").click();

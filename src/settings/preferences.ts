@@ -8,7 +8,7 @@ export const scalarDefaults = {
   muted: false, muteUnfocused: false,
   fov: 75, sensitivity: 80, horizontal: 100, vertical: 100, invertY: false, bobbing: true, shake: true,
   uiScale: 100, crosshairSize: 18, crosshairThickness: 2, crosshairColor: "#ffffff",
-  crosshairOpacity: 100, crosshairShape: "cross", hotbarScale: 100, coordinates: false, fps: false,
+  crosshairOpacity: 100, crosshairShape: "cross", hotbarScale: 100, coordinates: false, fps: false, ping:false, cps:false, theme:"light", allowFriendRequests:true,
   blockName: true, tooltips: true, hudOpacity: 100, menuMotion: true, menuScene: true,
   antialias:false, waterOpacity:72, shadowResolution: 2048, shadowDistance: 32, textureFiltering:"pixel", lightingQuality:100, waterQuality:"reflective", particleDensity:100, fogDistance:115,
   fpsLimit:60, backgroundFps:15, adaptiveGraphics:true, lowMemory:false, chunkBudget:4, meshDetail:3, diagnostics:false,
@@ -61,7 +61,10 @@ export const categories: {name: string; fields: Field[]}[] = [
     {key:"crosshairShape",label:"Crosshair shape",description:"Select the aiming marker.",choices:["cross","dot","ring"]},
     {key:"hotbarScale",label:"Hotbar scale",description:"Size of inventory shortcuts (%).",min:60,max:125,step:5},
     {key:"coordinates",label:"Coordinates",description:"Show player coordinates."},
-    {key:"fps",label:"FPS counter",description:"Show frame rate."},
+    {key:"fps",label:"Show FPS",description:"Show frame rate."},
+    {key:"ping",label:"Show ping",description:"Show multiplayer room acknowledgement latency. Solo is offline."},
+    {key:"cps",label:"Show CPS",description:"Show gameplay clicks in the last second."},
+    {key:"theme",label:"Theme",description:"Light or dark interface.",choices:["light","dark"]},
     {key:"blockName",label:"Selected block name",description:"Show the equipped block above the hotbar."},
     {key:"tooltips",label:"Tooltips",description:"Display control hints for labeled menu buttons."},
     {key:"menuMotion",label:"Menu animations",description:"Animate the menu entrance and decorative cloud and daylight effects."},
@@ -87,6 +90,7 @@ categories[0].fields.push(
   {key:"particleDensity",label:"Particle density",description:"Percentage of weather and effect particles drawn.",min:10,max:100,step:10},
   {key:"fogDistance",label:"Fog distance",description:"Distance where fog fully fades terrain.",min:40,max:220,step:5},
 );
+categories.push({name:"Social",fields:[{key:"allowFriendRequests",label:"Let players send me friend requests",description:"Allow new incoming requests. Existing friends are unchanged."}]});
 categories.push({name:"Performance",fields:[
   {key:"fpsLimit",label:"FPS limit",description:"0 = unlimited.",numbers:[0,30,60,90,120,144]},
   {key:"backgroundFps",label:"Background FPS",description:"Limit when the document is hidden.",min:5,max:30},
