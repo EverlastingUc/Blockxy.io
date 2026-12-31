@@ -1,3 +1,4 @@
+import {padDefaults,validatePad,type PadBindings} from "./gamepad";
 import {keyDefaults,validateBindings,type Bindings} from "./input";
 import {defaultProfiles,validateProfiles,type HudProfile} from "./hud-layout";
 export const SETTINGS_KEY = "blockxy.settings.v1";
@@ -13,10 +14,15 @@ export const scalarDefaults = {
   fpsLimit:60, backgroundFps:15, adaptiveGraphics:true, lowMemory:false, chunkBudget:4, meshDetail:3, diagnostics:false,
   touchSensitivity:80,touchHorizontal:100,touchVertical:100,controllerSensitivity:100,controllerHorizontal:100,controllerVertical:100,joystickMode:"fixed",joystickSprint:85,autoSprint:false,tapBreak:false,
   defaultSeed:"",defaultMode:"creative",autosave:30, chunkBorders:false, collisionBoxes:false, lightingDebug:false, physicsDebug:false, frameGraph:false,
+  cameraView:"first",cameraDistance:4,cameraSmoothing:18,cameraTransition:true,sprintFov:6,
+  padDeadzone:15,padCurve:100,padThreshold:55,padInvertX:false,padInvertY:false,padVibration:false, padMenu:true,
+  memoryBudget:96, adaptiveTarget:60, autoRecovery:true, colorPalette:"normal", visualSound:false, flashReduction:false, textScale:100,
   reducedMotion: false, highContrast: false, largeText: false, sprintToggle: false, crouchToggle: false,
 };
-export type Preferences = typeof scalarDefaults & {bindings:Bindings;hudProfiles:HudProfile[];hudActive:number;sensitivityProfiles:{name:string;values:number[]}[]};
-export const defaults:Preferences={...scalarDefaults,bindings:{...keyDefaults},hudProfiles:defaultProfiles(),hudActive:0,sensitivityProfiles:[]};
+export type CorePreferences = typeof scalarDefaults & {bindings:Bindings;padBindings:PadBindings;hudProfiles:HudProfile[];hudActive:number;hudDevices:{portrait:number;landscape:number;tablet:number};sensitivityProfiles:{name:string;values:number[]}[]};
+export type WorldPreference={seed:string;mode:"creative"|"survival";autosave:number;distance:number};
+export type Preferences=CorePreferences & {settingsProfiles:{name:string;values:CorePreferences}[];worldPreferences:WorldPreference[]};
+export const defaults:Preferences={...scalarDefaults,bindings:{...keyDefaults},hudProfiles:defaultProfiles(),hudActive:0,sensitivityProfiles:[],padBindings:{...padDefaults},hudDevices:{portrait:-1,landscape:-1,tablet:-1},settingsProfiles:[],worldPreferences:[]};
 export type PreferenceKey = keyof typeof scalarDefaults;
 export type Field = {
   key: PreferenceKey; label: string; description: string;
@@ -110,6 +116,33 @@ categories.push({name:"Performance",fields:[
   {key:"physicsDebug",label:"Physics diagnostics",description:"Show player velocity, ground state and simulated body counts."},
   {key:"frameGraph",label:"Frame time graph",description:"Plot recent frame durations in the performance display."},
 ]});
+categories.find(c=>c.name==="Camera")!.fields.push(
+  {key:"cameraView",label:"Default camera",description:"First or third person view.",choices:["first","third"]},
+  {key:"cameraDistance",label:"Third-person distance",description:"Camera arm length before obstruction checks.",min:1,max:8,step:1},
+  {key:"cameraSmoothing",label:"Camera response",description:"Vertical position response rate; 0 disables smoothing.",min:0,max:30},
+  {key:"cameraTransition",label:"Smooth camera transition",description:"Ease between camera modes and out of obstructions."},
+  {key:"sprintFov",label:"Sprint FOV effect",description:"Extra field of view while sprinting.",min:0,max:15},
+);
+categories.find(c=>c.name==="Performance")!.fields.push(
+  {key:"memoryBudget",label:"Mesh and chunk budget (MiB)",description:"Estimated engine buffer threshold, not total browser memory.",numbers:[32,48,64,96,128,192]},
+  {key:"adaptiveTarget",label:"Adaptive target FPS",description:"Quality policy target, constrained by the frame cap.",numbers:[30,60,90,120]},
+  {key:"autoRecovery",label:"WebGL recovery",description:"Resume with conservative quality after a restored graphics context."},
+);
+categories.find(c=>c.name==="Accessibility")!.fields.push(
+  {key:"colorPalette",label:"HUD color palette",description:"Alternative HUD accents with text labels.",choices:["normal","deuteranopia","protanopia","tritanopia"]},
+  {key:"visualSound",label:"Visual sound cues",description:"Display nearby gameplay sound category and direction."},
+  {key:"flashReduction",label:"Reduce sudden light changes",description:"Limit bright fire lighting and smooth light intensity changes."},
+  {key:"textScale",label:"Text size",description:"Scale accessible menu and HUD text.",min:85,max:150,step:5},
+);
+categories.push({name:"Controller",fields:[
+  {key:"padDeadzone",label:"Stick deadzone",description:"Ignore low stick deflection (%).",min:0,max:40},
+  {key:"padCurve",label:"Stick response curve",description:"100 = linear; higher values soften small movements.",min:50,max:250,step:10},
+  {key:"padThreshold",label:"Trigger threshold",description:"Analog button activation percentage.",min:10,max:95,step:5},
+  {key:"padInvertX",label:"Invert controller horizontal",description:"Reverse right-stick horizontal direction."},
+  {key:"padInvertY",label:"Invert controller vertical",description:"Reverse right-stick vertical direction."},
+  {key:"padVibration",label:"Controller vibration",description:"Vibrate on impact if the browser and controller support it."},
+  {key:"padMenu",label:"Controller menu navigation",description:"Use D-pad to move focus, A to activate, B to go back."},
+]},{name:"Profiles",fields:[]});
 export const fields = categories.flatMap(c=>c.fields);
 export const presets = {
   Low: {renderDistance:2,resolution:65,shadows:false,particles:false,ambientOcclusion:false,antialias:false,shadowResolution:512,shadowDistance:12,textureFiltering:"pixel",lightingQuality:100,waterQuality:"matte",waterOpacity:72,particleDensity:50,fogDistance:60},
@@ -119,8 +152,8 @@ export const presets = {
 export function presetName(p: Preferences): string {
   return Object.entries(presets).find(([,values])=>Object.entries(values).every(([key,value])=>p[key as PreferenceKey]===value))?.[0]??"Custom";
 }
-export function validate(value: unknown): Preferences {
-  const p:Preferences = {...defaults,bindings:{...keyDefaults},hudProfiles:defaultProfiles(),sensitivityProfiles:[]};
+export function validateCore(value:unknown):CorePreferences{
+  const p:CorePreferences={...scalarDefaults,bindings:{...keyDefaults},padBindings:{...padDefaults},hudProfiles:defaultProfiles(),hudActive:0,hudDevices:{portrait:-1,landscape:-1,tablet:-1},sensitivityProfiles:[]};
   if (!value || typeof value !== "object") return p;
   const input = value as Record<string,unknown>;
   for(const f of fields){
@@ -133,19 +166,48 @@ export function validate(value: unknown): Preferences {
     if(typeof fallback==="string" && typeof v==="string" &&
       (f.text || f.choices?.includes(v) || (f.key==="crosshairColor" && /^#[0-9a-f]{6}$/i.test(v)))) Object.assign(p,{[f.key]:f.text?v.slice(0,128):v});
   }
-  p.bindings=validateBindings(input.bindings);
+  p.bindings=validateBindings(input.bindings);p.padBindings=validatePad(input.padBindings);
   p.hudProfiles=validateProfiles(input.hudProfiles);
   p.hudActive=typeof input.hudActive==="number"&&Number.isInteger(input.hudActive)?Math.max(0,Math.min(p.hudProfiles.length-1,input.hudActive)):0;
+  const devices=input.hudDevices as Partial<CorePreferences["hudDevices"]>|undefined;
+  for(const key of ["portrait","landscape","tablet"] as const){const n=devices?.[key];if(typeof n==="number"&&Number.isInteger(n)&&n>=-1&&n<p.hudProfiles.length)p.hudDevices[key]=n;}
   if(Array.isArray(input.sensitivityProfiles))p.sensitivityProfiles=input.sensitivityProfiles.slice(0,8).filter(v=>v&&typeof v.name==="string"&&Array.isArray(v.values)&&[6,9].includes(v.values.length)&&v.values.every((n:unknown)=>typeof n==="number"&&Number.isFinite(n))).map(v=>({name:v.name.slice(0,30),values:[...v.values.map((n:number)=>Math.min(200,Math.max(10,n))),...(v.values.length===6?[100,100,100]:[])]}));
   return p;
+}
+export function validate(value:unknown):Preferences{
+  const p:Preferences={...validateCore(value),settingsProfiles:[],worldPreferences:[]};
+  if(!value||typeof value!=="object")return p;
+  const input=value as Record<string,unknown>;
+  if(Array.isArray(input.settingsProfiles))p.settingsProfiles=input.settingsProfiles.slice(0,6).filter(v=>v&&typeof v.name==="string"&&v.values&&typeof v.values==="object").map(v=>({name:v.name.trim().slice(0,30)||"Profile",values:validateCore(v.values)}));
+  if(Array.isArray(input.worldPreferences)){
+    const seeds=new Set<string>();
+    for(const v of input.worldPreferences.slice(0,32)){
+      if(!v||typeof v.seed!=="string"||!v.seed||v.seed.length>128||seeds.has(v.seed)||!["creative","survival"].includes(v.mode))continue;
+      if(typeof v.autosave!=="number"||!Number.isFinite(v.autosave)||typeof v.distance!=="number"||!Number.isFinite(v.distance))continue;
+      seeds.add(v.seed);p.worldPreferences.push({seed:v.seed,mode:v.mode,autosave:Math.max(0,Math.min(300,Math.round(v.autosave/5)*5)),distance:Math.max(1,Math.min(12,Math.round(v.distance)))});
+    }
+  }
+  return p;
+}
+export function profileForDevice(p:CorePreferences,width:number,height:number){
+  const index=p.hudDevices[Math.min(width,height)>=600?"tablet":height>width?"portrait":"landscape"];
+  return p.hudProfiles[index>=0?index:p.hudActive];
 }
 export function loadPreferences(storage: Pick<Storage,"getItem">): Preferences {
   try {
     const record=JSON.parse(storage.getItem(SETTINGS_KEY)??"null");
-    return record?.version===1 ? validate(record.preferences) : {...defaults};
-  } catch {return {...defaults};}
+    return record?.version===1||record?.version===2 ? validate(record.preferences) : validate(null);
+  } catch {return validate(null);}
 }
 export function savePreferences(storage: Pick<Storage,"setItem">, p: Preferences): boolean {
-  try {storage.setItem(SETTINGS_KEY,JSON.stringify({version:1,preferences:validate(p)}));return true;}
+  try {storage.setItem(SETTINGS_KEY,JSON.stringify({version:2,preferences:validate(p)}));return true;}
   catch {return false;}
+}
+
+export function exportPreferences(p:Preferences){return JSON.stringify({format:"blockxy-settings",version:2,preferences:validate(p)},null,2);}
+export function importPreferences(text:string):Preferences{
+  if(text.length>500000)throw Error("Settings file is too large");
+  const value=JSON.parse(text);
+  if(value?.format!=="blockxy-settings"||![1,2].includes(value.version)||!value.preferences||typeof value.preferences!=="object"||Array.isArray(value.preferences))throw Error("Unsupported settings file");
+  return validate(value.preferences);
 }

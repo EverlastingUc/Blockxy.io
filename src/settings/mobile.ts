@@ -1,5 +1,5 @@
 import {controlStyle,hotbarGeometry,hudActions,joystickVector,type HudAction} from "./hud-layout";
-import type {Preferences} from "./preferences";
+import {profileForDevice,type Preferences} from "./preferences";
 export function mountMobile(root:HTMLElement,get:()=>Preferences,action:(id:HudAction,pressed:boolean)=>void){
   const layer=document.createElement("div");layer.className="mobile-hud";root.append(layer);
   let vector={x:0,y:0};
@@ -27,9 +27,11 @@ export function mountMobile(root:HTMLElement,get:()=>Preferences,action:(id:HudA
     buttons.set(id,b);layer.append(b);
   }
   const hotbar=root.querySelector<HTMLElement>("#hotbar")!,name=root.querySelector<HTMLElement>("#selected-name")!;
+  let previousSize="";
   function refresh(){
-    const p=get(),layout=p.hudProfiles[p.hudActive].layout;
-    if(!layer.clientWidth||!layer.clientHeight)return;
+    const p=get(),layout=profileForDevice(p,layer.clientWidth,layer.clientHeight).layout;
+    if(!layer.clientWidth||!layer.clientHeight){reset();return;}
+    const dimensions=layer.clientWidth+":"+layer.clientHeight;if(previousSize!==dimensions){reset();previousSize=dimensions;}
     for(const [id,b] of buttons){const c=layout[id];Object.assign(b.style,controlStyle(c,layer.clientWidth,layer.clientHeight));b.hidden=!c.visible;}
     const g=hotbarGeometry({...layout.hotbar,size:layout.hotbar.size*p.hotbarScale/100},layer.clientWidth,layer.clientHeight,hotbar.offsetWidth,hotbar.offsetHeight);
     const left=layer.offsetLeft+g.x,top=layer.offsetTop+g.y;

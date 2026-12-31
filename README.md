@@ -170,6 +170,17 @@ See [the 60-system Hard checklist](docs/PHYSICS_HARD.md) for implementation
 levels and limitations. Experimental simulations run in isolated transient
 labs; they are not yet production-grade or integrated into persistent terrain.
 
+### Hard settings
+
+- Custom HUD: share/import/export versioned `BXY1` codes and local HUD files, optionally including touch sensitivity; alignment guides, snap grid, overlap warnings, undo/redo, and device-specific layouts (portrait, landscape, tablet).
+- Controller: configurable button mappings, radial deadzone, response curve, analog trigger threshold, axis inversion, optional supported haptics, and D-pad menu focus / A activate / B back. Held inputs are released on disconnect. Standard-layout controllers are recommended.
+- Camera: saved first/third-person preference, adjustable third-person arm distance, collision-safe easing, response speed, sprint FOV adjustment and a framing preview in settings.
+- Performance: target FPS and estimated engine-buffer budget, automatic resolution/chunk radius/chunk work-budget adjustment, memory-pressure mesh/FXAA reduction, capability-based preset recommendation, and WebGL context restoration with optional conservative recovery.
+- Accessibility: HUD accent palettes, directional text cues for positional sounds, reduced flash/particle/camera effects, readable text scaling and an accessibility preset.
+- Persistence: version-2 settings migration with validation, six named local profiles, JSON import/export, draft undo and optional per-seed local world mode, autosave and render-distance overrides. No account or cloud sync is implied.
+
+All settings are local, and hardware features depend on browser support. The camera preview is a framing diagram, not a second live 3D renderer. The memory estimate covers engine buffers, not total browser memory. Physical controller/mobile checks, actual 4 GB RAM gameplay benchmarks, WebGL context-loss exercises and assistive-technology testing remain manual validation tasks.
+
 ## Controls
 
 | Input | Action |

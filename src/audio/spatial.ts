@@ -20,6 +20,7 @@ const profiles:Record<SurfaceSound,{duration:number;frequency:number;gain:number
 };
 /** Procedural non-musical impact noises, positioned with the Web Audio HRTF panner. */
 export class SpatialSound {
+  onCue?: (kind:SurfaceSound,point:Vec3,category?: "footsteps"|"breaking"|"placement"|"water")=>void;
   private voices=0;
   private ctx?:AudioContext;
   private master?:GainNode;
@@ -62,6 +63,7 @@ export class SpatialSound {
     l.forwardX.setValueAtTime(forward.x,t);l.forwardY.setValueAtTime(forward.y,t);l.forwardZ.setValueAtTime(forward.z,t);
   }
   play(kind:SurfaceSound,point:Vec3,velocity:Vec3={x:0,y:0,z:0},category?:"footsteps"|"breaking"|"placement"|"water"):void {
+    this.onCue?.(kind,point,category);
     const ctx=this.ctx;if(!ctx||ctx.state!=="running"||this.voices>=12)return;this.voices++;
     const profile=profiles[kind],buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*profile.duration),ctx.sampleRate);
     const data=buffer.getChannelData(0);

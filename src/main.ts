@@ -1,6 +1,8 @@
 import { resolveKey, bindingLabel } from "./settings/input";
 import { mountMobile } from "./settings/mobile";
 import type { HudAction } from "./settings/hud-layout";
+import { activePad, PadEdges, stick, type PadAction } from "./settings/gamepad";
+import { followDistance, recommendedTier } from "./settings/camera-quality";
 import { mountSettings } from "./settings/panel";
 import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
@@ -154,6 +156,8 @@ pickupMesh.count=0;pickupMesh.frustumCulled=false;scene.add(pickupMesh);
 const pickupTransform=new THREE.Matrix4();
 
 let worldStarted=false;
+const worldOverride=()=>worldStarted&&!online?preferences.worldPreferences.find(v=>v.seed===currentTerrain.seed):undefined;
+const worldDistance=()=>worldOverride()?.distance??renderDistance;
 function spawnPosition():THREE.Vector3{
   for(let r=0;r<=12;r++)for(let x=-r;x<=r;x++)for(let z=-r;z<=r;z++){
     if(Math.max(Math.abs(x),Math.abs(z))!==r)continue;
@@ -296,8 +300,8 @@ function removeBlock(position:{x:number;y:number;z:number}):void{
   if(voxelWorld.getBlock(position)===BlockId.Air)return;
   audio.play(surfaceSound(voxelWorld.getBlock(position)),position,undefined,"breaking");blockHistory.edit(position,BlockId.Air);chunkRenderer.rebuildDirty();
 }
-terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.lowMemory?1:6);
-chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));
+terrainStream.update(camera.position,Math.min(worldDistance(),preferences.lowMemory?2:12),preferences.lowMemory?1:6);
+chunkRenderer.updateAroundPlayer(camera.position,Math.min(worldDistance(),preferences.lowMemory?2:12));
 const outlineBox=new THREE.BoxGeometry(1.006,1.006,1.006);
 const outlineGeometry=new THREE.EdgesGeometry(outlineBox);outlineBox.dispose();
 const outline=new THREE.LineSegments(outlineGeometry,new THREE.LineBasicMaterial({color:0x161b22,transparent:true,opacity:.95,depthWrite:false}));
@@ -335,7 +339,7 @@ function updatePerformance(delta:number):void{
     `FPS       ${fps}`,
     `BLOCKS    ${blockCount.toLocaleString()}`,
     `CHUNKS    ${chunkRenderer.renderedChunkCount} rendered / ${voxelWorld.loadedChunkCount} stored`,
-    `DISTANCE  ${renderDistance} chunks`,
+    `DISTANCE  ${worldDistance()} chunks`,
     `SEED      ${currentTerrain.seed}`,
     `EDITS     ${currentTerrain.editCount}`,
     ...(peer?[peer.diagnostics]:[]),
@@ -437,7 +441,7 @@ document.querySelector("#play-button")!.addEventListener("click",()=>{
   if(seed!==currentTerrain.seed){
     try{activateTerrain(readSeed(seed));saveBlocked=false;restoreRuntime(seed);}catch{showToast("Invalid saved seed! Choose another seed.");return;}
   }
-  seedInput.value=currentTerrain.seed;worldStarted=true;creativeMode=preferences.defaultMode==="creative";updateMode();
+  seedInput.value=currentTerrain.seed;worldStarted=true;creativeMode=(worldOverride()?.mode??preferences.defaultMode)==="creative";updateMode();
   if(saveBlocked)showToast("Save invalid; write disabled to protect original");
   try{localStorage.setItem(SEED_LAST,currentTerrain.seed);}catch{/* Storage unavailable. */}
   const url=new URL(location.href);url.searchParams.set("seed",currentTerrain.seed);history.replaceState(null,"",url);
@@ -461,24 +465,30 @@ controls.addEventListener("lock",()=>{
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
-controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
+controls.addEventListener("unlock",()=>{mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();padKeys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
   if(inventoryOpen)return;
   if(welcome.classList.contains("hidden"))pause.classList.remove("hidden");
   crosshair.style.display="none";
 });
 
-const keys=new Set<string>();
+const keys=new Set<string>(),padKeys=new Set<string>();
+const keyDown=(code:string)=>keys.has(code)||padKeys.has(code);
+const padEdges=new PadEdges();
+let currentPad:Gamepad|undefined,controllerPlaying=false,controllerDispatch=false,controllerMenuDispatch=false;
+let menuHeld=new Set<number>(),padReady=false;
 let sprintLatched=false,crouchLatched=false;
-const sprintActive=()=> (preferences.sprintToggle?sprintLatched:keys.has("ControlLeft")||keys.has("ControlRight"))||(preferences.autoSprint&&!!mobileInput&&Math.hypot(mobileInput.vector().x,mobileInput.vector().y)>=preferences.joystickSprint/100);
-const crouchActive=()=>preferences.crouchToggle?crouchLatched:keys.has("ShiftLeft")||keys.has("ShiftRight");
+const sprintActive=()=> (preferences.sprintToggle?sprintLatched:keyDown("ControlLeft")||keyDown("ControlRight"))||(preferences.autoSprint&&!!mobileInput&&Math.hypot(mobileInput.vector().x,mobileInput.vector().y)>=preferences.joystickSprint/100);
+const crouchActive=()=>preferences.crouchToggle?crouchLatched:keyDown("ShiftLeft")||keyDown("ShiftRight");
 const touch=matchMedia("(pointer: coarse)").matches;
 let touchPlaying=false;
-function playing(){return touch?touchPlaying:controls.isLocked;}
+function playing(){return controllerPlaying||(touch?touchPlaying:controls.isLocked);}
 function enterPlay(){
+  if(controllerMenuDispatch){controllerPlaying=true;padReady=false;controls.dispatchEvent({type:"lock"});return;}
   if(!touch){controls.lock();return;}
   touchPlaying=true;controls.dispatchEvent({type:"lock"});
 }
 function leavePlay(){
+  if(controllerPlaying){controllerPlaying=false;controls.dispatchEvent({type:"unlock"});return;}
   if(!touch){controls.unlock();return;}
   touchPlaying=false;controls.dispatchEvent({type:"unlock"});
 }
@@ -486,11 +496,11 @@ let mobileInput:ReturnType<typeof mountMobile>|undefined;
 let mobileDispatch=false;
 let tapMineTarget:string|undefined;
 const mobileCodes:Partial<Record<HudAction,string>>={jump:"Space",down:"ShiftLeft",sprint:"ControlLeft",inventory:"KeyE",rotate:"KeyF",camera:"KeyV",slide:"KeyQ",mode:"KeyG"};
-function mobileAction(id:HudAction,pressed:boolean){
+function mobileAction(id:HudAction,pressed:boolean,fromPad=false){
   if(pressed&&id==="pause"){leavePlay();return;}
   if(pressed&&(id==="previous"||id==="next")){chooseHotbarSlot(selectedSlot+(id==="next"?1:-1));return;}
   if(id==="mine"||id==="place"){
-    if(id==="mine"&&preferences.tapBreak&&!creativeMode&&!online){
+    if(id==="mine"&&!fromPad&&preferences.tapBreak&&!creativeMode&&!online){
       if(pressed){if(mining){mining=false;tapMineTarget=undefined;runtime.cancel();}else{const hit=aimTarget();if(hit){mining=true;tapMineTarget=JSON.stringify(hit.position);}}}return;
     }
     mobileDispatch=true;
@@ -500,6 +510,52 @@ function mobileAction(id:HudAction,pressed:boolean){
   const code=mobileCodes[id];if(!code)return;
   mobileDispatch=true;
   try{window.dispatchEvent(new KeyboardEvent(pressed?"keydown":"keyup",{code}));}finally{mobileDispatch=false;}
+}
+function dispatchPad(action:PadAction,on:boolean){
+  controllerDispatch=true;
+  try{mobileAction(action==="break"?"mine":action, on,true);}finally{controllerDispatch=false;}
+}
+function pollController(){
+  const pad=activePad();
+  if(currentPad&&(!pad||pad.index!==currentPad.index)){
+    padEdges.clear(dispatchPad);padKeys.clear();menuHeld.clear();padReady=false;
+    if(controllerPlaying)leavePlay();
+  }
+  currentPad=pad;
+  if(playing()&&!inventoryOpen){
+    if(!padReady&&!pad?.buttons.some(b=>b.pressed||b.value>=preferences.padThreshold/100))padReady=true;
+    if(padReady)padEdges.update(pad,preferences.padBindings,preferences.padThreshold/100,dispatchPad);
+    // Record menu buttons as held so the same press cannot activate a menu.
+    menuHeld=new Set([0,1,12,13,14,15].filter(i=>pad?.buttons[i]?.pressed));
+    return;
+  }
+  padReady=false;padEdges.clear(dispatchPad);padKeys.clear();
+  const buttons=new Set([0,1,12,13,14,15].filter(i=>pad?.buttons[i]?.pressed));
+  const edge=(i:number)=>buttons.has(i)&&!menuHeld.has(i);
+  menuHeld=buttons;
+  if(!preferences.padMenu||!pad)return;
+  const root=document.querySelector<HTMLElement>("dialog[open]")??(inventoryOpen?inventory:!welcome.classList.contains("hidden")?welcome:pause);
+  const focusable=Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]")).filter(e=>e.getClientRects().length>0);
+  let index=focusable.indexOf(document.activeElement as HTMLElement);
+  const focused=focusable[index];
+  if((edge(14)||edge(15))&&(focused instanceof HTMLSelectElement||focused instanceof HTMLInputElement&&focused.type==="range")){
+    const step=edge(15)?1:-1;
+    if(focused instanceof HTMLSelectElement)focused.selectedIndex=Math.max(0,Math.min(focused.options.length-1,focused.selectedIndex+step));
+    else if(step>0)focused.stepUp();else focused.stepDown();
+    focused.dispatchEvent(new Event("input",{bubbles:true}));focused.dispatchEvent(new Event("change",{bubbles:true}));
+  }else if(edge(12)||edge(13)||edge(14)||edge(15)){
+    const direction=edge(12)||edge(14)?-1:1;
+    index=index<0?0:(index+direction+focusable.length)%focusable.length;
+    focusable[index]?.focus();
+  }
+  if(edge(0)||edge(1)){
+    controllerMenuDispatch=true;
+    try{
+      if(edge(0)){(focusable[index]??focusable[0])?.click();}
+      else if(root instanceof HTMLDialogElement){if(root.dispatchEvent(new Event("cancel",{cancelable:true})))root.close();}
+      else if(inventoryOpen)closeInventory();else if(root===pause)enterPlay();
+    }finally{controllerMenuDispatch=false;}
+  }
 }
 if(touch){
   mobileInput=mountMobile(hud,()=>preferences,mobileAction);
@@ -520,12 +576,25 @@ const simulationClock=new FixedClock();
 const playerState=createPlayer(camera.position);
 const cameraMotion=new CameraMotion();
 const renderCamera=camera.clone();
-let jumpPressed=false, thirdPerson=false, reducedMotion=false;
+let jumpPressed=false, thirdPerson=preferences.cameraView==="third", reducedMotion=false;
 let landingEffect=0;
 let weather:WeatherKind="clear";
 const fluids=new FluidSimulator(voxelWorld), fire=new FireSimulator(voxelWorld);
 
 const audio=new SpatialSound();
+const soundCue=document.createElement("div");soundCue.id="sound-cues";soundCue.hidden=true;soundCue.setAttribute("role","status");hud.append(soundCue);
+let cueTime=0,cueTimer=0;
+audio.onCue=(kind,point,category)=>{
+  const relative=new THREE.Vector3(point.x,point.y,point.z).sub(camera.position);
+  if(relative.length()>24)return;
+  if(preferences.padVibration&&(category==="breaking"||category==="placement"))void currentPad?.vibrationActuator?.playEffect("dual-rumble",{duration:80,strongMagnitude:.23,weakMagnitude:.15}).catch(()=>{});
+  if(!preferences.visualSound||performance.now()-cueTime<250)return;
+  cueTime=performance.now();
+  const near=relative.length()<2;relative.applyQuaternion(camera.quaternion.clone().invert());
+  const direction=near?"nearby":Math.abs(relative.x)>Math.abs(relative.z)?relative.x>0?"right":"left":relative.z>0?"behind":"ahead";
+  soundCue.textContent=(category??kind)+" · "+direction;soundCue.hidden=false;
+  clearTimeout(cueTimer);cueTimer=window.setTimeout(()=>{soundCue.hidden=true;},1500);
+};
 const cameraInertia=new CameraInertia();
 const previousEye=camera.position.clone();
 let physicsTicks=0, footstepTime=0;
@@ -642,13 +711,13 @@ window.addEventListener("keydown",event=>{
   if(event.altKey&&event.code==="KeyI"&&!online){event.preventDefault();importWorld();return;}
   if(code==="KeyF"&&!event.repeat&&playing()){const hit=aimTarget();if(hit&&runtime.rotate(hit.position))showToast("Conveyor rotated");}
   if(!code)return;
-  keys.add(code);
+  (controllerDispatch?padKeys:keys).add(code);
   if(playing()&&!event.repeat){
     if(preferences.sprintToggle&&(code==="ControlLeft"||code==="ControlRight"))sprintLatched=!sprintLatched;
     if(!creativeMode&&preferences.crouchToggle&&(code==="ShiftLeft"||code==="ShiftRight"))crouchLatched=!crouchLatched;
   }
   if(code==="Space"&&!event.repeat&&playing())jumpPressed=true;
-  if(code==="KeyV"&&!event.repeat&&playing()){thirdPerson=!thirdPerson;showToast(thirdPerson?"Third-person camera":"First-person camera");}
+  if(code==="KeyV"&&!event.repeat&&playing()){thirdPerson=!thirdPerson;preferences.cameraView=thirdPerson?"third":"first";savePreferences(localStorage,preferences);showToast(thirdPerson?"Third-person camera":"First-person camera");}
   if(code==="KeyM"&&!event.repeat&&playing()){preferences.reducedMotion=!preferences.reducedMotion;applyPreferences(preferences);savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
   if(code==="KeyH"&&!event.repeat&&playing())void cycleHardLab();
   if(code==="KeyJ"&&!event.repeat&&playing()&&hardLab){hardLab.action();showToast(hardLab.status);}
@@ -671,16 +740,17 @@ window.addEventListener("keydown",event=>{
   if(code==="KeyX"&&!event.repeat&&playing()&&!physicsLoading)clearPhysicsObjects();
   if(code==="KeyE"&&!event.repeat){if(inventoryOpen)closeInventory();else if(playing())openInventory();}
   if(code==="Escape"&&inventoryOpen){closeInventory();event.stopPropagation();}
+  else if(code==="Escape"&&controllerPlaying){leavePlay();event.stopPropagation();}
   if(code==="KeyG"&&!event.repeat){creativeMode=!creativeMode;sprintLatched=false;crouchLatched=false;blockHistory.clear();runtime.cancel();mining=false;tapMineTarget=undefined;playerState.velocity.y=0;updateMode();showToast(creativeMode?"Creative mode enabled":"Survival mode enabled");}
   if(code==="F3"&&!event.repeat){event.preventDefault();perfOverlay.classList.toggle("hidden");preferences.diagnostics=!perfOverlay.classList.contains("hidden");savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);perfFrames=0;perfElapsed=0;}
-  if(code==="BracketLeft"&&!event.repeat){renderDistance=Math.max(1,renderDistance-1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.chunkBudget);chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));showToast("Render distance · "+renderDistance+" chunks");}
-  if(code==="BracketRight"&&!event.repeat){renderDistance=Math.min(12,renderDistance+1);preferences.renderDistance=renderDistance;savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.chunkBudget);chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));showToast("Render distance · "+renderDistance+" chunks");}
+  if(code==="BracketLeft"&&!event.repeat){const distance=Math.max(1,worldDistance()-1);const override=worldOverride();if(override)override.distance=distance;else preferences.renderDistance=renderDistance=distance;savePreferences(localStorage,preferences);showToast("Render distance · "+distance+" chunks");}
+  if(code==="BracketRight"&&!event.repeat){const distance=Math.min(12,worldDistance()+1);const override=worldOverride();if(override)override.distance=distance;else preferences.renderDistance=renderDistance=distance;savePreferences(localStorage,preferences);showToast("Render distance · "+distance+" chunks");}
   if(creativeMode&&code==="KeyZ"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.undo();if(change){chunkRenderer.rebuildDirty();showToast("Undo");}}
   if(creativeMode&&code==="KeyY"&&event.ctrlKey&&!event.repeat){event.preventDefault();const change=blockHistory.redo();if(change){chunkRenderer.rebuildDirty();showToast("Redo");}}
   if(/^Digit[1-9]$/.test(code))chooseHotbarSlot(Number(code.slice(5))-1);
 });
-window.addEventListener("keyup",event=>keys.delete(mobileDispatch?event.code:resolveKey(preferences.bindings,event.code)));
-window.addEventListener("blur",()=>{keys.clear();sprintLatched=false;crouchLatched=false;jumpPressed=false;mining=false;tapMineTarget=undefined;runtime.cancel();mobileInput?.reset();simulationClock.reset();});
+window.addEventListener("keyup",event=>(controllerDispatch?padKeys:keys).delete(mobileDispatch?event.code:resolveKey(preferences.bindings,event.code)));
+window.addEventListener("blur",()=>{keys.clear();padKeys.clear();sprintLatched=false;crouchLatched=false;jumpPressed=false;mining=false;tapMineTarget=undefined;runtime.cancel();mobileInput?.reset();simulationClock.reset();});
 window.addEventListener("wheel",event=>{
   if(!playing())return;
   chooseHotbarSlot(selectedSlot+(event.deltaY>0?1:-1));
@@ -763,7 +833,7 @@ function activateTerrain(terrain:SeededTerrain):void{
   camera.position.copy(spawnPosition());Object.assign(playerState,createPlayer(camera.position));cameraInertia.reset();
   playerState.velocity={x:0,y:0,z:0};previousEye.copy(camera.position);simulationClock.reset();
   fluids.reset();fire.reset();
-  terrainStream.update(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12),preferences.lowMemory?1:6);chunkRenderer.updateAroundPlayer(camera.position,Math.min(renderDistance,preferences.lowMemory?2:12));
+  terrainStream.update(camera.position,Math.min(worldDistance(),preferences.lowMemory?2:12),preferences.lowMemory?1:6);chunkRenderer.updateAroundPlayer(camera.position,Math.min(worldDistance(),preferences.lowMemory?2:12));
 }
 function loadWorld():void{
   try{
@@ -784,14 +854,16 @@ function loadWorld():void{
 }
 window.addEventListener("pagehide",()=>{try{persistWorld();}catch{/* Storage unavailable. */}});
 let lastAutosave=Date.now();
-setInterval(()=>{if(worldStarted&&!online&&!saveBlocked&&preferences.autosave>0&&Date.now()-lastAutosave>=preferences.autosave*1000){lastAutosave=Date.now();try{persistWorld();}catch{showToast("Local backup full · check storage");}}},1000);
+setInterval(()=>{if(worldStarted&&!online&&!saveBlocked&&(worldOverride()?.autosave??preferences.autosave)>0&&Date.now()-lastAutosave>=(worldOverride()?.autosave??preferences.autosave)*1000){lastAutosave=Date.now();try{persistWorld();}catch{showToast("Local backup full · check storage");}}},1000);
 const clock=new THREE.Clock();
 const cameraArm=new THREE.Vector3();
 const localOffset=new THREE.Vector3();
-let accumulatedFrame=0;
+let accumulatedFrame=0, cameraArmLength=0, contextLost=false;
 function animate():void{
   requestAnimationFrame(animate);
+  pollController();
   accumulatedFrame+=clock.getDelta();
+  if(contextLost){accumulatedFrame=0;return;}
   if(!welcome.classList.contains("hidden")){accumulatedFrame=0;return;}
   const limit=document.hidden?preferences.backgroundFps:preferences.fpsLimit;
   if(limit&&accumulatedFrame+0.001<1/limit)return;
@@ -801,13 +873,15 @@ function animate():void{
     const interpolation=simulationClock.advance(frameDelta,dt=>{
       previousEye.copy(playerState.position);
       physicsTicks++;
-      const pad=navigator.getGamepads?.()[0];
-      const axis=(i:number)=>Math.abs(pad?.axes[i]??0)>.15?pad!.axes[i]:0;
-      camera.rotation.y-=axis(2)*dt*2*preferences.controllerSensitivity/100*preferences.controllerHorizontal/100;camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-axis(3)*dt*2*preferences.controllerSensitivity/100*preferences.controllerVertical/100*(preferences.invertY?-1:1),-1.55,1.55);
+      const axes=currentPad?.axes??[];
+      const move=stick(axes[0]??0,axes[1]??0,preferences.padDeadzone/100,preferences.padCurve/100);
+      const look=stick(axes[2]??0,axes[3]??0,preferences.padDeadzone/100,preferences.padCurve/100);
+      camera.rotation.y-=look.x*dt*2*preferences.controllerSensitivity/100*preferences.controllerHorizontal/100*(preferences.padInvertX?-1:1);
+      camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-look.y*dt*2*preferences.controllerSensitivity/100*preferences.controllerVertical/100*(preferences.padInvertY?-1:1),-1.55,1.55);
       const joystick=mobileInput?.vector()??{x:0,y:0};
-      const input={forward:THREE.MathUtils.clamp(Number(keys.has("KeyW"))-Number(keys.has("KeyS"))-axis(1)-joystick.y,-1,1),
-        right:THREE.MathUtils.clamp(Number(keys.has("KeyD"))-Number(keys.has("KeyA"))+axis(0)+joystick.x,-1,1),
-        vertical:Number(keys.has("Space")||!!pad?.buttons[0].pressed)-Number(keys.has("ShiftLeft")||keys.has("ShiftRight")||!!pad?.buttons[1].pressed),yaw:camera.rotation.y};
+      const input={forward:THREE.MathUtils.clamp(Number(keyDown("KeyW"))-Number(keyDown("KeyS"))-move.y-joystick.y,-1,1),
+        right:THREE.MathUtils.clamp(Number(keyDown("KeyD"))-Number(keyDown("KeyA"))+move.x+joystick.x,-1,1),
+        vertical:Number(keyDown("Space"))-Number(keyDown("ShiftLeft")||keyDown("ShiftRight")),yaw:camera.rotation.y};
       if(online){peer?.move(input);return;}
       runtime.step(dt,playerState.position,!creativeMode);
       if(mining&&!creativeMode){
@@ -834,7 +908,7 @@ function animate():void{
       }
       for(const platform of platforms)platform.simulation.advance(dt);
       const movement=sampleMovement(voxelWorld,fluids,playerState);
-      if(!creativeMode&&!playerState.grounded&&keys.has("KeyR")){
+      if(!creativeMode&&!playerState.grounded&&keyDown("KeyR")){
         playerState.velocity.x+=WEATHER[weather].wind.x*dt*.2;
         playerState.velocity.z+=WEATHER[weather].wind.z*dt*.2;
       }
@@ -852,8 +926,8 @@ function animate():void{
       const wasSwimming=playerState.swimming;
       stepPlayer(playerState,{
         ...input,sprint:sprintActive(),
-        jumpPressed,flying:creativeMode, glide:keys.has("KeyR"),slide:keys.has("KeyQ"),
-        stance:keys.has("KeyC")?"crawling":crouchActive()?"crouching":"standing",
+        jumpPressed,flying:creativeMode, glide:keyDown("KeyR"),slide:keyDown("KeyQ"),
+        stance:keyDown("KeyC")?"crawling":crouchActive()?"crouching":"standing",
       },dt,solidAt,movement);
       playerState.position.x=THREE.MathUtils.clamp(playerState.position.x,-WORLD_LIMIT+4,WORLD_LIMIT-4);
       playerState.position.z=THREE.MathUtils.clamp(playerState.position.z,-WORLD_LIMIT+4,WORLD_LIMIT-4);
@@ -879,9 +953,9 @@ function animate():void{
     previousEye.copy(playerState.position);camera.position.copy(playerState.position);
     jumpPressed=false;
   }
-  if(reducedMotion)cameraInertia.reset();
+  if(reducedMotion||!preferences.cameraSmoothing)cameraInertia.reset();
   // Smooth vertical stance changes while the physical eye and raycast remain authoritative.
-  const inertial=cameraInertia.update(camera.position,delta);
+  const inertial=cameraInertia.update(camera.position,delta,preferences.cameraSmoothing);
   renderCamera.position.copy(camera.position);
   if(!reducedMotion&&!thirdPerson&&!playerState.grounded)renderCamera.position.y=THREE.MathUtils.clamp(inertial.y,camera.position.y-.12,camera.position.y+.12);
   for(const [entity,mesh] of rigidVisuals){mesh.position.copy(entity.body.translation());mesh.quaternion.copy(entity.body.rotation());}
@@ -889,10 +963,10 @@ function animate():void{
   audio.environment(playerState.velocity,liquidOf(voxelWorld.getBlock(voxelAt(camera.position)))==="water",p=>{const cell=voxelAt(p);return solidAt(cell.x,cell.y,cell.z);});
   audio.listener(camera.position,camera.getWorldDirection(lookDirection));
   renderCamera.quaternion.copy(camera.quaternion);
-  const moving=Number(keys.has("KeyW")||keys.has("KeyS")||keys.has("KeyA")||keys.has("KeyD")||Math.hypot(mobileInput?.vector().x??0,mobileInput?.vector().y??0)>.1);
+  const moving=Number(Math.hypot(currentPad?.axes[0]??0,currentPad?.axes[1]??0)>preferences.padDeadzone/100||keyDown("KeyW")||keyDown("KeyS")||keyDown("KeyA")||keyDown("KeyD")||Math.hypot(mobileInput?.vector().x??0,mobileInput?.vector().y??0)>.1);
   const sprint=sprintActive();
   const effects=cameraMotion.update(delta,playing()?moving*PLAYER.walkSpeed:0,playerState.grounded&&!creativeMode,sprint);
-  renderCamera.fov=preferences.fov+(reducedMotion?0:playerState.swimming?-3:effects.fov-75);
+  renderCamera.fov=preferences.fov+(reducedMotion?0:playerState.swimming?-3:(effects.fov-75)/6*preferences.sprintFov);
   renderCamera.aspect=camera.aspect;
   renderCamera.updateProjectionMatrix();
   peer?.update(delta);
@@ -916,14 +990,18 @@ function animate():void{
 
   avatar.position.set(camera.position.x,camera.position.y-playerState.eyeHeight,camera.position.z);
   avatar.rotation.y=camera.rotation.y;
-  if(thirdPerson){
+  if(thirdPerson||cameraArmLength>.001){
     cameraArm.set(0,0,1).applyQuaternion(camera.quaternion);
-    const distance=cameraArmDistance(camera.position,cameraArm,4,solidAt);
-    renderCamera.position.addScaledVector(cameraArm,distance);
+    const target=thirdPerson?preferences.cameraDistance:0;
+    const limit=cameraArmDistance(camera.position,cameraArm,Math.max(target,cameraArmLength),solidAt);
+    cameraArmLength=followDistance(cameraArmLength,target,limit,delta,reducedMotion||!preferences.cameraTransition?0:Math.max(1,preferences.cameraSmoothing));
+    if(cameraArmLength<.001)cameraArmLength=0;
+    renderCamera.position.addScaledVector(cameraArm,cameraArmLength);
   }else if(!reducedMotion){
     if(preferences.bobbing){localOffset.set(effects.offset.x,effects.offset.y,effects.offset.z).applyQuaternion(camera.quaternion);renderCamera.position.add(localOffset);renderCamera.rotateZ(effects.roll);}
     if(preferences.shake)renderCamera.position.y-=landingEffect;
   }
+  avatar.visible=cameraArmLength>.8;
   healthLabel.hidden=creativeMode;
   healthLabel.textContent="Health · "+Math.ceil(playerState.health)+" / 100";
   if(preferences.shake&&!reducedMotion&&!thirdPerson)renderCamera.rotateZ(landingEffect*Math.sin(landingEffect*90));
@@ -935,7 +1013,7 @@ function animate():void{
   sun.target.position.copy(camera.position);sun.target.updateMatrixWorld();
   sun.position.copy(camera.position).add(new THREE.Vector3(-24,38,18));
   sun.intensity+=(climate.light*daylight*preferences.lightingQuality/100-sun.intensity)*Math.min(1,delta*3);
-  weatherParticles.visible=preferences.particles&&weather!=="clear";
+  weatherParticles.visible=preferences.particles&&!reducedMotion&&weather!=="clear";
   if(weatherParticles.visible){
     weatherParticles.material.size=climate.size;
     for(let i=0;i<particleCount;i++){
@@ -949,8 +1027,8 @@ function animate():void{
   }
   const nearest=fire.burning.reduce<import("./world/coordinates").VoxelPosition|undefined>((best,p)=>
     !best||Math.hypot(camera.position.x-p.x,camera.position.y-p.y,camera.position.z-p.z)<Math.hypot(camera.position.x-best.x,camera.position.y-best.y,camera.position.z-best.z)?p:best,undefined);
-  smoke.visible=preferences.particles&&!!nearest;
-  flameLight.intensity=nearest?4:0;
+  smoke.visible=preferences.particles&&!reducedMotion&&!!nearest;
+  flameLight.intensity=preferences.flashReduction?THREE.MathUtils.lerp(flameLight.intensity,nearest?4:0,Math.min(1,delta*2)):nearest?4:0;
   if(nearest){
     flameLight.position.copy(nearest);smoke.position.copy(nearest);
     for(let i=0;i<32;i++){
@@ -960,7 +1038,7 @@ function animate():void{
     }
     smokeGeo.attributes.position.needsUpdate=true;
   }
-  splashAge+=delta;splash.visible=preferences.particles&&splashAge<.55;
+  splashAge+=delta;splash.visible=preferences.particles&&!reducedMotion&&splashAge<.55;
   if(splash.visible){
     splash.position.copy(splashCenter);
     for(let i=0;i<splashMotion.length;i++){
@@ -969,11 +1047,11 @@ function animate():void{
     }
     splashGeo.attributes.position.needsUpdate=true;
   }
-  if(preferences.adaptiveGraphics&&quality.record(frameDelta,quality.samples.length===119?chunkRenderer.bytes+voxelWorld.loadedChunkCount*16384:0)){
+  if(preferences.adaptiveGraphics&&quality.record(frameDelta,quality.samples.length===119?chunkRenderer.bytes+voxelWorld.loadedChunkCount*16384:0,Math.min(preferences.adaptiveTarget,preferences.fpsLimit||preferences.adaptiveTarget),preferences.memoryBudget,preferences.chunkBudget)){
     applyGraphics();
   }
-  const radius=Math.min(renderDistance,preferences.adaptiveGraphics?quality.limit:12,preferences.lowMemory?2:12);
-  if(terrainStream.update(camera.position,radius,preferences.lowMemory?1:preferences.chunkBudget)){fluids.pruneUnloaded();lighting.prune();}
+  const radius=Math.min(worldDistance(),preferences.adaptiveGraphics?quality.limit:12,preferences.lowMemory?2:12);
+  if(terrainStream.update(camera.position,radius,preferences.lowMemory?1:preferences.adaptiveGraphics?quality.budget:preferences.chunkBudget)){fluids.pruneUnloaded();lighting.prune();}
   if(physicsTicks%3===0||!playing())lighting.update();
   chunkRenderer.updateAroundPlayer(camera.position,radius);
   const target=playing()&&!inventoryOpen?aimTarget():undefined;outline.visible=!!target;
@@ -999,7 +1077,7 @@ let statsTime=0,statsFrames=0;
 let composer:EffectComposer|undefined,renderPass:RenderPass|undefined,fxaa:ShaderPass|undefined,outputPass:OutputPass|undefined;
 const frameHistory:number[]=[];
 function updateAntialias(){
-  if(!preferences.antialias||preferences.lowMemory){
+  if(!preferences.antialias||preferences.lowMemory||preferences.adaptiveGraphics&&quality.pressure){
     if(composer){composer.dispose();renderPass?.dispose();fxaa?.dispose();outputPass?.dispose();composer=renderPass=fxaa=outputPass=undefined;}
     return;
   }
@@ -1011,15 +1089,19 @@ function applyGraphics(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*Math.min(preferences.lowMemory?.65:1.5,preferences.resolution/100)*(preferences.adaptiveGraphics?quality.scale:1));
   renderer.shadowMap.enabled=preferences.shadows&&(!preferences.adaptiveGraphics||quality.scale>.7)&&!preferences.lowMemory;
   updateAntialias();
+  chunkRenderer.setAmbientOcclusion(preferences.ambientOcclusion&&!preferences.lowMemory&&!(preferences.adaptiveGraphics&&quality.pressure),preferences.adaptiveGraphics&&quality.pressure?1:preferences.meshDetail);
 }
 function applyPreferences(p:Preferences){
   if(!worldStarted&&p.defaultSeed&&p.defaultSeed!==preferences.defaultSeed)seedInput.value=normalizeSeed(p.defaultSeed);
-  preferences=structuredClone(p);sprintLatched=false;crouchLatched=false;keys.clear();mobileInput?.reset();mining=false;tapMineTarget=undefined;
+  const oldMode=worldOverride()?.mode;
+  preferences=structuredClone(p);
+  const mode=worldOverride()?.mode;if(mode&&mode!==oldMode){creativeMode=mode==="creative";playerState.velocity.y=0;updateMode();}sprintLatched=false;crouchLatched=false;keys.clear();padKeys.clear();mobileInput?.reset();mining=false;tapMineTarget=undefined;
   renderDistance=p.renderDistance;
-  if(!p.adaptiveGraphics){quality.scale=1;quality.limit=12;quality.samples=[];}
+  if(!p.adaptiveGraphics)quality.reset();
+  thirdPerson=p.cameraView==="third";
   reducedMotion=p.reducedMotion||matchMedia("(prefers-reduced-motion: reduce)").matches;
   camera.fov=p.fov;camera.updateProjectionMatrix();
-  applyGraphics();chunkRenderer.setAmbientOcclusion(p.ambientOcclusion&&!p.lowMemory,p.meshDetail);
+  applyGraphics();
   chunkRenderer.setVisualQuality(p.textureFiltering==="linear",p.waterQuality==="reflective",p.waterOpacity/100);
   if(sun.shadow.mapSize.x!==p.shadowResolution){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(p.shadowResolution,p.shadowResolution);}
   Object.assign(sun.shadow.camera,{left:-p.shadowDistance,right:p.shadowDistance,top:p.shadowDistance,bottom:-p.shadowDistance});sun.shadow.camera.updateProjectionMatrix();
@@ -1030,7 +1112,9 @@ function applyPreferences(p:Preferences){
   document.querySelector<HTMLElement>(".help")!.textContent=`${bindingLabel(p.bindings.KeyW)} / ${bindingLabel(p.bindings.KeyA)} / ${bindingLabel(p.bindings.KeyS)} / ${bindingLabel(p.bindings.KeyD)} MOVE · ${bindingLabel(p.bindings.Space)} JUMP / UP · ${bindingLabel(p.bindings.Break)} BREAK · ${bindingLabel(p.bindings.Place)} PLACE · ${bindingLabel(p.bindings.KeyE)} INVENTORY · ${bindingLabel(p.bindings.F3)} DIAGNOSTICS`;
   audio.configure(p);
   const style=document.documentElement.style;
-  for(const [key,value] of Object.entries({"aim-size":p.crosshairSize+"px","aim-thickness":p.crosshairThickness+"px","aim-color":p.crosshairColor,"aim-opacity":p.crosshairOpacity/100,"hud-opacity":p.hudOpacity/100,"ui-scale":p.uiScale/100,"hotbar-scale":p.hotbarScale/100,"text-scale":p.largeText?1.2:1}))style.setProperty("--"+key,String(value));
+  for(const [key,value] of Object.entries({"aim-size":p.crosshairSize+"px","aim-thickness":p.crosshairThickness+"px","aim-color":p.crosshairColor,"aim-opacity":p.crosshairOpacity/100,"hud-opacity":p.hudOpacity/100,"ui-scale":p.uiScale/100,"hotbar-scale":p.hotbarScale/100,"text-scale":p.textScale/100*(p.largeText?1.2:1),"access-text":p.textScale/100}))style.setProperty("--"+key,String(value));
+  document.body.dataset.palette=p.colorPalette;
+  soundCue.hidden=true;
   crosshair.dataset.shape=p.crosshairShape;
   selectedName.hidden=!p.blockName;quickStats.hidden=!(p.coordinates||p.fps);
   document.body.classList.toggle("settings-large",p.largeText);
@@ -1042,12 +1126,23 @@ function applyPreferences(p:Preferences){
 }
 const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
   applyPreferences(p);return savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},p);
-},p=>{void audio.preview(p).catch(()=>showToast("Audio unavailable"));},mountWorldActions);
+},p=>{void audio.preview(p).catch(()=>showToast("Audio unavailable"));},mountWorldActions,()=>currentTerrain.seed,()=>{
+  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
+  const cores=navigator.hardwareConcurrency,maxTexture=renderer.capabilities.maxTextureSize;
+  return {description:`Memory hint: ${memory??"unknown"} GiB · logical cores: ${cores||"unknown"} · max texture: ${maxTexture}`,tier:recommendedTier(memory,cores,maxTexture)};
+});
 mountMenu({openSettings:settingsPanel.open});
 document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
 for(const event of ["focus","blur","visibilitychange"]) {
   (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());
 }
+renderer.domElement.addEventListener("webglcontextlost",event=>{
+  event.preventDefault();contextLost=true;if(playing())leavePlay();showToast("Graphics context lost · waiting for recovery");
+});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{
+  contextLost=false;if(preferences.autoRecovery){quality.scale=.5;quality.limit=2;quality.budget=1;quality.pressure=true;}
+  applyGraphics();showToast("Graphics context restored");
+});
 applyPreferences(preferences);
 updateMode();
 animate();

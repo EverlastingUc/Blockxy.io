@@ -1,9 +1,12 @@
+import {activePad,padDefaults,padLabels,remapPad,type PadAction} from "./gamepad";
+import {History} from "./hud-share";
+import {validateCore,exportPreferences,importPreferences} from "./preferences";
 import {actionLabels,bindingLabel,changeBinding,canonicalKey,keyDefaults,type Action} from "./input";
 import {renderHudEditor} from "./hud-editor";
 import {defaultProfiles} from "./hud-layout";
 import {categories, defaults, presets, presetName, validate, type Preferences, type Field} from "./preferences";
 
-export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolean, preview:(p:Preferences)=>void, worldActions: (root:HTMLElement)=>void) {
+export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolean, preview:(p:Preferences)=>void, worldActions: (root:HTMLElement)=>void, getSeed:()=>string, deviceInfo:()=>{description:string;tier:keyof typeof presets}) {
   const dialog=document.createElement("dialog");
   dialog.className="settings-dialog";
   dialog.setAttribute("aria-labelledby","settings-heading");
@@ -11,9 +14,11 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   <input class="settings-search" type="search" aria-label="Search settings" placeholder="Search settings">
   <div class="settings-body"><nav aria-label="Settings categories"></nav><section class="settings-fields"></section></div>
   <p class="settings-status" role="status"></p>
-  <footer><button data-action="reset-category">Reset category</button><button data-action="reset-all">Reset all</button><button data-action="close">Cancel</button><button data-action="apply">Apply</button></footer>`;
+  <footer><button data-action="undo">Undo change</button><button data-action="reset-category">Reset category</button><button data-action="reset-all">Reset all</button><button data-action="close">Cancel</button><button data-action="apply">Apply</button></footer>`;
   document.querySelector("#game")!.append(dialog);
   let draft=get(), active=0;
+  let history=new History<Preferences>(),lastDraft=structuredClone(draft);
+  function track(){if(JSON.stringify(draft)!==JSON.stringify(lastDraft)){history.record(lastDraft);lastDraft=structuredClone(draft);}const b=dialog.querySelector<HTMLButtonElement>("[data-action=undo]");if(b)b.disabled=!history.canUndo;}
   const mobile=matchMedia("(pointer: coarse)").matches;
   const visibleCategories=categories.filter(c=>c.name==="PC Controls"?!mobile:!["Mobile Controls","Custom HUD"].includes(c.name)||mobile);
   let capture:Action|undefined;
@@ -22,7 +27,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   const status=dialog.querySelector(".settings-status")!;
   function updateField(f:Field,value:unknown){
     draft=validate({...draft,[f.key]:value});
-    status.textContent="";
+    track();status.textContent="";
     const preset=content.querySelector<HTMLSelectElement>("#graphics-preset");
     if(preset)preset.value=presetName(draft);
   }
@@ -51,7 +56,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
     return div;
   }
   function render(){
-    capture=undefined;nav.replaceChildren();content.replaceChildren();
+    track();capture=undefined;content.oninput=null;nav.replaceChildren();content.replaceChildren();
     visibleCategories.forEach((c,i)=>{
       const b=document.createElement("button");b.textContent=c.name;b.type="button";b.setAttribute("aria-pressed",String(i===active&&!search.value));
       b.onclick=()=>{active=i;search.value="";render();};nav.append(b);
@@ -77,26 +82,75 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
         row.append(label,b,reset);content.append(row);
       }
     }
-    if(!term&&visibleCategories[active].name==="Custom HUD")renderHudEditor(content,draft.hudProfiles,draft.hudActive,(hudProfiles,hudActive)=>{draft={...draft,hudProfiles,hudActive};});
+    if(!term&&visibleCategories[active].name==="Custom HUD"){
+      const device=document.createElement("div");device.className="settings-row";const label=document.createElement("span");label.textContent="Device-specific layouts";device.append(label);content.append(device);
+      function deviceSelectors(){device.replaceChildren(label);for(const key of ["portrait","landscape","tablet"] as const){
+        const l=document.createElement("label");l.textContent=key;
+        const select=document.createElement("select");select.add(new Option("Active layout","-1"));draft.hudProfiles.forEach((p,i)=>select.add(new Option(p.name,String(i))));select.value=String(draft.hudDevices[key]);
+        select.onchange=()=>{draft.hudDevices[key]=Number(select.value);track();};l.append(select);device.append(l);
+      }}
+      deviceSelectors();
+      renderHudEditor(content,draft.hudProfiles,draft.hudActive,(hudProfiles,hudActive)=>{
+        if(hudProfiles.length!==draft.hudProfiles.length){for(const key of ["portrait","landscape","tablet"] as const){const old=draft.hudProfiles[draft.hudDevices[key]];draft.hudDevices[key]=old?hudProfiles.findIndex(p=>p.name===old.name):-1;}}
+        draft={...draft,hudProfiles,hudActive};track();deviceSelectors();
+      },()=>({touchSensitivity:draft.touchSensitivity,touchHorizontal:draft.touchHorizontal,touchVertical:draft.touchVertical}),p=>{draft=validate({...draft,...p});track();});
+    }
     if(!term&&visibleCategories[active].name==="Sensitivity"){
       const keys=["sensitivity","horizontal","vertical","touchSensitivity","touchHorizontal","touchVertical","controllerSensitivity","controllerHorizontal","controllerVertical"] as const;
       for(const [name,value] of [["Low",45],["Medium",80],["High",135]] as const){
-        const b=document.createElement("button");b.textContent=name;b.onclick=()=>{draft=validate({...draft,sensitivity:value,touchSensitivity:value,horizontal:100,vertical:100,touchHorizontal:100,touchVertical:100,controllerSensitivity:value,controllerHorizontal:100,controllerVertical:100});status.textContent=name+" sensitivity selected. Apply to save.";};content.append(b);
+        const b=document.createElement("button");b.textContent=name;b.onclick=()=>{draft=validate({...draft,sensitivity:value,touchSensitivity:value,horizontal:100,vertical:100,touchHorizontal:100,touchVertical:100,controllerSensitivity:value,controllerHorizontal:100,controllerVertical:100});track();status.textContent=name+" sensitivity selected. Apply to save.";};content.append(b);
       }
       const save=document.createElement("button");save.textContent="Save custom preset";save.onclick=()=>{if(draft.sensitivityProfiles.length>=8){status.textContent="Up to eight custom presets.";return;}const name=prompt("Preset name");if(!name?.trim())return;draft={...draft,sensitivityProfiles:[...draft.sensitivityProfiles,{name:name.trim().slice(0,30),values:keys.map(k=>draft[k])}]};render();};content.append(save);
       draft.sensitivityProfiles.forEach((p,i)=>{const r=document.createElement("div");r.className="settings-row";const name=document.createElement("span");name.textContent=p.name;
-        const load=document.createElement("button");load.textContent="Use";load.onclick=()=>{draft=validate({...draft,...Object.fromEntries(keys.map((k,j)=>[k,p.values[j]]))});status.textContent="Preset selected. Apply to save.";};
+        const load=document.createElement("button");load.textContent="Use";load.onclick=()=>{draft=validate({...draft,...Object.fromEntries(keys.map((k,j)=>[k,p.values[j]]))});track();status.textContent="Preset selected. Apply to save.";};
         const rename=document.createElement("button");rename.textContent="Rename";rename.onclick=()=>{const n=prompt("Preset name",p.name);if(n?.trim()){p.name=n.trim().slice(0,30);render();}};
         const remove=document.createElement("button");remove.textContent="Delete";remove.onclick=()=>{draft.sensitivityProfiles.splice(i,1);render();};r.append(name,load,rename,remove);content.append(r);
       });
       const area=document.createElement("div");area.className="sensitivity-test";area.tabIndex=0;area.textContent="Drag to test sensitivity";let x=0,y=0,px=0,py=0;area.onpointerdown=e=>{area.setPointerCapture(e.pointerId);px=e.clientX;py=e.clientY;};area.onpointermove=e=>{if(!area.hasPointerCapture(e.pointerId))return;const a=mobile?draft.touchSensitivity:draft.sensitivity;x+=(e.clientX-px)*a/80*(mobile?draft.touchHorizontal:draft.horizontal)/100;y+=(e.clientY-py)*a/80*(mobile?draft.touchVertical:draft.vertical)/100*(draft.invertY?-1:1);px=e.clientX;py=e.clientY;area.style.backgroundPosition=x+"px "+y+"px";};content.append(area);
     }
-    if(!term&&visibleCategories[active].name==="World")worldActions(content);
+    if(!term&&visibleCategories[active].name==="World"){
+      const seed=getSeed();const line=document.createElement("div");line.className="settings-row";const label=document.createElement("span");label.textContent="Override settings for "+seed;const enabled=document.createElement("input");enabled.type="checkbox";enabled.setAttribute("aria-label","World-specific override");const override=draft.worldPreferences.find(v=>v.seed===seed);enabled.checked=!!override;
+      enabled.onchange=()=>{draft.worldPreferences=draft.worldPreferences.filter(v=>v.seed!==seed);if(enabled.checked){if(draft.worldPreferences.length>=32){status.textContent="World override limit reached.";enabled.checked=false;return;}draft.worldPreferences.push({seed,mode:draft.defaultMode==="survival"?"survival":"creative",autosave:draft.autosave,distance:draft.renderDistance});}render();};line.append(label,enabled);content.append(line);
+      if(override){
+        const v=override;const mode=document.createElement("select");mode.add(new Option("Creative","creative"));mode.add(new Option("Survival","survival"));mode.value=v.mode;mode.setAttribute("aria-label","World start mode");mode.onchange=()=>{v.mode=mode.value==="survival"?"survival":"creative";track();};content.append(mode);
+        for(const [key,label,min,max,step] of [["distance","World render distance",1,12,1],["autosave","World autosave seconds",0,300,5]] as const){const l=document.createElement("label"),input=document.createElement("input");l.textContent=label;input.type="number";input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(v[key]);input.onchange=()=>{v[key]=Math.max(min,Math.min(max,Math.round((Number(input.value)||0)/step)*step));input.value=String(v[key]);track();};l.append(input);content.append(l);}
+      }
+      worldActions(content);
+    }
+    if(!term&&visibleCategories[active].name==="Controller"){
+      const pad=activePad(),state=document.createElement("p");state.textContent=pad?"Connected: "+pad.id:"No controller detected. Press a controller button, then reopen this category.";content.append(state);
+      const preset=document.createElement("button");preset.textContent="Standard controller preset";preset.onclick=()=>{draft.padBindings={...padDefaults};draft.padDeadzone=15;draft.padCurve=100;draft.padThreshold=55;render();};content.append(preset);
+      const alternate=document.createElement("button");alternate.textContent="Swap triggers preset";alternate.onclick=()=>{draft.padBindings={...padDefaults,break:6,place:7};render();};content.append(alternate);
+      for(const action of Object.keys(padDefaults) as PadAction[]){
+        const row=document.createElement("div");row.className="settings-row";const label=document.createElement("label");label.textContent=padLabels[action];const select=document.createElement("select");select.setAttribute("aria-label",padLabels[action]+" controller binding");
+        for(let i=0;i<Math.max(17,Math.min(32,pad?.buttons.length??17),draft.padBindings[action]+1);i++)select.add(new Option("Button "+i,String(i)));
+        select.value=String(draft.padBindings[action]);select.onchange=()=>{const next=remapPad(draft.padBindings,action,Number(select.value));if(next){draft.padBindings=next;track();status.textContent="Controller binding changed.";}else{select.value=String(draft.padBindings[action]);status.textContent="Button already assigned.";}};label.append(select);row.append(label);content.append(row);
+      }
+      const b=document.createElement("button");b.textContent="Test vibration";b.disabled=!pad?.vibrationActuator;b.onclick=()=>{void activePad()?.vibrationActuator?.playEffect("dual-rumble",{duration:160,strongMagnitude:.3,weakMagnitude:.2}).catch(()=>{status.textContent="Vibration unavailable";});};content.append(b);
+    }
+    if(!term&&visibleCategories[active].name==="Profiles"){
+      const button=(text:string,action:()=>void)=>{const b=document.createElement("button");b.textContent=text;b.onclick=action;return b;};
+      content.append(button("Save current profile",()=>{if(draft.settingsProfiles.length>=6){status.textContent="Six profile limit reached.";return;}const name=prompt("Profile name");if(name?.trim()){draft.settingsProfiles.push({name:name.trim().slice(0,30),values:validateCore(draft)});render();}}));
+      draft.settingsProfiles.forEach((p,i)=>{const row=document.createElement("div");row.className="settings-row";const label=document.createElement("span");label.textContent=p.name;row.append(label,button("Load",()=>{draft={...draft,...validateCore(p.values)};render();}),button("Rename",()=>{const name=prompt("Profile name",p.name);if(name?.trim()){p.name=name.slice(0,30);render();}}),button("Delete",()=>{draft.settingsProfiles.splice(i,1);render();}));content.append(row);});
+      content.append(button("Export settings",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportPreferences(draft)],{type:"application/json"}));a.download="blockxy-settings.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}),button("Import settings",()=>{const input=document.createElement("input");input.type="file";input.accept=".json";input.onchange=async()=>{try{const file=input.files?.[0];if(!file||file.size>500000)throw Error();draft=importPreferences(await file.text());render();status.textContent="Imported into draft. Apply to save.";}catch{status.textContent="Invalid settings file.";}};input.click();}));
+    }
+    if(!term&&visibleCategories[active].name==="Performance"){
+      const info=deviceInfo(),label=document.createElement("p");label.textContent=info.description+" Recommended preset: "+info.tier+" (estimate).";const b=document.createElement("button");b.textContent="Use recommendation";b.onclick=()=>{draft=validate({...draft,...presets[info.tier],lowMemory:info.tier==="Low"});render();};content.append(label,b);
+    }
+    if(!term&&visibleCategories[active].name==="Accessibility"){
+      const accessible=document.createElement("button");accessible.textContent="Accessibility preset";accessible.onclick=()=>{draft=validate({...draft,reducedMotion:true,flashReduction:true,visualSound:true,highContrast:true,textScale:125});render();};content.append(accessible);
+    }
+    if(!term&&visibleCategories[active].name==="Camera"){
+      const previewBox=document.createElement("div");previewBox.className="camera-preview";
+      const previewMark=document.createElement("div");previewMark.className="camera-preview-mark";previewBox.append(previewMark);
+      const label=document.createElement("p");label.textContent="Camera framing preview";
+      const refresh=()=>{previewMark.style.width=(100/Math.tan(draft.fov*Math.PI/360)/Math.max(1,draft.cameraView==="third"?draft.cameraDistance:2))+"%";previewMark.style.height=previewMark.style.width;};refresh();content.oninput=refresh;content.append(label,previewBox);
+    }
     if(!term&&active===1){
       const b=document.createElement("button");b.textContent="Preview sound";b.onclick=()=>preview(draft);content.append(b);
     }
   }
-  function open(){draft=structuredClone(get());active=0;search.value="";status.textContent="";render();dialog.showModal();}
+  function open(){draft=structuredClone(get());history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.showModal();}
   dialog.addEventListener("close",()=>{capture=undefined;content.replaceChildren();});
   search.oninput=render;
   function finishBinding(value:string){
@@ -120,9 +174,13 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   dialog.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(b=>b.onclick=()=>{
     switch(b.dataset.action){
       case "close":dialog.close();break;
+      case "undo":{const old=history.undo(draft);if(old){draft=old;lastDraft=structuredClone(draft);render();status.textContent="Unapplied change undone.";}break;}
       case "reset-category":
         if(visibleCategories[active].name==="PC Controls")draft.bindings={...keyDefaults};
-        if(visibleCategories[active].name==="Custom HUD"){draft.hudProfiles=defaultProfiles();draft.hudActive=0;}
+        if(visibleCategories[active].name==="Custom HUD"){draft.hudProfiles=defaultProfiles();draft.hudActive=0;draft.hudDevices={portrait:-1,landscape:-1,tablet:-1};}
+        if(visibleCategories[active].name==="Controller")draft.padBindings={...padDefaults};
+        if(visibleCategories[active].name==="World")draft.worldPreferences=draft.worldPreferences.filter(v=>v.seed!==getSeed());
+        if(visibleCategories[active].name==="Profiles")draft.settingsProfiles=[];
         if(visibleCategories[active].name==="Sensitivity"){draft.sensitivityProfiles=[];for(const key of ["sensitivity","horizontal","vertical","touchSensitivity","touchHorizontal","touchVertical","controllerSensitivity","controllerHorizontal","controllerVertical"] as const)draft[key]=defaults[key];}
         for(const f of visibleCategories[active].fields)Object.assign(draft,{[f.key]:defaults[f.key]});search.value="";render();status.textContent="Defaults restored. Apply to save.";break;
       case "reset-all":draft=structuredClone(defaults);render();status.textContent="Defaults restored. Apply to save.";break;
