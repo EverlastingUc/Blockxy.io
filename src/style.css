@@ -64,3 +64,6 @@ h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.06em;margin:0}
 .seed-row{display:flex;gap:8px;margin-top:6px}
 .seed-row input{min-width:0;flex:1;background:#172431;color:#fff;border:1px solid #687d8e;padding:10px 12px;border-radius:4px;font:inherit}
 .seed-row #random-seed{padding:8px 12px;margin:0;min-width:0;font-size:12px;box-shadow:none}
+.touch-pad{pointer-events:auto;position:absolute;bottom:82px;left:8px;right:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;touch-action:none}
+.touch-pad button{background:#132333cd;color:white;min-width:42px;min-height:42px;border:1px solid #ffffff65;border-radius:8px;touch-action:none}
+@media(pointer:coarse){.help,.controls-note,.top-hint{display:none}.overlay{overflow:auto;justify-content:safe center}.overlay h1{font-size:46px}.overlay p{margin:10px 0}.seed-controls{margin:6px auto}#topbar{height:32px}}

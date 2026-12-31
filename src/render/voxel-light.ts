@@ -6,15 +6,15 @@ export function chunkLight(sample:(x:number,y:number,z:number)=>Id){
   const light=new Uint8Array(volume),blocked=new Uint8Array(volume),queue:number[]=[];
   const index=(x:number,y:number,z:number)=>x+W*(z+D*y);
   for(let z=0;z<D;z++)for(let x=0;x<W;x++){
-    let sky=15;
+    let sky=sample(x-1,64,z-1)&2048?0:15;
     for(let y=H-1;y>=0;y--){
-      const i=index(x,y,z),id=sample(x-1,y-1,z-1);
+      const i=index(x,y,z),raw=sample(x-1,y-1,z-1),id=raw&255;
       const opaque=id!==BlockId.Air&&getBlockDefinition(id).renderLayer==="opaque"&&id!==BlockId.Lava&&id!==BlockId.FlowingLava;
       blocked[i]=Number(opaque);
       if(opaque)sky=0;
       else if(id===BlockId.Water||id===BlockId.FlowingWater||id===BlockId.Leaves)sky=Math.max(0,sky-1);
       const emission=id===BlockId.Fire||id===BlockId.Lava||id===BlockId.FlowingLava?15:0;
-      light[i]=Math.max(sky,emission);
+      light[i]=Math.max(sky,emission,raw>>>12);
       if(emission>1)queue.push(i);
     }
   }

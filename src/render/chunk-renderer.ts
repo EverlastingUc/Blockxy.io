@@ -17,8 +17,8 @@ export function createPaddedChunk(world: VoxelWorld, position: ChunkPosition): P
   for (let y = -1; y <= CHUNK_HEIGHT; y += 1) {
     for (let z = -1; z <= CHUNK_DEPTH; z += 1) {
       for (let x = -1; x <= CHUNK_WIDTH; x += 1) {
-        blocks[paddedIndex(x + 1, y + 1, z + 1)] =
-          world.getBlock({ x: origin.x + x, y: origin.y + y, z: origin.z + z });
+        const p={x:origin.x+x,y:origin.y+y,z:origin.z+z},id=world.getBlock(p);
+        blocks[paddedIndex(x+1,y+1,z+1)]=id|((world.lightLevel?.(p)??0)<<12)|(y===64&&world.roof?.(p.x,p.z,p.y)?2048:0)|((id===22||id===23?world.fluidLevel?.(p)??0:0)<<8);
       }
     }
   }
@@ -109,6 +109,7 @@ export class ChunkRenderManager {
       y: Math.floor(position.y+.5),
       z: Math.floor(position.z+.5),
     });
+    const previous=this.center;
     this.center=center;
     const centerKey = chunkKey(center);
     if (centerKey === this.lastCenterKey && renderDistance === this.lastRenderDistance) {
@@ -116,12 +117,16 @@ export class ChunkRenderManager {
       this.pump();
       return;
     }
+    for(const [k,{group}] of this.rendered){
+      const p=group.userData.chunkPosition;
+      if(this.activeKeys.has(k)&&(Math.hypot(p.x-center.x,p.z-center.z)>3)!==(Math.hypot(p.x-previous.x,p.z-previous.z)>3))this.enqueue(p);
+    }
     this.lastCenterKey = centerKey;
     this.lastRenderDistance = renderDistance;
     const changes = this.streamer.reconcile(center, renderDistance, 1);
     for (const chunkPosition of changes.unload) {
       const key = chunkKey(chunkPosition);
-      this.activeKeys.delete(key);
+      this.activeKeys.delete(key);this.queue.delete(key);
       this.remove(chunkPosition);
     }
     for (const chunkPosition of changes.load) {
@@ -161,6 +166,8 @@ export class ChunkRenderManager {
     if (this.pendingRevisions.get(key) === revision) return;
     this.pendingRevisions.set(key, revision);
     const padded = createPaddedChunk(this.world, position);
+    // Far chunks use uniform corner shading to merge coplanar runs. Vertex positions stay on the same voxel lattice.
+    if(Math.hypot(position.x-this.center.x,position.z-this.center.z)>3)padded[0]|=2048;
     const origin = chunkOrigin(position);
     let mesh: ChunkMesh;
     try {
@@ -227,6 +234,15 @@ export class ChunkRenderManager {
     return targets;
   }
 
+  get bytes(){
+    let bytes=0;
+    for(const {group} of this.rendered.values())for(const mesh of group.children)if(mesh instanceof THREE.Mesh){
+      const g:THREE.BufferGeometry=mesh.geometry;
+      for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;
+      bytes+=g.index?.array.byteLength??0;
+    }
+    return bytes;
+  }
   get renderedChunkCount(): number {
     return this.rendered.size;
   }

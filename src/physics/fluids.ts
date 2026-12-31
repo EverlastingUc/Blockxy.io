@@ -27,6 +27,7 @@ export class FluidSimulator {
   private detach: () => void;
   private detachChunk:()=>void;
   constructor(private readonly world: VoxelWorld, readonly minY = -32, readonly budget = 256) {
+    world.fluidLevel=p=>{const cell=this.sample(p);return cell?Math.ceil(7*cell.level/FLUID[cell.liquid].reach):0;};
     this.detach = world.onChange(({position}) => this.wake(position));
     this.detachChunk=world.onChunkLoaded((position,chunk)=>{
       const origin=chunkOrigin(position);
@@ -85,11 +86,11 @@ export class FluidSimulator {
     }
     return best;
   }
-  step(): number {
+  step(center?:Vec3): number {
     this.tick++;
     let changed=0, examined=0;
     const batch:[string,VoxelPosition][]=[];
-    for(const entry of this.pending){batch.push(entry);if(batch.length>=this.budget)break;}
+    for(const entry of this.pending){if(center&&Math.hypot(entry[1].x-center.x,entry[1].z-center.z)>48)continue;batch.push(entry);if(batch.length>=this.budget)break;}
     for (const [k,p] of batch) {
       this.pending.delete(k); examined++;
       if(!this.world.isLoaded(p)){this.cells.delete(k);continue;}
@@ -114,7 +115,7 @@ export class FluidSimulator {
         const old=this.cells.get(k);
         this.cells.set(k,candidate);
         if (id!==FLUID[candidate.liquid].flow) {this.world.setBlock(p,FLUID[candidate.liquid].flow);changed++;}
-        else if(old?.level!==candidate.level || old?.liquid!==candidate.liquid) this.wake(p);
+        else if(old?.level!==candidate.level || old?.liquid!==candidate.liquid){this.world.invalidate(p);this.wake(p);}
       } else if (own) {
         this.cells.delete(k);this.world.setBlock(p,BlockId.Air);changed++;
       }

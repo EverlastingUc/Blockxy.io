@@ -47,10 +47,11 @@ function visibleFace(current: BlockId, neighbour: BlockId): boolean {
 }
 
 export function buildChunkMesh(
-  sample: (x: number, y: number, z: number) => BlockId,
+  raw: (x: number, y: number, z: number) => BlockId,
   atlas: TextureAtlasLayout,
   greedy = false,
 ): ChunkMesh {
+  const sample=(x:number,y:number,z:number)=>(raw(x,y,z)&255) as BlockId;
   const builders: Record<RenderLayer, LayerBuilder> = {
     opaque: createBuilder(),
     cutout: createBuilder(),
@@ -58,7 +59,8 @@ export function buildChunkMesh(
   };
 
   const dimensions = [CHUNK_WIDTH, CHUNK_HEIGHT, CHUNK_DEPTH];
-  const illumination=chunkLight(sample);
+  const far=!!(raw(-1,-1,-1)&2048);
+  const illumination=chunkLight(raw);
   const occludes=(id:BlockId)=>id!==BlockId.Air&&getBlockDefinition(id).renderLayer==="opaque";
   // Corner occlusion samples the three cells immediately outside each face.
   const cornerLight=(face:Face,p:number[]):number[]=>face.vertices.map(vertex=>{
@@ -79,6 +81,22 @@ export function buildChunkMesh(
     if(!tile)throw new Error(`Missing atlas tile: ${textureForFace(definition,face.textureFace)}`);
     const uv=atlasUv(tile);
     const vertices=face.vertices.map(v=>v.map((n,axis)=>n*(axis===uAxis?width:axis===vAxis?height:1)) as unknown as Vertex) as unknown as Face["vertices"];
+    const water=id===BlockId.Water||id===BlockId.FlowingWater;
+    const lava=id===BlockId.Lava||id===BlockId.FlowingLava;
+    if(water||lava){
+      for(let i=0;i<4;i++){
+        const vertex=vertices[i];if(!vertex[1])continue;
+        let sum=0,count=0,covered=false;
+        for(const dx of [-1,0])for(const dz of [-1,0]){
+          const x=origin[0]+vertex[0]+dx,z=origin[2]+vertex[2]+dz,y=origin[1];
+          const same=(id:number)=>water?id===13||id===22:id===21||id===23;
+          if(same(sample(x,y+1,z)))covered=true;
+          const packed=raw(x,y,z);
+          if(same(packed&255)){sum+=((packed>>8)&7)||7;count++;}
+        }
+        (vertex as unknown as number[])[1]=covered?1:.14+.11*sum/Math.max(1,count);
+      }
+    }
     appendQuad(builder,vertices,face.normal,uv,{x:origin[0],y:origin[1],z:origin[2]},definition.opacity??1);
     for(let i=0;i<4;i++){
       const outside=origin.map((n,a)=>n+face.direction[a]);
@@ -105,7 +123,7 @@ export function buildChunkMesh(
     for(const {face,axis,uAxis,vAxis,w,h,mask} of planes){
       const neighbour=sample(x+face.direction[0],y+face.direction[1],z+face.direction[2]);
       if(visibleFace(id,neighbour)){
-        const light=cornerLight(face,p);
+        const light=far?[3,3,3,3]:cornerLight(face,p);
         const packed=light.reduce((n,l,i)=>n|(l<<(i*2)),0);
         const q=p.map((n,i)=>n+face.direction[i]);
         const level=illumination(q[0],q[1],q[2]);
@@ -118,12 +136,12 @@ export function buildChunkMesh(
       const offset=plane*w*h;
       for(let v=0;v<h;v++)for(let u=0;u<w;u++){
         const value=mask[offset+u+w*v],id=(value&255) as BlockId;
+        if(!id)continue;
         const light=Array.from({length:4},(_,i)=>(value>>(8+i*2))&3);
         const uniform=light.every(n=>n===light[0]);
-        if(!id)continue;
         let width=1,height=1;
         // Keep translucent faces individual for sorting. Merge matching opaque/cutout block IDs only.
-        if(greedy&&uniform&&getBlockDefinition(id).renderLayer!=="translucent"){
+        if(greedy&&id!==21&&id!==23&&uniform&&getBlockDefinition(id).renderLayer!=="translucent"){
           while(u+width<w&&mask[offset+u+width+w*v]===value)width++;
           outer:while(v+height<h){
             for(let x=0;x<width;x++)if(mask[offset+u+x+w*(v+height)]!==value)break outer;

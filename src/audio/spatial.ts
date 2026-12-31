@@ -19,6 +19,7 @@ const profiles:Record<SurfaceSound,{duration:number;frequency:number;gain:number
 };
 /** Procedural non-musical impact noises, positioned with the Web Audio HRTF panner. */
 export class SpatialSound {
+  private voices=0;
   private ctx?:AudioContext;
   private receiver:Vec3={x:0,y:0,z:0};
   private velocity:Vec3={x:0,y:0,z:0};
@@ -39,7 +40,7 @@ export class SpatialSound {
     l.forwardX.setValueAtTime(forward.x,t);l.forwardY.setValueAtTime(forward.y,t);l.forwardZ.setValueAtTime(forward.z,t);
   }
   play(kind:SurfaceSound,point:Vec3,velocity:Vec3={x:0,y:0,z:0}):void {
-    const ctx=this.ctx;if(!ctx||ctx.state!=="running")return;
+    const ctx=this.ctx;if(!ctx||ctx.state!=="running"||this.voices>=12)return;this.voices++;
     const profile=profiles[kind],buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*profile.duration),ctx.sampleRate);
     const data=buffer.getChannelData(0);
     for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.exp(-5*i/data.length);
@@ -65,7 +66,7 @@ export class SpatialSound {
     }
     const room=ctx.createConvolver(),wet=ctx.createGain();room.buffer=this.impulse;wet.gain.value=.035+blocked*.05;
     panner.connect(room).connect(wet).connect(ctx.destination);
-    source.onended=()=>{window.setTimeout(()=>{for(const node of [source,filter,volume,panner,delay,echo,room,wet])node.disconnect();},500);};
+    source.onended=()=>{window.setTimeout(()=>{this.voices--;for(const node of [source,filter,volume,panner,delay,echo,room,wet])node.disconnect();},500);};
     source.start();
   }
 }

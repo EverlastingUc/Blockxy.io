@@ -41,10 +41,23 @@ The procedural terrain streams outward as the player travels, with nearest
 chunks generated first and a bounded generation budget. The current practical
 horizontal precision boundary is ±1,000,000 blocks on each axis, with base
 terrain between Y=-32 and Y=63. This is effectively unbounded exploration for
-normal gameplay, not mathematically infinite. Terrain generation is on the
-main thread; meshing remains worker-backed. Terrain v1 includes heightfield
-hills, grass/sand/snow, stone, ores and trees, not caves, natural water bodies
-or named biomes.
+normal gameplay. Terrain generation and meshing use separate workers with
+synchronous fallbacks. New worlds use generator v2 with regional variation,
+caves and water. Saved generator v1 worlds keep their original terrain.
+
+## Testing the core systems
+
+- Press **G** in solo play and hold the left mouse button to mine. Move near drops to collect them. Placement consumes inventory in Survival. Aim at a conveyor and press **F** to rotate it.
+- **Alt+E** exports the current world as JSON. **Alt+I** imports a backup after confirmation. Save after importing. Browser shortcuts can intercept these combinations.
+- Solo play checkpoints every 30 seconds. IndexedDB keeps the current and previous snapshots per seed. A newer current checkpoint can restore on startup. **Ctrl+L** reads the localStorage copy. Keep exported backups before clearing site data.
+- **F3** shows frame timing, mesh buffer estimates and the region. Allow 120 frames for the first p95 reading. The estimate excludes other browser and GPU allocations.
+- For a local Creative session, run `npm run room` alongside `npm run dev` after installing dependencies. Open [the local room](http://localhost:5173/?room=local) in two tabs and press Play in both. Adjust the page port to match Vite. Edit a block and reload one tab to check synchronization.
+
+The room runs on loopback port 8787 with up to 16 clients. It validates movement
+commands and block targets, sends player snapshots and broadcasts edits.
+Rejoining downloads the seed and current edit list. Restarting the server
+clears the session. Public hosting, shared Survival simulation, persistent
+server storage and per-chunk network updates remain future work.
 
 See [seeded world architecture and validation](docs/SEEDED_WORLD.md).
 

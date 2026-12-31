@@ -17,6 +17,16 @@ export interface ChunkSource {
 export class VoxelWorld {
   constructor(private source?:ChunkSource){}
   setSource(source?:ChunkSource):void{this.clear();this.source=source;}
+  lightLevel?:(p:VoxelPosition)=>number;
+  roof?:(x:number,z:number,y:number)=>boolean;
+  fluidLevel?:(p:VoxelPosition)=>number;
+  invalidate(p:VoxelPosition){
+    const c=voxelToChunk(p);
+    for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+      const k=chunkKey({...c,x:c.x+x,z:c.z+z}),chunk=this.chunks.get(k);
+      if(chunk){chunk.revision++;this.dirtyChunks.add(k);}
+    }
+  }
   get procedural():boolean{return !!this.source;}
   isLoaded(position:VoxelPosition):boolean{return !this.source||this.getChunk(voxelToChunk(position))!==undefined;}
   private readonly chunks = new Map<string, Chunk>();
@@ -35,11 +45,11 @@ export class VoxelWorld {
     return this.chunks.get(chunkKey(position));
   }
 
-  ensureChunk(position: ChunkPosition): Chunk {
+  ensureChunk(position: ChunkPosition, prepared?:Chunk): Chunk {
     const key = chunkKey(position);
     let chunk = this.chunks.get(key);
     if (!chunk) {
-      chunk = this.source?.generate(position) ?? new Chunk();
+      chunk = prepared ?? this.source?.generate(position) ?? new Chunk();
       this.chunks.set(key, chunk);
       this.dirtyChunks.add(key);
       for(const listener of this.chunkListeners)listener(position,chunk);

@@ -60,7 +60,7 @@ This section records what exists in the repository now. It is not a claim that t
 
 - [x] Ctrl+S saves the current world to browser local storage.
 - [x] Ctrl+L loads the locally saved world.
-- [x] Page-leave autosave.
+- [x] Page-leave autosave, periodic IndexedDB snapshots and JSON import/export.
 - [x] Basic HUD, crosshair, pause/welcome interface, and feedback toast.
 
 ### Engineering foundation
@@ -71,7 +71,7 @@ This section records what exists in the repository now. It is not a claim that t
 - [ ] Repository-owned Rust core is not yet integrated into the browser runtime.
 - [ ] Repository-owned C++/WASM core is not yet integrated; Rapier currently supplies a lazy-loaded WASM rigid-body solver.
 - [x] The chunk mesher is connected to the scene.
-- [ ] No online accounts, cloud saves, multiplayer, public world browser, or implemented achievement/profile backend yet.
+- [~] Local Creative room with server-validated edits and player snapshots. Public multiplayer and cloud persistence remain planned.
 
 **Current reality:** Blockxy is an early playable Creative sandbox with chunk rendering, version 3 seeded saves, fixed-step player physics and integrated medium-grade fluids, traversal, weather, rigid-body demonstrations and greedy meshing. See [the medium implementation checklist](docs/PHYSICS_MEDIUM.md) for scope, controls and known limits. The next milestone is finishing core gameplay and eventually the interface. Six Hard physics and geometry labs and advanced spatial acoustics are implemented at model/prototype level. See [the Hard implementation checklist](docs/PHYSICS_HARD.md) for all 60 entries and their integration limits. Multiplayer and production-grade global simulation remain planned.
 
@@ -164,7 +164,7 @@ A structured mode built around authored objectives and community maps.
 
 ### World variety
 - [ ] Biomes with distinct terrain, vegetation, colour palettes, and resources.
-- [~] Heightfield hills, grass/sand/snow surfaces and trees; named biomes, oceans, caves and rare formations remain planned.
+- [~] Generator v2 adds regional variation, caves and surface water. Oceans and rare formations remain planned.
 - [ ] Natural structures and points of interest.
 - [~] Source-based water and lava flow, swimming and waterfalls are implemented; generated rivers and lakes remain planned.
 - [~] Clear, rain, snow, hail and storm weather with wind and ambience foundation; full weather settings remain planned.

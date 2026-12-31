@@ -4,7 +4,7 @@ import { indexToLocal, localVoxelIndex, type LocalPosition } from "./coordinates
 export const CHUNK_VOLUME = CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT;
 
 export class Chunk {
-  readonly blocks = new Uint16Array(CHUNK_VOLUME);
+  readonly blocks = new Uint8Array(CHUNK_VOLUME);
   revision = 0;
   dirty = true;
 

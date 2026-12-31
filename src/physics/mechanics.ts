@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import type { Vec3 } from "./kinematics";
-import type { SolidAt } from "./player";
+import {overlapsSolid,type PlayerState,type SolidAt} from "./player";
 import { collisionMesh, convexHull } from "../geometry/collision";
 import { add, scale, subtract } from "./kinematics";
 
@@ -100,6 +100,20 @@ export class MechanicsWorld {
     if(this.ticks++%4===0)this.syncTerrain(solid);
     if(wind.x||wind.y||wind.z)for(const {body} of this.bodies)body.applyImpulse(scale(wind,body.mass()*dt*.15),true);
     this.world.timestep=dt;this.world.step();
+  }
+  resolvePlayer(player:PlayerState,solid:SolidAt){
+    for(const {body,size} of this.bodies){
+      const q=body.translation(),p=player.position;
+      const half=size/2,dx=p.x-q.x,dz=p.z-q.z;
+      const px=.3+half-Math.abs(dx),pz=.3+half-Math.abs(dz),up=q.y+half-(p.y-player.eyeHeight),down=p.y+.1-q.y+half;
+      if(Math.min(px,pz,up,down)<=0)continue;
+      const next={...p};const axis=Math.min(up,down)<Math.min(px,pz)?"y":px<pz?"x":"z";
+      next[axis]+=axis==="y"?(up<down?up:-down):axis==="x"?(dx>=0?px:-px):(dz>=0?pz:-pz);
+      if(overlapsSolid(next,solid,player.eyeHeight))continue;
+      const impulse={x:0,y:0,z:0};impulse[axis]=player.velocity[axis]*.15;
+      body.applyImpulse(impulse,true);player.position=next;player.velocity[axis]=body.linvel()[axis];
+      if(axis==="y"&&up<down)player.grounded=true;
+    }
   }
   dispose():void {this.world.free();this.bodies.length=0;this.terrain.clear();this.platforms.clear();this.staticMeshes.clear();}
 }
