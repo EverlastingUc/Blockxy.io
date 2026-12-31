@@ -6,9 +6,10 @@ import { followDistance, recommendedTier } from "./settings/camera-quality";
 import { mountSettings } from "./settings/panel";
 import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
+import { listSavedWorlds, WORLD_KEY_PREFIX } from "./menu-data";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
-import {checkpoint,recover,decode,deletePrevious,type Archive} from "./world/archive";
+import {checkpoint,checkpointKeys,recover,decode,deletePrevious,type Archive} from "./world/archive";
 import {Quality} from "./world/quality";
 import {Peer} from "./world/peer";
 import * as THREE from "three";
@@ -121,7 +122,7 @@ sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
 const SEED_LAST="blockxy.last-seed";
-const seedKey=(seed:string)=>"blockxy.world.v3:"+encodeURIComponent(seed);
+const seedKey=(seed:string)=>WORLD_KEY_PREFIX+encodeURIComponent(seed);
 const randomSeed=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join("-");
 function stored(key:string):string|null{try{return localStorage.getItem(key);}catch{return null;}}
 let preferences=loadPreferences({getItem:key=>stored(key)});
@@ -463,6 +464,7 @@ document.querySelector("#return-menu-button")!.addEventListener("click",()=>{
 document.querySelector("#inventory-close")!.addEventListener("click",closeInventory);
 controls.addEventListener("lock",()=>{
   void audio.enable().catch(()=>{});
+  menu.clearMenuStatus();
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
@@ -1121,6 +1123,7 @@ function applyPreferences(p:Preferences){
   document.body.classList.toggle("settings-large",p.largeText);
   document.body.classList.toggle("settings-contrast",p.highContrast);
   document.body.classList.toggle("settings-reduced",reducedMotion);
+  document.body.classList.toggle("menu-static",!p.menuMotion||p.lowMemory||!p.particles);
   for(const el of document.querySelectorAll<HTMLElement>(".block-menu [title],.block-menu [data-tooltip]")){
     el.dataset.tooltip??=el.title;el.title=p.tooltips?el.dataset.tooltip:"";
   }
@@ -1132,7 +1135,16 @@ const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
   const cores=navigator.hardwareConcurrency,maxTexture=renderer.capabilities.maxTextureSize;
   return {description:`Memory hint: ${memory??"unknown"} GiB · logical cores: ${cores||"unknown"} · max texture: ${maxTexture}`,tier:recommendedTier(memory,cores,maxTexture)};
 });
-const menu=mountMenu({openSettings:settingsPanel.open,online});
+const menu=mountMenu({openSettings:settingsPanel.open,online,
+  profileStorage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},
+  savedWorlds:()=>listSavedWorlds({get length(){return localStorage.length;},key:index=>localStorage.key(index)},checkpointKeys),
+});
+document.addEventListener("pointerlockerror",()=>{
+  if(!welcome.classList.contains("hidden"))menu.entryError("Could not enter the world. Select Play and try again.");
+  else showToast("Could not lock the pointer. Try resuming again.");
+});
+const syncMenuVisibility=()=>document.body.classList.toggle("menu-background-paused",document.hidden);
+document.addEventListener("visibilitychange",syncMenuVisibility);syncMenuVisibility();
 document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
 for(const event of ["focus","blur","visibilitychange"]) {
   (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());

@@ -54,3 +54,13 @@ export async function deletePrevious(seed:string):Promise<void>{
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
   });
 }
+
+/** Enumerate checkpoint keys without loading chunk/edit payloads. */
+export async function checkpointKeys(): Promise<IDBValidKey[]> {
+  const database = await open();
+  return new Promise((resolve, reject) => {
+    const request = database.transaction("worlds").objectStore("worlds").getAllKeys();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}

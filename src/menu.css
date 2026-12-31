@@ -150,3 +150,70 @@ body.settings-contrast .game-tile.unassigned { color: #18384b; background: #fff;
 }
 @media (prefers-reduced-motion: reduce) { .block-menu button { transition: none; } }
 #return-menu-button { margin-top: 12px; padding: 12px 20px; border: 1px solid #ffffff55; background: #ffffff12; color: white; border-radius: 8px; }
+
+/* Medium interface: local data, modal feedback and bounded CSS-only motion. */
+.avatar-button { position: relative; overflow: hidden; }
+.avatar-button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.avatar-button:has(img:not([hidden])) svg { visibility: hidden; }
+.block-menu [hidden] { display: none !important; }
+.rail-label { min-height: 44px; min-width: 44px; padding: 4px; color: var(--menu-ink); background: transparent; border-radius: 6px; }
+.rail-label:hover { background: #deedf6; }
+.menu-dialog { width: min(480px, calc(100vw - 32px)); }
+.menu-dialog label { display: block; font-size: calc(13px * var(--text-scale, 1)); font-weight: 650; margin-bottom: 5px; }
+.menu-dialog select, .menu-dialog input:not([type=file]) {
+  width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--menu-line,#a6c5d5);
+  border-radius: 7px; padding: 8px 10px; color: #24435a; background: white; font: inherit;
+}
+.menu-dialog button:not(#play-button) { min-height: 44px; border: 1px solid #a6c5d5; border-radius: 7px; color: #24435a; background: #e0f0f8; padding: 8px 12px; }
+.menu-dialog button:disabled, .menu-dialog input:disabled, .menu-dialog select:disabled { opacity: .65; cursor: default; }
+.saved-worlds { margin: 12px 0; }
+#saved-world-status, #profile-world-count, #profile-status, .friends-request-section p { font-size: calc(12px * var(--text-scale, 1)); line-height: 1.5; color: #496778; margin: 6px 0 10px; }
+#saved-world-status:empty, #profile-status:empty { display: none; }
+.profile-preview { display: flex; gap: 16px; align-items: center; margin: 16px 0; flex-wrap: wrap; }
+.profile-avatar-preview { display: grid; place-items: center; width: 84px; height: 84px; flex: none; border: 2px solid #4fa4cf; border-radius: 50%; overflow: hidden; background: #dcecf6; color: #496778; }
+.profile-avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar-preview:has(img:not([hidden])) span { display: none; }
+.profile-photo-controls { flex: 1 1 200px; min-width: 0; display: grid; gap: 6px; }
+.profile-photo-controls input { max-width: 100%; font-size: 12px; }
+#profile-save { width: 100%; font-weight: 700; }
+#friends-options > button { width: 100%; margin-top: 8px; }
+.friends-request-section { padding: 12px 0 0; border-top: 1px solid #bfd5e3; margin-top: 16px; }
+.friends-request-section h3 { margin: 0; font-size: 15px; }
+#menu-status { position: fixed; z-index: 6; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 11px 15px; border-radius: 8px; background: #173e58; color: white; font-size: 14px; text-align: center; box-shadow: 0 3px 12px #173e5840; pointer-events: none; }
+@keyframes menu-arrive { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes menu-cloud-drift { from { translate: -6px 0; } to { translate: 14px 0; } }
+@keyframes menu-daylight { from { opacity: 0; } to { opacity: .35; } }
+.block-menu:not(.hidden) .game-panel, .block-menu:not(.hidden) .social-rail { animation: menu-arrive .25s ease-out both; }
+.menu-dialog[open] { animation: menu-arrive .18s ease-out both; }
+.character-panel::after { content: ""; pointer-events: none; position: absolute; inset: 0; background: linear-gradient(#ffe2b0, transparent 85%); opacity: 0; animation: menu-daylight 42s ease-in-out infinite alternate; }
+.cloud-one { animation: menu-cloud-drift 18s ease-in-out infinite alternate; }
+.cloud-two { animation: menu-cloud-drift 27s ease-in-out infinite alternate-reverse; }
+body.menu-static .block-menu *, body.menu-static .character-panel::after, body.settings-reduced .character-panel::after { animation: none !important; }
+body.menu-static .block-menu button { transition: none; }
+body.menu-background-paused .block-menu *, body.menu-background-paused .character-panel::after { animation-play-state: paused !important; }
+@media(prefers-reduced-motion: reduce) {
+  .block-menu *, .character-panel::after { animation: none !important; transition: none !important; }
+}
+@media(max-width: 680px) {
+  .rail-label { flex: none; }
+  .profile-preview { gap: 10px; }
+  .menu-dialog { max-height: calc(100dvh - 24px); padding: 16px; }
+}
+/* Close non-game dialogs with a short discrete transition where supported.
+   World setup closes immediately to preserve pointer-lock activation. */
+@supports (transition-behavior: allow-discrete) {
+  .menu-dialog:not([data-section="play"]) {
+    opacity: 0;
+    transform: translateY(5px);
+    animation: none;
+    transition: opacity .16s ease, transform .16s ease, display .16s allow-discrete, overlay .16s allow-discrete;
+  }
+  .menu-dialog[open]:not([data-section="play"]) {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .menu-dialog[open]:not([data-section="play"]) { opacity: 0; transform: translateY(5px); }
+  }
+}
+body.menu-static .menu-dialog, body.settings-reduced .menu-dialog { transition: none !important; }

@@ -67,8 +67,8 @@ The main screen follows the approved three-column layout: profile and empty
 friends rail, a reserved character panel, and a game area with icon-only
 settings, shop and pet controls. The blue geometric scenery is decorative CSS,
 with no character model, logo artwork, or game screenshots. The gear opens
-the existing settings dialog. Profile, shop and pet show their current
-availability; no account or friend backend is implied.
+the existing settings dialog. Shop and pet show their current availability;
+profile is local to the browser and there is no account or friend backend.
 
 One of the 18 slots opens the existing seed-based voxel world (or the existing
 local room when using room mode). The other 17 are disabled question-mark
@@ -79,6 +79,30 @@ Keyboard focus and reduced-motion preferences are supported.
 
 Use **Esc** to pause and **Main menu** to return. Solo worlds are saved before
 returning. The local room session ends when returning to the menu.
+
+### Medium interface
+
+- The profile circle opens a local profile editor, with a saved display name,
+  optional PNG/JPEG/WebP picture (up to 2 MiB, cropped/re-encoded to 128 pixels),
+  and a count of saved world entries. Saving commits the draft; closing discards
+  unapplied edits. No public profile, playtime, or online identity is invented.
+- Friends opens a separate panel with disabled request controls and explicit
+  service availability for incoming/outgoing requests. The rail stays empty.
+- World setup enumerates seed keys from local backups and IndexedDB checkpoints
+  without reading edit payloads. Entries are deduplicated; selecting one fills
+  the seed, and the existing world loader handles validation. The list reports
+  partial storage access and ignores stale results when the modal is closed.
+  Local room mode keeps the existing join flow without solo seed controls.
+- Menu entrance and dialog opening transitions, cloud drift and daylight accents
+  are lightweight CSS effects. Interface > Menu animations, reduced motion,
+  particle settings and low-memory mode control these effects; hidden tabs pause
+  background motion. No new character assets or 3D menu renderer are required.
+- Keyboard/touch-compatible controls, real storage/save feedback, world opening
+  status and pointer-lock failure feedback use existing game navigation.
+
+Profile images, visual layout, actual mobile touch and controller navigation
+still require real-browser validation. Unit tests exercise the menu's event
+wiring and data validation without a GPU.
 
 ## Settings
 

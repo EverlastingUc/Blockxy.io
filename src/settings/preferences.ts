@@ -9,7 +9,7 @@ export const scalarDefaults = {
   fov: 75, sensitivity: 80, horizontal: 100, vertical: 100, invertY: false, bobbing: true, shake: true,
   uiScale: 100, crosshairSize: 18, crosshairThickness: 2, crosshairColor: "#ffffff",
   crosshairOpacity: 100, crosshairShape: "cross", hotbarScale: 100, coordinates: false, fps: false,
-  blockName: true, tooltips: true, hudOpacity: 100,
+  blockName: true, tooltips: true, hudOpacity: 100, menuMotion: true,
   antialias:false, waterOpacity:72, shadowResolution: 2048, shadowDistance: 32, textureFiltering:"pixel", lightingQuality:100, waterQuality:"reflective", particleDensity:100, fogDistance:115,
   fpsLimit:60, backgroundFps:15, adaptiveGraphics:true, lowMemory:false, chunkBudget:4, meshDetail:3, diagnostics:false,
   touchSensitivity:80,touchHorizontal:100,touchVertical:100,controllerSensitivity:100,controllerHorizontal:100,controllerVertical:100,joystickMode:"fixed",joystickSprint:85,autoSprint:false,tapBreak:false,
@@ -64,6 +64,7 @@ export const categories: {name: string; fields: Field[]}[] = [
     {key:"fps",label:"FPS counter",description:"Show frame rate."},
     {key:"blockName",label:"Selected block name",description:"Show the equipped block above the hotbar."},
     {key:"tooltips",label:"Tooltips",description:"Display control hints for labeled menu buttons."},
+    {key:"menuMotion",label:"Menu animations",description:"Animate the menu entrance and decorative cloud and daylight effects."},
     {key:"hudOpacity",label:"HUD opacity",description:"Opacity of the gameplay HUD (%).",min:25,max:100},
   ]},
   {name:"Accessibility",fields:[
