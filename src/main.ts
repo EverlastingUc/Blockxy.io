@@ -1,11 +1,13 @@
 import { resolveKey, bindingLabel } from "./settings/input";
 import { mountMobile } from "./settings/mobile";
 import type { HudAction } from "./settings/hud-layout";
+import { MenuPad, menuFocusable, moveMenuFocus } from "./menu-navigation";
 import { activePad, PadEdges, stick, type PadAction } from "./settings/gamepad";
 import { followDistance, recommendedTier } from "./settings/camera-quality";
 import { mountSettings } from "./settings/panel";
 import { loadPreferences, savePreferences, type Preferences } from "./settings/preferences";
 import { mountMenu } from "./menu";
+import { MenuSceneHost } from "./menu-scene-host";
 import { listSavedWorlds, WORLD_KEY_PREFIX } from "./menu-data";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
@@ -435,6 +437,7 @@ const seedInput=document.querySelector<HTMLInputElement>("#world-seed")!;
 seedInput.value=currentTerrain.seed;
 document.querySelector("#random-seed")!.addEventListener("click",()=>{seedInput.value=randomSeed();});
 document.querySelector("#play-button")!.addEventListener("click",()=>{
+  if(!menu.canLaunch())return;
   if(online){
     worldStarted=true;peer??=new Peer(scene,playerState,voxelWorld,activateTerrain,showToast);menu.closeWorldSetup();enterPlay();return;
   }
@@ -464,7 +467,7 @@ document.querySelector("#return-menu-button")!.addEventListener("click",()=>{
 document.querySelector("#inventory-close")!.addEventListener("click",closeInventory);
 controls.addEventListener("lock",()=>{
   void audio.enable().catch(()=>{});
-  menu.clearMenuStatus();
+  menu.enteredWorld(online?undefined:currentTerrain.seed);
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
@@ -478,7 +481,8 @@ const keys=new Set<string>(),padKeys=new Set<string>();
 const keyDown=(code:string)=>keys.has(code)||padKeys.has(code);
 const padEdges=new PadEdges();
 let currentPad:Gamepad|undefined,controllerPlaying=false,controllerDispatch=false,controllerMenuDispatch=false;
-let menuHeld=new Set<number>(),padReady=false;
+const menuPad=new MenuPad();
+let padReady=false;
 let sprintLatched=false,crouchLatched=false;
 const sprintActive=()=> (preferences.sprintToggle?sprintLatched:keyDown("ControlLeft")||keyDown("ControlRight"))||(preferences.autoSprint&&!!mobileInput&&Math.hypot(mobileInput.vector().x,mobileInput.vector().y)>=preferences.joystickSprint/100);
 const crouchActive=()=>preferences.crouchToggle?crouchLatched:keyDown("ShiftLeft")||keyDown("ShiftRight");
@@ -486,6 +490,7 @@ const touch=matchMedia("(pointer: coarse)").matches;
 let touchPlaying=false;
 function playing(){return controllerPlaying||(touch?touchPlaying:controls.isLocked);}
 function enterPlay(){
+  menuScene.leave();
   if(controllerMenuDispatch){controllerPlaying=true;padReady=false;controls.dispatchEvent({type:"lock"});return;}
   if(!touch){controls.lock();return;}
   touchPlaying=true;controls.dispatchEvent({type:"lock"});
@@ -521,40 +526,27 @@ function dispatchPad(action:PadAction,on:boolean){
 function pollController(){
   const pad=activePad();
   if(currentPad&&(!pad||pad.index!==currentPad.index)){
-    padEdges.clear(dispatchPad);padKeys.clear();menuHeld.clear();padReady=false;
+    document.body.classList.remove("controller-navigation");
+    padEdges.clear(dispatchPad);padKeys.clear();menuPad.reset();padReady=false;
     if(controllerPlaying)leavePlay();
   }
   currentPad=pad;
   if(playing()&&!inventoryOpen){
     if(!padReady&&!pad?.buttons.some(b=>b.pressed||b.value>=preferences.padThreshold/100))padReady=true;
     if(padReady)padEdges.update(pad,preferences.padBindings,preferences.padThreshold/100,dispatchPad);
-    // Record menu buttons as held so the same press cannot activate a menu.
-    menuHeld=new Set([0,1,12,13,14,15].filter(i=>pad?.buttons[i]?.pressed));
+    menuPad.reset();
     return;
   }
   padReady=false;padEdges.clear(dispatchPad);padKeys.clear();
-  const buttons=new Set([0,1,12,13,14,15].filter(i=>pad?.buttons[i]?.pressed));
-  const edge=(i:number)=>buttons.has(i)&&!menuHeld.has(i);
-  menuHeld=buttons;
-  if(!preferences.padMenu||!pad)return;
-  const root=document.querySelector<HTMLElement>("dialog[open]")??(inventoryOpen?inventory:!welcome.classList.contains("hidden")?welcome:pause);
-  const focusable=Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]")).filter(e=>e.getClientRects().length>0);
-  let index=focusable.indexOf(document.activeElement as HTMLElement);
-  const focused=focusable[index];
-  if((edge(14)||edge(15))&&(focused instanceof HTMLSelectElement||focused instanceof HTMLInputElement&&focused.type==="range")){
-    const step=edge(15)?1:-1;
-    if(focused instanceof HTMLSelectElement)focused.selectedIndex=Math.max(0,Math.min(focused.options.length-1,focused.selectedIndex+step));
-    else if(step>0)focused.stepUp();else focused.stepDown();
-    focused.dispatchEvent(new Event("input",{bubbles:true}));focused.dispatchEvent(new Event("change",{bubbles:true}));
-  }else if(edge(12)||edge(13)||edge(14)||edge(15)){
-    const direction=edge(12)||edge(14)?-1:1;
-    index=index<0?0:(index+direction+focusable.length)%focusable.length;
-    focusable[index]?.focus();
-  }
-  if(edge(0)||edge(1)){
+  const command=menuPad.sample(pad,{confirmButton:preferences.padBindings.jump,backButton:preferences.padBindings.down,threshold:preferences.padThreshold/100,deadzone:preferences.padDeadzone/100},performance.now(),preferences.padMenu&&!document.hidden&&document.hasFocus());
+  if(!command.move&&!command.confirm&&!command.back)return;
+  document.body.classList.add("controller-navigation");
+  const root=Array.from(document.querySelectorAll<HTMLElement>("dialog[open]")).at(-1)??(inventoryOpen?inventory:!welcome.classList.contains("hidden")?welcome:pause);
+  if(command.move)moveMenuFocus(root,command.move);
+  if(command.confirm||command.back){
     controllerMenuDispatch=true;
     try{
-      if(edge(0)){(focusable[index]??focusable[0])?.click();}
+      if(command.confirm){const items=menuFocusable(root);(items.includes(document.activeElement as HTMLElement)?document.activeElement as HTMLElement:items[0])?.click();}
       else if(root instanceof HTMLDialogElement){if(root.dispatchEvent(new Event("cancel",{cancelable:true})))root.close();}
       else if(inventoryOpen)closeInventory();else if(root===pause)enterPlay();
     }finally{controllerMenuDispatch=false;}
@@ -867,7 +859,12 @@ function animate():void{
   pollController();
   accumulatedFrame+=clock.getDelta();
   if(contextLost){accumulatedFrame=0;return;}
-  if(!welcome.classList.contains("hidden")){accumulatedFrame=0;return;}
+  if(!welcome.classList.contains("hidden")){
+    menuScene.tick(performance.now(),preferences.menuScene&&!preferences.lowMemory&&preferences.particles&&menu.sceneVisible(),!document.hidden,{
+      motion:preferences.menuMotion&&!reducedMotion,resolution:preferences.resolution,particles:preferences.particles,flashReduction:preferences.flashReduction
+    });
+    accumulatedFrame=0;return;
+  }
   const limit=document.hidden?preferences.backgroundFps:preferences.fpsLimit;
   if(limit&&accumulatedFrame+0.001<1/limit)return;
   const frameDelta=Math.min(accumulatedFrame,.25);accumulatedFrame=0;
@@ -1143,17 +1140,19 @@ document.addEventListener("pointerlockerror",()=>{
   if(!welcome.classList.contains("hidden"))menu.entryError("Could not enter the world. Select Play and try again.");
   else showToast("Could not lock the pointer. Try resuming again.");
 });
+const menuScene=new MenuSceneHost(renderer,document.querySelector<HTMLElement>(".character-panel")!,document.querySelector<HTMLElement>("#game")!,()=>{renderer.setSize(innerWidth,innerHeight);applyGraphics();});
 const syncMenuVisibility=()=>document.body.classList.toggle("menu-background-paused",document.hidden);
 document.addEventListener("visibilitychange",syncMenuVisibility);syncMenuVisibility();
 document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
+for(const kind of ["pointerdown","keydown"])document.addEventListener(kind,()=>document.body.classList.remove("controller-navigation"),{capture:true});
 for(const event of ["focus","blur","visibilitychange"]) {
   (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());
 }
 renderer.domElement.addEventListener("webglcontextlost",event=>{
-  event.preventDefault();contextLost=true;if(playing())leavePlay();showToast("Graphics context lost · waiting for recovery");
+  event.preventDefault();contextLost=true;menuScene.contextLost();if(playing())leavePlay();showToast("Graphics context lost · waiting for recovery");
 });
 renderer.domElement.addEventListener("webglcontextrestored",()=>{
-  contextLost=false;if(preferences.autoRecovery){quality.scale=.5;quality.limit=2;quality.budget=1;quality.pressure=true;}
+  contextLost=false;renderer.setSize(innerWidth,innerHeight);if(preferences.autoRecovery){quality.scale=.5;quality.limit=2;quality.budget=1;quality.pressure=true;}
   applyGraphics();showToast("Graphics context restored");
 });
 applyPreferences(preferences);

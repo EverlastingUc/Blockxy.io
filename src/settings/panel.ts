@@ -150,8 +150,11 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       const b=document.createElement("button");b.textContent="Preview sound";b.onclick=()=>preview(draft);content.append(b);
     }
   }
-  function open(){draft=structuredClone(get());history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.showModal();}
+  let committed="";
+  function canDiscard(){return JSON.stringify(draft)===committed||confirm("Discard unapplied settings changes?");}
+  function open(){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.showModal();}
   dialog.addEventListener("close",()=>{capture=undefined;content.replaceChildren();});
+  dialog.addEventListener("cancel",event=>{if(capture){capture=undefined;render();event.preventDefault();}else if(!canDiscard())event.preventDefault();});
   search.oninput=render;
   function finishBinding(value:string){
     if(!capture)return;
@@ -173,7 +176,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
 
   dialog.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(b=>b.onclick=()=>{
     switch(b.dataset.action){
-      case "close":dialog.close();break;
+      case "close":if(canDiscard())dialog.close();break;
       case "undo":{const old=history.undo(draft);if(old){draft=old;lastDraft=structuredClone(draft);render();status.textContent="Unapplied change undone.";}break;}
       case "reset-category":
         if(visibleCategories[active].name==="PC Controls")draft.bindings={...keyDefaults};
@@ -184,7 +187,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
         if(visibleCategories[active].name==="Sensitivity"){draft.sensitivityProfiles=[];for(const key of ["sensitivity","horizontal","vertical","touchSensitivity","touchHorizontal","touchVertical","controllerSensitivity","controllerHorizontal","controllerVertical"] as const)draft[key]=defaults[key];}
         for(const f of visibleCategories[active].fields)Object.assign(draft,{[f.key]:defaults[f.key]});search.value="";render();status.textContent="Defaults restored. Apply to save.";break;
       case "reset-all":draft=structuredClone(defaults);render();status.textContent="Defaults restored. Apply to save.";break;
-      case "apply":if(apply(draft))dialog.close();else status.textContent="Applied for this session. Browser storage is unavailable.";break;
+      case "apply":{const saved=apply(draft);committed=JSON.stringify(draft);if(saved)dialog.close();else status.textContent="Applied for this session. Browser storage is unavailable.";break;}
     }
   });
   return {open, isOpen:()=>dialog.open};

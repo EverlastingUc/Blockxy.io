@@ -29,4 +29,4 @@ export class PadEdges{
   }
   clear(dispatch:(a:PadAction,on:boolean)=>void){for(const a of this.held)dispatch(a,false);this.held.clear();}
 }
-export function activePad():Gamepad|undefined{return Array.from(navigator.getGamepads?.()??[]).find((pad):pad is Gamepad=>!!pad?.connected);}
+export function activePad():Gamepad|undefined{try{return Array.from(navigator.getGamepads?.()??[]).find((pad):pad is Gamepad=>!!pad?.connected);}catch{return undefined;}}

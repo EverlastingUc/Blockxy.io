@@ -104,6 +104,40 @@ Profile images, visual layout, actual mobile touch and controller navigation
 still require real-browser validation. Unit tests exercise the menu's event
 wiring and data validation without a GPU.
 
+### Hard interface
+
+- Original, procedural voxel island in the reserved character panel: instanced
+  terrain, stepped water, block trees and clouds, gentle camera orbit, daylight
+  and occasional non-flashing decorative rain. The graphics are built from
+  shared geometry and no external game assets. The menu reuses the gameplay
+  WebGL renderer and moves its canvas back before entering the world. The
+  lazily loaded scene is capped at 24 FPS and roughly 600,000 render pixels,
+  pauses offscreen or in hidden tabs, renders only when needed in reduced motion,
+  and disposes its geometry, materials and animation state on departure.
+  Low-memory mode, disabled particles, disabled 3D menu scenery or graphics
+  failure retain the existing CSS scenery.
+- The optional character presentation adapter in `src/menu-character.ts`
+  accepts an owned local GLB and configured idle/entry clips/head bone. It
+  normalizes scale, supports a fly-in/landing transition, animation blending,
+  optional head tracking, supported shadows, static reduced-motion pose and
+  cleanup on departure. `MENU_CHARACTER` is intentionally undefined until the
+  actual Blockxy character is supplied. No model or fake avatar appears.
+- Menu state tracks home, modal, launching and playing states; stale async
+  results are ignored, duplicate launching and overlapping dialogs are blocked,
+  and native close restores focus. Settings confirmation protects unapplied
+  drafts. Versioned local menu memory records the last playable card and
+  successfully opened solo-world seed. Invalid records use safe defaults.
+- Gamepad menus accept D-pad and left-stick spatial navigation with hysteresis,
+  bounded repeats, remapped jump/down confirm/back, neutral gating on entry
+  and disconnect, and visible focus. Existing per-game bindings are preserved.
+  Interface scale applies to menu control sizes, with a minimum touch target.
+- Automated tests cover navigation, state, persistence, asset-free character
+  handling, shared renderer ownership, buffer limits and cleanup. Real
+  WebGL/device testing, controller hardware and screen readers, and 4 GB RAM
+  browser performance measurements are pending; tests do not establish GPU
+  frame rate. CI includes CPU benchmarks for the menu island/scene construction
+  and the existing mesher, without WebGL draws.
+
 ## Settings
 
 Open the gear in the main menu or Settings in the pause menu. Graphics, audio,

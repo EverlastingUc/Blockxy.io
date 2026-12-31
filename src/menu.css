@@ -217,3 +217,16 @@ body.menu-background-paused .block-menu *, body.menu-background-paused .characte
   }
 }
 body.menu-static .menu-dialog, body.settings-reduced .menu-dialog { transition: none !important; }
+/* Hard interface focus and shared scale tokens. */
+.block-menu { --menu-control-size: max(44px, calc(44px * var(--ui-scale,1))); --menu-radius: 12px; }
+.block-menu .icon-button { width: var(--menu-control-size); height: var(--menu-control-size); border-radius: calc(var(--menu-radius) - 3px); }
+.block-menu .avatar-button { width: max(44px, calc(48px * var(--ui-scale,1))); height: max(44px, calc(48px * var(--ui-scale,1))); }
+.game-tile.last-selected { border-color: #237da6; }
+body.controller-navigation :is(.block-menu,.settings-dialog,#pause,#inventory) :focus { outline: 3px solid #167fae !important; outline-offset: 3px; }
+.menu-dialog { font-size: calc(14px * var(--text-scale,1)); }
+#dialog-message { font-size: calc(14px * var(--text-scale,1)); }
+@media(max-width:400px){.menu-header{flex-wrap:wrap;} .menu-actions{margin-left:auto;}}
+@media(prefers-reduced-motion:reduce){.block-menu *{scroll-behavior:auto!important;}}
+.character-panel .menu-scene-canvas { position: absolute; inset: 0; width: 100%!important; height: 100%!important; display: block; image-rendering: auto; pointer-events: none; }
+.character-panel.scene-ready .character-scenery { visibility: hidden; }
+.character-panel.scene-ready::after { display: none; }

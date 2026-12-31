@@ -1,4 +1,5 @@
 import "./menu.css";
+import {MenuState,readMenuMemory,saveMenuMemory,type MenuSection} from "./menu-state";
 import {decodeAvatar, emptyProfile, readProfile, validateProfile, writeProfile, type LocalProfile, type SavedWorldList} from "./menu-data";
 
 type MenuOptions = {
@@ -16,8 +17,6 @@ export function menuSlots(online = false) {
     : { id: index, available: false, label: `Unassigned game slot ${index + 1}` });
 }
 
-type Section = "play" | "profile" | "friends" | "message";
-
 export function mountMenu(options: MenuOptions) {
   const element = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const dialog = element<HTMLDialogElement>("#menu-dialog");
@@ -34,7 +33,11 @@ export function mountMenu(options: MenuOptions) {
   const profileSave = element<HTMLButtonElement>("#profile-save");
   const removePhoto = element<HTMLButtonElement>("#profile-photo-remove");
   let selected: HTMLButtonElement | undefined;
-  let active: Section = "message", revision = 0, photoRevision = 0;
+  const state = new MenuState();
+  let photoRevision = 0;
+  let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
+  let opener:HTMLElement|undefined;
+  function persistMemory(){if(options.profileStorage)saveMenuMemory(options.profileStorage,memory);}
   let profile = options.profileStorage ? readProfile(options.profileStorage) : {...emptyProfile};
   let draft: LocalProfile = {...profile};
 
@@ -52,8 +55,11 @@ export function mountMenu(options: MenuOptions) {
     picture(profilePreview, draft.avatar);
     removePhoto.disabled = !draft.avatar;
   }
-  function open(name: string, description: string, section: Section = "message") {
-    active = section; revision++; photoRevision++;
+  function open(name: string, description: string, section: MenuSection = "message") {
+    if (!dialog.open && typeof document.querySelectorAll === "function" && document.querySelectorAll("dialog[open]").length) return false;
+    if (!state.open(section)) return false;
+    if(!dialog.open)opener=document.activeElement as HTMLElement|undefined;
+    photoRevision++;
     dialog.setAttribute("data-section", section);
     if (section !== "play") { selected?.classList.remove("selected"); selected = undefined; }
     title.textContent = name; message.textContent = description;
@@ -62,6 +68,7 @@ export function mountMenu(options: MenuOptions) {
     profilePanel.hidden = section !== "profile";
     friendsPanel.hidden = section !== "friends";
     if (!dialog.open) dialog.showModal();
+    return true;
   }
   function syncSavedSeed() {
     // The select reflects the seed input, including manually typed new seeds.
@@ -73,7 +80,7 @@ export function mountMenu(options: MenuOptions) {
     savedSelect.replaceChildren(placeholder);
     for (const entry of list.entries) {
       const item = document.createElement("option");
-      item.value = entry.seed; item.textContent = entry.seed;
+      item.value = entry.seed; item.textContent = entry.seed+(entry.seed===memory.lastWorld?" (last opened)":"");
       savedSelect.append(item);
     }
     savedSelect.disabled = list.entries.length === 0;
@@ -83,7 +90,7 @@ export function mountMenu(options: MenuOptions) {
       : list.entries.length ? "" : "No saved worlds yet.";
   }
   async function refreshWorlds(section: "play" | "profile") {
-    const token = revision;
+    const token = state.ticket();
     if (section === "play") {
       savedSelect.disabled = true; savedStatus.textContent = "Finding saved worlds…";
       savedSelect.replaceChildren();
@@ -91,7 +98,7 @@ export function mountMenu(options: MenuOptions) {
     let result: SavedWorldList;
     try { result = await (options.savedWorlds?.() ?? Promise.resolve({entries: [], partial: true})); }
     catch { result = {entries: [], partial: true}; }
-    if (token !== revision || !dialog.open || active !== section) return;
+    if (!state.isCurrent(token,section) || !dialog.open) return;
     if (section === "play") setSavedResults(result);
     else profileCount.textContent = result.partial
       ? `Saved world entries available: ${result.entries.length} (storage partly unavailable)`
@@ -108,6 +115,7 @@ export function mountMenu(options: MenuOptions) {
     tile.setAttribute("aria-label", slot.label);
     if (slot.available) {
       tile.classList.add("available");
+      if(memory.lastCard===0)tile.classList.add("last-selected");
       const decoration = document.createElement("span");
       decoration.className = "tile-landscape";
       decoration.setAttribute("aria-hidden", "true");
@@ -117,9 +125,10 @@ export function mountMenu(options: MenuOptions) {
       action.className = "tile-action"; action.textContent = "Play →";
       tile.append(decoration, name, action);
       tile.addEventListener("click", () => {
-        selected = tile; tile.classList.add("selected");
-        open(options.online ? "Local room" : "World setup",
-          options.online ? "Join the existing local multiplayer room." : "Build or explore a voxel world. Choose a seed or a saved world.", "play");
+        if(!open(options.online ? "Local room" : "World setup",
+          options.online ? "Join the existing local multiplayer room." : "Build or explore a voxel world. Choose a seed or a saved world.", "play"))return;
+        opener=tile; selected = tile; tile.classList.add("selected");tile.classList.add("last-selected");
+        memory={...memory,lastCard:0};persistMemory();
         if (!options.online) void refreshWorlds("play");
       });
     } else {
@@ -132,7 +141,8 @@ export function mountMenu(options: MenuOptions) {
   seedControls.hidden = savedControls.hidden = !!options.online;
   if (options.online) playButton.textContent = "Join room →";
   element("#profile-button").addEventListener("click", () => {
-    open("Profile", "Your profile is stored on this browser only.", "profile");
+    if(!open("Profile", "Your profile is stored on this browser only.", "profile"))return;
+    opener=element("#profile-button");
     draft = {...profile};
     profileName.value = draft.name; profilePhoto.value = "";
     profileStatus.textContent = ""; profileSave.disabled = false;
@@ -143,16 +153,16 @@ export function mountMenu(options: MenuOptions) {
     const file = profilePhoto.files?.[0];
     profilePhoto.value = "";
     if (!file) return;
-    const token = revision, photoToken = ++photoRevision;
+    const token = state.ticket(), photoToken = ++photoRevision;
     profileSave.disabled = true; profileStatus.textContent = "Preparing picture…";
     try {
       const value = await decodeAvatar(file);
-      if (token !== revision || photoToken !== photoRevision || !dialog.open || active !== "profile") return;
+      if (!state.isCurrent(token,"profile") || photoToken !== photoRevision || !dialog.open) return;
       draft.avatar = value; previewProfile(); profileStatus.textContent = "Picture ready. Save profile to apply.";
     } catch (e) {
-      if (token === revision && photoToken === photoRevision && dialog.open) profileStatus.textContent = e instanceof Error ? e.message : "Could not read picture.";
+      if (state.isCurrent(token,"profile") && photoToken === photoRevision && dialog.open) profileStatus.textContent = e instanceof Error ? e.message : "Could not read picture.";
     } finally {
-      if (token === revision && photoToken === photoRevision && dialog.open) profileSave.disabled = false;
+      if (state.isCurrent(token,"profile") && photoToken === photoRevision && dialog.open) profileSave.disabled = false;
     }
   });
   removePhoto.addEventListener("click", () => {
@@ -167,11 +177,10 @@ export function mountMenu(options: MenuOptions) {
     profile = next; draft = {...next}; profileName.value = next.name;
     picture(avatar, next.avatar); previewProfile(); profileStatus.textContent = "Profile saved.";
   });
-  element("#friends-button").addEventListener("click", () =>
-    open("Friends", "Friend requests and online status are unavailable until the friends service exists.", "friends"));
-  element("#settings-button").addEventListener("click", () => { showMenuStatus(""); options.openSettings(); });
-  element("#shop-button").addEventListener("click", () => open("Shop", "The shop is not available yet."));
-  element("#pet-button").addEventListener("click", () => open("Pet", "Pet features are not available yet."));
+  element("#friends-button").addEventListener("click", () => {if(open("Friends", "Friend requests and online status are unavailable until the friends service exists.", "friends"))opener=element("#friends-button");});
+  element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); options.openSettings(); });
+  element("#shop-button").addEventListener("click", () => {if(open("Shop", "The shop is not available yet."))opener=element("#shop-button");});
+  element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet."))opener=element("#pet-button");});
   element("#dialog-close").addEventListener("click", () => dialog.close());
   seed.addEventListener("input", () => { clearError(); syncSavedSeed(); });
   seed.addEventListener("keydown", event => { if (event.key === "Enter" && !playButton.disabled) { event.preventDefault(); playButton.click(); } });
@@ -182,13 +191,17 @@ export function mountMenu(options: MenuOptions) {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    revision++; photoRevision++; selected?.classList.remove("selected"); selected = undefined; clearError();
+    state.close(); photoRevision++; selected?.classList.remove("selected"); selected = undefined; clearError();
+    if(state.screen==="home"&&opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
+    opener=undefined;
   });
 
   return {
-    closeWorldSetup() { if (dialog.open) dialog.close(); showMenuStatus("Opening world…"); },
-    clearMenuStatus() { showMenuStatus(""); },
-    entryError(description: string) { showMenuStatus(description); },
+    closeWorldSetup() { if(!state.launch())return; if (dialog.open) dialog.close(); showMenuStatus("Opening world…"); },
+    canLaunch() { return state.screen==="play"; },
+    sceneVisible() { return state.screen!=="launching"&&state.screen!=="playing"; },
+    enteredWorld(seed?:string) {state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
+    entryError(description: string) { state.failed();showMenuStatus(description); },
     worldSetupError(description: string) { error.textContent = description; error.hidden = false; },
   };
 }
