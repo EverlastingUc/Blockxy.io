@@ -17,6 +17,7 @@ type ProfilePanelOptions = {
   /** Optional read-only capture provider. The game uses its persistent camera library. */
   getCaptures?: () => readonly ProfileCapture[];
   captureLibrary?: CaptureLibrary;
+  mediaAction?:<T>(op:string,input?:object)=>Promise<T>;
   getVisitors?:()=>Promise<ProfileVisitor[]>;
   getPosts?:()=>Promise<ProfilePost[]>;
   getShareUrl?:()=>Promise<string>;
@@ -306,6 +307,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     element("profile-capture-title").textContent = isVideo ? "Video preview" : "Screenshot preview";
     element("profile-capture-preview").hidden = false;
     const publish=element<HTMLButtonElement>("profile-capture-publish"),remove=element<HTMLButtonElement>("profile-capture-delete");
+    const share=element<HTMLButtonElement>("profile-capture-share"),unshare=element<HTMLButtonElement>("profile-capture-unshare");
+    share.hidden=unshare.hidden=!options.mediaAction;
     remove.hidden=!options.captureLibrary;publish.hidden=!options.captureLibrary||capture.purpose!=="status";
     publish.disabled=remove.disabled=mutationBusy;
     publish.textContent=capture.published?"Unpublish local status":"Publish 24h status";
@@ -599,6 +602,26 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   for (const tab of ["inbox", "sent"] as const) element("profile-mail-" + tab).addEventListener("click", () => renderMail(tab));
   element("profile-social-save").addEventListener("click", () => saveSocial());
   element("profile-social-remove").addEventListener("click", () => saveSocial(true));
+  async function shareCapture(remove=false){
+    const item=previewCapture,action=options.mediaAction;
+    if(!item||!action||mutationBusy)return;
+    const feedback=element("profile-capture-feedback");
+    if(!remove&&!confirm("Share this capture publicly on your Blockxy profile?"))return;
+    mutationBusy=true;
+    try{
+      if(remove)await action("profile-media-remove",{id:item.id});
+      else{
+        if(item.blob.size>2097152)throw Error("Public captures must be at most 2 MiB.");
+        const bytes=new Uint8Array(await item.blob.arrayBuffer());
+        let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        await action("profile-media-publish",{id:item.id,kind:item.kind,purpose:item.purpose??"gallery",mime:item.blob.type.split(";")[0],data:btoa(binary)});
+      }
+      if(previewCapture===item)feedback.textContent=remove?"Public copy removed.":"Shared on your public profile.";
+    }catch(e){if(previewCapture===item)feedback.textContent=e instanceof Error?e.message:"Could not share capture.";}
+    finally{mutationBusy=false;}
+  }
+  element("profile-capture-share").addEventListener("click",()=>void shareCapture());
+  element("profile-capture-unshare").addEventListener("click",()=>void shareCapture(true));
   element("profile-capture-publish").addEventListener("click",()=>void mutateCapture());
   element("profile-capture-delete").addEventListener("click",()=>void mutateCapture(true));
   element("profile-capture-close").addEventListener("click", () => {

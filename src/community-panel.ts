@@ -1,5 +1,4 @@
-import {renderBio} from "./profile-bio-render";
-import type {ProfilePost} from "./social-panel";
+import {publicProfileRenderer,type PublicProfile} from "./public-profile";
 type Api=<T>(operation:string,input?:object)=>Promise<T>;
 type User={id:string;name:string;address:string;presence:string};
 type Post={id:string;owner:User;body:string;visibility:string;likes:number;liked:boolean;owned:boolean;comments:{owner:User;body:string}[]};
@@ -7,6 +6,7 @@ type Folder={id:string;name:string;visibility:string;posts:string[]};
 type Extension={id:string;name:string;description:string;status:string;accent:string;enabled:boolean};
 export function mountCommunity(api:Api){
   let generation=0;
+  const renderPublic=publicProfileRenderer();
   const node=(tag:string,text="")=>{const n=document.createElement(tag);n.textContent=text;return n;};
   const button=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
   const input=(label:string,max:number,multi=false)=>{const field=document.createElement(multi?"textarea":"input");field.setAttribute("aria-label",label);field.placeholder=label;field.maxLength=max;return field;};
@@ -22,11 +22,18 @@ export function mountCommunity(api:Api){
       if(section==="leaderboard"){message.textContent="No ranked game modes or verified leaderboards yet.";return;}
       if(section==="public-profile"){
         const preview=uid==="chatgpt-preview";
-        const p=preview?{id:"Preview",name:"CHATGPT",address:"",presence:"online",bio:"Local profile preview.",languages:["English","Hindi"],links:{},art:"",posts:[] as ProfilePost[],folders:[],aboutArt:undefined,aboutBackground:undefined}
-          :await api<User&{bio:string;languages:string[];links:Record<string,string>;art:string;aboutArt?:string;aboutBackground?:string;posts:ProfilePost[];folders:{name:string;posts:Post[]}[]}>("public-profile",{target:uid});if(!live())return;
-        message.textContent=preview?"Local profile preview":"Public player profile";const c=card(),bio=node("div");bio.className="public-profile-bio";bio.setAttribute("data-about-background",p.aboutBackground==="plain"?"plain":"art");if(p.aboutArt&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(p.aboutArt)){const img=document.createElement("img");img.src=p.aboutArt;img.alt="";img.setAttribute("aria-hidden","true");bio.append(img);}const bioText=node("p");renderBio(bioText,p.bio||"No bio yet.");bioText.tabIndex=0;bioText.setAttribute("aria-label","About me");bio.append(bioText);c.append(node("h2",p.name),node("p","UID: "+p.id),bio,node("p",p.languages.join(", ")||"No languages listed"),node("p",p.address),...(preview?[]:[button("Record my visit",()=>void api("profile-view",{target:uid}).then(()=>{message.textContent="Visit recorded.";},e=>{message.textContent=e.message;}))]));if(p.art&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(p.art)){const art=document.createElement("img");art.src=p.art;art.alt="Earned profile artwork";art.style.maxWidth="100%";c.append(art);}for(const [platform,url] of Object.entries(p.links)){const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=platform;c.append(link);}root.append(c);
-        const uploads=card();uploads.append(node("h3","Social posts"));for(const post of (p.posts??[])){const entry=card();entry.append(node("p",post.body),node("small",`${post.likes} likes · ${post.commentCount} comments`));uploads.append(entry);}if(!p.posts?.length)uploads.append(node("p","No public posts yet."));root.append(uploads);
-        for(const f of p.folders){const c=card();c.append(node("h3",f.name));for(const post of f.posts)c.append(node("p",post.owner.name+" · "+post.body));root.append(c);}return;
+        const p:PublicProfile=preview?{id:"Preview",name:"CHATGPT",address:"",presence:"online",bio:"Local profile preview.",languages:["English","Hindi"],links:{},art:"",posts:[],folders:[]}
+          :await api<PublicProfile>("public-profile",{target:uid});
+        if(!live())return;
+        message.remove();
+        root.className="public-profile-layout";
+        renderPublic(root,p,preview, id=>api<{mime:string;data:string}>("profile-media-get",{target:uid,id}));
+        if(p.folders.length){
+          const folders=card();folders.append(node("h3","Public collections"));
+          for(const f of p.folders){const row=card();row.append(node("h4",f.name));for(const post of f.posts)row.append(node("p",post.body));folders.append(row);}
+          root.append(folders);
+        }
+        return;
       }
       if(section==="community"){
         const state=await api<{posts:Post[];folders:Folder[]}>("community-state");if(!live())return;message.textContent="";

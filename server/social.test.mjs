@@ -177,3 +177,25 @@ test("profile bio accepts 150 Unicode code points and rejects overflow",t=>{
   assert.equal(call(undefined,"public-profile",{target:alice.id}).bio,markdown);
   assert.throws(()=>call(a,"connect",{name:"Alice",bio:markdown+"x"}),/150 characters/);
 });
+
+test("public camera media requires explicit publishing and respects ownership, expiry and blocks",t=>{
+  const {call,a,b,alice,bob,advance}=fixture(t);
+  const data=Buffer.from([137,80,78,71,13,10,26,10,1]).toString("base64");
+  const media={id:"1".repeat(32),kind:"screenshot",purpose:"status",mime:"image/png",data};
+  assert.throws(()=>call(undefined,"profile-media-publish",media),/Connect/);
+  assert.throws(()=>call(a,"profile-media-publish",{...media,mime:"text/html"}),/format/);
+  call(a,"profile-media-publish",media);
+  const view=call(b,"public-profile",{target:alice.id});
+  assert.equal(view.media.length,1);assert.equal(view.media[0].data,undefined);
+  assert.equal(call(b,"profile-media-get",{target:alice.id,id:media.id}).data,data);
+  call(b,"profile-media-remove",{id:media.id});
+  assert.equal(call(a,"profile-media-list").length,1);
+  for(let i=0;i<1880;i++)advance();
+  assert.equal(call(b,"public-profile",{target:alice.id}).media.length,0);
+  assert.throws(()=>call(b,"profile-media-get",{target:alice.id,id:media.id}),/unavailable/);
+  call(a,"profile-media-publish",{...media,purpose:"gallery"});
+  call(a,"block",{target:bob.id});
+  assert.throws(()=>call(b,"profile-media-get",{target:alice.id,id:media.id}),/unavailable/);
+  call(a,"profile-media-remove",{id:media.id});
+  assert.equal(call(a,"profile-media-list").length,0);
+});

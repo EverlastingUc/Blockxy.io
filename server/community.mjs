@@ -1,5 +1,6 @@
 import {normalizeBio} from "../src/profile-markdown.mjs";
 import {profileArt} from "./profile-art.mjs";
+import {Buffer} from "node:buffer";
 import {randomUUID} from "node:crypto";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const text=(v,n)=>{if(typeof v!=="string"||!v.trim()||v.length>n)fail("Invalid text.");return v.trim();};
@@ -13,9 +14,21 @@ export function communityAction({db,mutate,me,op,input,now,blocked,publicUser}){
   const serialize=p=>({id:p.id,owner:publicUser(user(p.owner)),body:p.body,visibility:p.visibility,at:p.at,likes:p.likes.length,liked:p.likes.includes(me?.id),comments:p.comments.filter(c=>!me||!blocked(db,me.id,c.owner)).map(c=>({id:c.id,owner:publicUser(user(c.owner)),body:c.body,at:c.at})),owned:p.owner===me?.id});
   const profilePost=p=>({id:p.id,body:p.body,visibility:p.visibility,at:p.at,likes:p.likes.length,commentCount:p.comments.filter(c=>!me||!blocked(db,me.id,c.owner)).length});
   const playerPosts=(id,includePrivate=false)=>posts.filter(p=>p.owner===id&&(includePrivate||p.visibility==="public")&&accessible(p)).slice(-100).reverse().map(profilePost);
+  const media=db.profileMedia??[];
+  const visibleMedia=owner=>media.filter(m=>m.owner===owner&&(m.purpose!=="status"||now()-m.at<86400000));
+  const mediaInfo=m=>({id:m.id,kind:m.kind,purpose:m.purpose,at:m.at});
+  if(op==="profile-media-get"){
+    const m=media.find(m=>m.id===input.id&&m.owner===input.target);
+    if(!m||!visibleMedia(m.owner).includes(m)||me&&blocked(db,me.id,m.owner))fail("Media unavailable.",404);
+    return {mime:m.mime,data:m.data};
+  }
+  if(op==="profile-media-list"){
+    if(!me)fail("Connect your local profile first.",401);
+    return visibleMedia(me.id).map(mediaInfo);
+  }
   if(op==="public-profile"){
     const target=user(input.target);if(!target||me&&blocked(db,me.id,target.id))fail("Player unavailable.",404);
-    return {...publicUser(target),bio:normalizeBio(target.bio??""),aboutBackground:target.selectedAboutArt==="plain"?"plain":"art",art:profileArt.find(a=>a.id===target.selectedArt&&(target.artRewards??[]).includes(a.id))?.image??"",aboutArt:profileArt.find(a=>a.id===target.selectedAboutArt&&(target.artRewards??[]).includes(a.id))?.image??"",languages:target.languages??[],links:target.links??{},posts:playerPosts(target.id),folders:folders.filter(f=>f.owner===target.id&&f.visibility==="public").map(f=>({id:f.id,name:f.name,posts:f.posts.map(id=>posts.find(p=>p.id===id)).filter(p=>p?.visibility==="public"&&accessible(p)).map(serialize)}))};
+    return {...publicUser(target),bio:normalizeBio(target.bio??""),aboutBackground:target.selectedAboutArt==="plain"?"plain":"art",art:profileArt.find(a=>a.id===target.selectedArt&&(target.artRewards??[]).includes(a.id))?.image??"",aboutArt:profileArt.find(a=>a.id===target.selectedAboutArt&&(target.artRewards??[]).includes(a.id))?.image??"",languages:target.languages??[],links:target.links??{},media:visibleMedia(target.id).map(mediaInfo),posts:playerPosts(target.id),folders:folders.filter(f=>f.owner===target.id&&f.visibility==="public").map(f=>({id:f.id,name:f.name,posts:f.posts.map(id=>posts.find(p=>p.id===id)).filter(p=>p?.visibility==="public"&&accessible(p)).map(serialize)}))};
   }
   if(!me)fail("Connect your local profile first.",401);
   if(op==="profile-backgrounds")return {items:profileArt.filter(a=>(me.artRewards??[]).includes(a.id)),selected:me.selectedArt??"",aboutSelected:me.selectedAboutArt??""};
@@ -27,6 +40,27 @@ export function communityAction({db,mutate,me,op,input,now,blocked,publicUser}){
     const owner=d.users.find(u=>u.id===me.id);
     const post=d.posts.find(p=>p.id===input.id);
     const folder=d.folders.find(f=>f.id===input.id&&f.owner===me.id);
+    d.profileMedia??=[];
+    if(op==="profile-media-publish"){
+      const {id,kind,purpose,mime,data}=input;
+      if(typeof id!=="string"||!/^[a-f0-9]{32}$/.test(id)||!["screenshot","video"].includes(kind)||!["status","gallery"].includes(purpose)
+        ||typeof data!=="string"||data.length>2796204||data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))fail("Invalid or oversized capture.");
+      const bytes=Buffer.from(data,"base64");
+      if(bytes.toString("base64")!==data)fail("Invalid capture encoding.");
+      const png=mime==="image/png"&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+      const webm=mime==="video/webm"&&bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]));
+      const mp4=mime==="video/mp4"&&bytes.subarray(4,8).toString()==="ftyp";
+      if(!bytes.length||bytes.length>2097152||(kind==="screenshot"?!png:!(webm||mp4)))fail("Unsupported capture format or size.");
+      d.profileMedia=d.profileMedia.filter(m=>now()-m.at<86400000||m.purpose!=="status");
+      const prior=d.profileMedia.find(m=>m.owner===me.id&&m.id===id);
+      if(!prior&&d.profileMedia.filter(m=>m.owner===me.id).length>=4)fail("Public capture limit reached.",409);
+      if(!prior&&d.profileMedia.length>=8)fail("Public media storage full.",409);
+      d.profileMedia=d.profileMedia.filter(m=>!(m.owner===me.id&&(m.id===id||purpose==="status"&&m.purpose==="status")));
+      d.profileMedia.push({id,owner:me.id,kind,purpose,mime,data,at:now()});return {ok:true};
+    }
+    if(op==="profile-media-remove"){
+      d.profileMedia=d.profileMedia.filter(m=>!(m.owner===me.id&&m.id===input.id));return {ok:true};
+    }
     switch(op){
       case "profile-about-background-select":if(input.id!==""&&input.id!=="plain"&&(!profileArt.some(a=>a.id===input.id)||!(owner.artRewards??[]).includes(input.id)))fail("Artwork has not been earned.",403);owner.selectedAboutArt=input.id;break;
       case "profile-background-select":if(input.id!==""&&(!profileArt.some(a=>a.id===input.id)||!(owner.artRewards??[]).includes(input.id)))fail("Artwork has not been earned.",403);owner.selectedArt=input.id;break;

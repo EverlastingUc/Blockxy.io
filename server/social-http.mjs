@@ -21,10 +21,11 @@ const server = createServer(async (req,res)=>{
     rates.set(key,rate);
     if(++rate.count>600)return send(429,{error:"Too many requests. Try again shortly."});
     const chunks=[];let size=0;
-    for await(const chunk of req){size+=chunk.length;if(size>24000){send(413,{error:"Request too large."});return;}chunks.push(chunk);}
+    for await(const chunk of req){size+=chunk.length;if(size>3000000){send(413,{error:"Request too large."});return;}chunks.push(chunk);}
     let body;try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{return send(400,{error:"Invalid JSON."});}
     if(!body||typeof body!=="object"||Array.isArray(body))return send(400,{error:"Invalid request."});
     if(body.input!==undefined&&(!body.input||typeof body.input!=="object"||Array.isArray(body.input)))return send(400,{error:"Invalid input."});
+    if(size>24000&&body.op!=="profile-media-publish")return send(413,{error:"Request too large."});
     const token=req.headers.authorization?.replace(/^Bearer /,"");
     if(["community-admin","developer-verify","extension-review","profile-background-grant"].includes(body.op)){if(!adminAllowed(token,process.env.BLOCKXY_SOCIAL_ADMIN_KEY))return send(403,{error:"Administrator required."});return send(200,store.admin(body.op,body.input??{}));}
     if(body.op==="publish"){
