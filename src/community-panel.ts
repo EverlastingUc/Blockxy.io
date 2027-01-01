@@ -1,3 +1,4 @@
+import type {ProfilePost} from "./social-panel";
 type Api=<T>(operation:string,input?:object)=>Promise<T>;
 type User={id:string;name:string;address:string;presence:string};
 type Post={id:string;owner:User;body:string;visibility:string;likes:number;liked:boolean;owned:boolean;comments:{owner:User;body:string}[]};
@@ -19,8 +20,9 @@ export function mountCommunity(api:Api){
     try{
       if(section==="leaderboard"){message.textContent="No ranked game modes or verified leaderboards yet.";return;}
       if(section==="public-profile"){
-        const p=await api<User&{bio:string;languages:string[];links:Record<string,string>;art:string;folders:{name:string;posts:Post[]}[]}>("public-profile",{target:uid});if(!live())return;
+        const p=await api<User&{bio:string;languages:string[];links:Record<string,string>;art:string;posts:ProfilePost[];folders:{name:string;posts:Post[]}[]}>("public-profile",{target:uid});if(!live())return;
         message.textContent="Public player profile";const c=card();c.append(node("h2",p.name),node("p","UID: "+p.id),node("p",p.bio||"No bio yet."),node("p",p.languages.join(", ")||"No languages listed"),node("p",p.address),button("Record my visit",()=>void api("profile-view",{target:uid}).then(()=>{message.textContent="Visit recorded.";},e=>{message.textContent=e.message;})));if(p.art&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(p.art)){const art=document.createElement("img");art.src=p.art;art.alt="Earned profile artwork";art.style.maxWidth="100%";c.append(art);}for(const [platform,url] of Object.entries(p.links)){const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=platform;c.append(link);}root.append(c);
+        const uploads=card();uploads.append(node("h3","Social posts"));for(const post of (p.posts??[])){const entry=card();entry.append(node("p",post.body),node("small",`${post.likes} likes · ${post.commentCount} comments`));uploads.append(entry);}if(!p.posts?.length)uploads.append(node("p","No public posts yet."));root.append(uploads);
         for(const f of p.folders){const c=card();c.append(node("h3",f.name));for(const post of f.posts)c.append(node("p",post.owner.name+" · "+post.body));root.append(c);}return;
       }
       if(section==="community"){

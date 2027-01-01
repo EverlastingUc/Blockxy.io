@@ -503,7 +503,7 @@ profile is synced. Blockxymail is copy-only in the profile.
 Run `npm run social` with the existing local frontend to use the persistent
 social service. The static preview cannot host this local Node service.
 Community supports text posts, likes, comments, and public/private saved-post
-folders. Camera status photos are purpose-specific, local-only, and expire
+folders. The compact profile Social card previews the latest own post, opens a full owned-post list, and identifies private posts; visitor profiles show public posts only. The card requires the connected local social service. Camera status photos are purpose-specific, local-only, and expire
 24 hours after publishing; ordinary gallery captures do not become statuses.
 No external file uploads are accepted. Per-mode activity records successful
 world entries on the local browser; earlier unclassified plays are not

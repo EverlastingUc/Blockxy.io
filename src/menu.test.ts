@@ -278,6 +278,20 @@ describe("main menu foundation", () => {
     reloaded("#profile-cancel").click();
     expect(reloaded("#profile-language-display").textContent).toBe("English, Hindi");
   });
+  it("shows the latest owned Social post and opens the full list", async () => {
+    const storage=new Map([["blockxy.social.device.v1","a".repeat(64)]]);
+    const posts=[{id:"1",body:"My private post",visibility:"private",at:100,likes:0,commentCount:0},
+      {id:"2",body:"My public post",visibility:"public",at:90,likes:3,commentCount:2}];
+    vi.stubGlobal("fetch",vi.fn(async (_url,init)=>({ok:true,json:async()=>JSON.parse(init.body).op==="community-profile-posts"?{posts}:{items:[],selected:""}})));
+    const {get}=harness(false,undefined,[],storage);
+    get("#profile-button").click();
+    await vi.waitFor(()=>expect(get("#profile-community-preview").textContent).toBe("My private post"));
+    expect(get("#profile-community-summary").textContent).toBe("2 posts · Private");
+    get("#profile-community-posts").click();
+    await vi.waitFor(()=>expect(get("#profile-detail-extra").children).toHaveLength(3));
+    expect(get("#profile-detail-title").textContent).toBe("Social");
+    expect(get("#profile-detail-extra").children[2].children[1].textContent).toBe("My public post");
+  });
   it("renders the four preferred-presence icons with accessible labels", () => {
     const {get} = harness();
     get("#profile-button").click();

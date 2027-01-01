@@ -3,6 +3,7 @@ import {loadPreferences} from "./settings/preferences";
 import "./social.css";
 type Section = "friends"|"mail"|"notifications";
 type User = {id:string; name:string;address:string;presence:string};
+export type ProfilePost={id:string;body:string;visibility:"public"|"private";at:number;likes:number;commentCount:number};
 export type ProfileVisitor={user:User;at:number;count:number};
 type Relation = {id:string;status:string;incoming:boolean;at:number;user:User};
 type Thread = {id:string;subject:string;peer:User;incoming:boolean;outgoing:boolean;trash:boolean;unread:boolean;at:number;preview:string};
@@ -170,6 +171,7 @@ export function mountSocialPanel(storage?:StorageLike,openPublic?:(uid:string)=>
     window.setInterval(poll,15000);poll();
   }
   return {syncFriendPreference,api,
+    async getProfilePosts(){if(!token)throw Error("Connect your profile to view posts.");return (await api<{posts:ProfilePost[]}>("community-profile-posts")).posts;},
     async getVisitors(){if(!token)throw Error("Connect your profile to the social service to see visitors.");return api<ProfileVisitor[]>("profile-visitors");},
     async getShareUrl(){if(!data){if(!token)throw Error("Connect your profile to the social service to share it.");await refresh(false);}if(!data)throw Error("Connect your profile first.");const url=new URL(location.pathname,location.origin);url.hash="/profile/"+encodeURIComponent(data.me.id);return url.href;},
     openShared(uid:string){generation++;section="friends";tab="Friends";error="";sharedTarget=uid;render();if(token)void run(()=>refresh(false));},

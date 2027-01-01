@@ -1,5 +1,5 @@
 import {activityDays,activityLevel,readActivity,readModeActivity} from "./profile-activity";
-import type {ProfileVisitor} from "./social-panel";
+import type {ProfileVisitor,ProfilePost} from "./social-panel";
 import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile-captures";
 import {readFirstPlay,nextGameDay} from "./profile-game-day";
 import {emptyProfile, readProfile, validateProfile, writeProfile, type LocalProfile} from "./menu-data";
@@ -15,13 +15,14 @@ type ProfilePanelOptions = {
   getCaptures?: () => readonly ProfileCapture[];
   captureLibrary?: CaptureLibrary;
   getVisitors?:()=>Promise<ProfileVisitor[]>;
+  getPosts?:()=>Promise<ProfilePost[]>;
   getShareUrl?:()=>Promise<string>;
   getArt?:()=>Promise<{items:{id:string;name:string;image:string}[];selected:string}>;
   selectArt?:(id:string)=>Promise<unknown>;
 };
 
 type ExtraId="about-full"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share"|"backgrounds";
-type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "gallery-card" | "mail" | "game-day";
+type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "gallery-card" | "mail" | "game-day" | "community-posts";
 const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["achievements", "Achievements", "Track your gameplay milestones here."],
   ["trophies", "Trophies", "Your earned trophies will appear here."],
@@ -62,6 +63,22 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   let deleteConfirm = false;
   let statusUrl: string | undefined;
   let extraTicket=0;
+  let postsTicket=0;
+
+  async function refreshProfilePosts() {
+    const ticket=++postsTicket;
+    const summary=element("profile-community-summary"),preview=element("profile-community-preview");
+    summary.textContent="Checking posts…";preview.hidden=true;preview.textContent="";
+    try {
+      if(!options.getPosts)throw Error("Connect your profile to view posts.");
+      const posts=await options.getPosts();
+      if(ticket!==postsTicket||!options.isActive())return;
+      summary.textContent=posts.length ? `${posts.length} post${posts.length===1?"":"s"} · ${posts[0].visibility==="private"?"Private":"Public"}` : "No posts yet.";
+      if(posts.length){preview.textContent=posts[0].body;preview.hidden=false;}
+    } catch(error) {
+      if(ticket===postsTicket&&options.isActive())summary.textContent=error instanceof Error?error.message:"Posts unavailable.";
+    }
+  }
 
   function renderAvatar() {
     avatar.hidden = !profile.avatar;
@@ -399,6 +416,26 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     if(!openDetail(galleryButton,"gallery-card","Gallery","Captures taken with the in-game camera only."))return;
     element("profile-gallery-feedback").textContent="";renderGallery();if(!galleryLoading)void refreshGallery();
   });
+  const postsButton=element<HTMLButtonElement>("profile-community-posts");
+  postsButton.addEventListener("click",async()=>{
+    if(!openDetail(postsButton,"community-posts","Social","Your published Blockxy Social posts. Private posts are visible only to you."))return;
+    const ticket=extraTicket,root=element("profile-detail-extra");
+    root.hidden=false;root.replaceChildren();
+    const message=document.createElement("p");message.textContent="Loading posts…";message.setAttribute("role","status");root.append(message);
+    try{
+      if(!options.getPosts)throw Error("Connect your profile to view posts.");
+      const posts=await options.getPosts();
+      if(ticket!==extraTicket||!options.isActive())return;
+      message.textContent=posts.length?`${posts.length} post${posts.length===1?"":"s"}`:"No posts yet.";
+      for(const post of posts){
+        const card=document.createElement("article");card.className="profile-card profile-post-item";
+        const meta=document.createElement("small");meta.textContent=(post.visibility==="private"?"Private":"Public")+" · "+new Date(post.at).toLocaleDateString();
+        const body=document.createElement("p");body.textContent=post.body;
+        const counts=document.createElement("small");counts.textContent=`${post.likes} likes · ${post.commentCount} comments`;
+        card.append(meta,body,counts);root.append(card);
+      }
+    }catch(error){if(ticket===extraTicket&&options.isActive())message.textContent=error instanceof Error?error.message:"Posts unavailable.";}
+  });
   edit.addEventListener("click", () => {
     if (!options.isActive()) return;
     renderProfile();
@@ -502,6 +539,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       renderAvatar();
       renderGameDay();
       renderActivity();
+      void refreshProfilePosts();
       galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
       void refreshGallery();
       if(options.getArt)void options.getArt().then(art=>{if(options.isActive()){const selected=art.items.find(item=>item.id===art.selected);applyArt(selected?.image,selected?.name);}}).catch(()=>undefined);
@@ -509,7 +547,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     },
     close() {
       setEditing(false);
-      galleryGeneration++;galleryLoading=false;releaseStatusPreview();
+      galleryGeneration++;postsTicket++;galleryLoading=false;releaseStatusPreview();
       detailOpener = undefined;
       showOverview();
     },

@@ -116,6 +116,24 @@ test("community folders, private posts and owner-only visitors",t=>{
   assert.equal(createSocialStore(file).action(b,"community-state").posts.length,1);
   call(a,"block",{target:bob.id});assert.equal(call(b,"community-state").posts.length,0);
 });
+test("profile Social lists only the owner's posts; public views exclude private posts",t=>{
+  const {call,a,b,alice,bob}=fixture(t);
+  call(a,"community-post",{body:"Public",visibility:"public"});
+  call(a,"community-post",{body:"Private",visibility:"private"});
+  call(b,"community-post",{body:"Other player",visibility:"public"});
+  const own=call(a,"community-profile-posts",{target:bob.id}).posts;
+  assert.deepEqual(own.map(p=>p.body),["Private","Public"]);
+  assert.equal(own[0].visibility,"private");
+  assert.equal(own[0].likes,0);
+  assert.equal(own[0].commentCount,0);
+  assert.deepEqual(call(b,"community-profile-posts").posts.map(p=>p.body),["Other player"]);
+  assert.throws(()=>call(undefined,"community-profile-posts"),/Connect/);
+  for(const token of [undefined,b,a])assert.deepEqual(call(token,"public-profile",{target:alice.id}).posts.map(p=>p.body),["Public"]);
+  call(a,"community-delete",{id:own[1].id});
+  assert.deepEqual(call(b,"public-profile",{target:alice.id}).posts,[]);
+  call(a,"block",{target:bob.id});
+  assert.throws(()=>call(b,"public-profile",{target:alice.id}),/unavailable/);
+});
 test("verified extension submission, approval, rewards and enablement",t=>{
   const {store,call,a,b,alice}=fixture(t);
   const draft={name:"Mint",description:"Mint profile accent",accent:"mint"};

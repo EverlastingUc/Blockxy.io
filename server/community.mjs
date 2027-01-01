@@ -10,12 +10,15 @@ export function communityAction({db,mutate,me,op,input,now,blocked,publicUser}){
   const user=id=>db.users.find(u=>u.id===id);
   const accessible=p=>p&&(p.owner===me?.id||p.visibility==="public")&&(!me||!blocked(db,me.id,p.owner));
   const serialize=p=>({id:p.id,owner:publicUser(user(p.owner)),body:p.body,visibility:p.visibility,at:p.at,likes:p.likes.length,liked:p.likes.includes(me?.id),comments:p.comments.filter(c=>!me||!blocked(db,me.id,c.owner)).map(c=>({id:c.id,owner:publicUser(user(c.owner)),body:c.body,at:c.at})),owned:p.owner===me?.id});
+  const profilePost=p=>({id:p.id,body:p.body,visibility:p.visibility,at:p.at,likes:p.likes.length,commentCount:p.comments.filter(c=>!me||!blocked(db,me.id,c.owner)).length});
+  const playerPosts=(id,includePrivate=false)=>posts.filter(p=>p.owner===id&&(includePrivate||p.visibility==="public")&&accessible(p)).slice(-100).reverse().map(profilePost);
   if(op==="public-profile"){
     const target=user(input.target);if(!target||me&&blocked(db,me.id,target.id))fail("Player unavailable.",404);
-    return {...publicUser(target),bio:Array.from(target.bio??"").slice(0,150).join(""),art:profileArt.find(a=>a.id===target.selectedArt&&(target.artRewards??[]).includes(a.id))?.image??"",languages:target.languages??[],links:target.links??{},folders:folders.filter(f=>f.owner===target.id&&f.visibility==="public").map(f=>({id:f.id,name:f.name,posts:f.posts.map(id=>posts.find(p=>p.id===id)).filter(p=>p?.visibility==="public"&&accessible(p)).map(serialize)}))};
+    return {...publicUser(target),bio:Array.from(target.bio??"").slice(0,150).join(""),art:profileArt.find(a=>a.id===target.selectedArt&&(target.artRewards??[]).includes(a.id))?.image??"",languages:target.languages??[],links:target.links??{},posts:playerPosts(target.id),folders:folders.filter(f=>f.owner===target.id&&f.visibility==="public").map(f=>({id:f.id,name:f.name,posts:f.posts.map(id=>posts.find(p=>p.id===id)).filter(p=>p?.visibility==="public"&&accessible(p)).map(serialize)}))};
   }
   if(!me)fail("Connect your local profile first.",401);
   if(op==="profile-backgrounds")return {items:profileArt.filter(a=>(me.artRewards??[]).includes(a.id)),selected:me.selectedArt??""};
+  if(op==="community-profile-posts")return {posts:playerPosts(me.id,true)};
   if(op==="community-state")return {posts:posts.filter(accessible).slice(-50).reverse().map(serialize),folders:folders.filter(f=>f.owner===me.id),me:me.id};
   if(op==="extensions-state")return {verified:!!me.developerVerified,rewards:me.extensionRewards??0,items:extensions.filter(e=>e.status==="approved"||e.owner===me.id).map(e=>({...e,enabled:(me.enabledExtensions??[]).includes(e.id)}))};
   return mutate(d=>{
