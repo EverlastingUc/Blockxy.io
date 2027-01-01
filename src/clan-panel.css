@@ -1,0 +1,22 @@
+.clan-panel{display:grid;gap:12px;max-width:1240px;margin:auto}
+.clan-panel[hidden]{display:none}
+.clan-grid{display:grid;grid-template-columns:minmax(140px,210px) minmax(0,1fr);gap:18px;align-items:start}
+.clan-rail,.clan-main,.clan-card{display:grid;gap:10px;min-width:0}
+.clan-rail{position:sticky;top:12px}
+.clan-rail button,.clan-channel-bar button{text-align:left}
+.clan-panel button[aria-pressed=true]{background:#23677b;color:white;border-color:#23677b}
+.clan-card{padding:16px;border:1px solid #78a1b5;border-radius:12px;background:#edf8fbdc;overflow-wrap:anywhere}
+.clan-card :is(h3,p){margin:0;white-space:pre-wrap}
+.clan-card label{display:grid;gap:6px}
+.clan-card input:not([type=checkbox]),.clan-card select,.clan-card textarea{width:100%;box-sizing:border-box;user-select:text}
+.clan-icons,.clan-channel-bar,.clan-permission{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.clan-icons button{font-size:22px;width:48px;height:48px}
+.clan-emblem{font-size:48px;color:#285a70}
+.clan-log{max-height:42vh;overflow:auto;display:grid;gap:10px}
+.clan-message{padding:10px;border-bottom:1px solid #8baabb;display:grid;gap:4px}
+.clan-permission span{flex:1}
+.clan-permission label{display:flex;align-items:center}
+.clan-permission input{width:auto}
+.clan-status:empty{display:none}
+body.theme-dark .clan-card{background:#253c50;border-color:#52758a;color:#e5f3fa}
+@media(max-width:640px){.clan-grid{grid-template-columns:1fr}.clan-rail{position:static;display:flex;flex-wrap:wrap}.clan-rail button{flex:1}}

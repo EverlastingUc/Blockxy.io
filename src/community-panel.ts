@@ -1,3 +1,4 @@
+import {mountScriptLibrary} from "./extension-scripts";
 import {publicProfileRenderer,type PublicProfile} from "./public-profile";
 type Api=<T>(operation:string,input?:object)=>Promise<T>;
 type User={id:string;name:string;address:string;presence:string};
@@ -46,6 +47,7 @@ export function mountCommunity(api:Api){
           if(post.owned)c.append(button("Delete post",()=>{if(confirm("Delete this post?"))void action("community-delete",{id:post.id});}));root.append(c);}
         if(!state.posts.length)root.append(node("p","No posts yet."));return;
       }
+      const library=card();library.className+=" extension-library";const libraryRoot=node("div");library.append(button("Local scripts",()=>{libraryRoot.hidden=!libraryRoot.hidden;if(!libraryRoot.hidden){try{mountScriptLibrary(localStorage,libraryRoot);}catch{libraryRoot.textContent="Browser storage unavailable.";}}}));libraryRoot.hidden=true;library.append(libraryRoot);root.append(library);
       const toolbar=node("div");toolbar.className="extension-toolbar";
       const search=input("Search extensions",100) as HTMLInputElement;search.type="search";
       const filters=select("Filter extensions",["All extensions","Enabled","Disabled","In review"]);

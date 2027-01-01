@@ -563,3 +563,9 @@ the same heading baseline as Game activity. Toolkit controls are separated
 into bordered Paint, Notepad and Keyboard sections; the responsive key
 manager keeps key names readable and preserves the selected-key indication.
 Hover feedback avoids moving positioned or draggable controls.
+
+### Clan and support foundation
+
+Clans now have persistent identity, joining policies, membership, leader/co-leader controls, custom roles, text channels and per-channel permissions through the local social service. Clan level, XP leaderboard and contributions have read-only foundations; gameplay awards are not yet connected. Blockxymail has a folder rail, support tickets have private threads and staff API actions, and the extension page has a local source library without arbitrary code execution.
+
+See [Clan, mail, support and extensions](docs/CLANS_AND_COMMUNITY.md) for current scope, limits, local testing and the remaining gameplay dependencies.

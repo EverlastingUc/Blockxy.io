@@ -1,3 +1,4 @@
+import {mountClans} from "./clan-panel";
 import {mountTickets} from "./tickets";
 import {setMenuRevealOrigin,closeMenuPage,closeMenuImmediately,isMenuClosing} from "./menu-transition";
 import {mountCommunity} from "./community-panel";
@@ -41,11 +42,12 @@ export function mountMenu(options: MenuOptions) {
   const profileCount = element("#profile-world-count");
   const state = new MenuState();
   const activities=mountActivities(element("#activity-options"));
-  const tickets=mountTickets(element("#ticket-options"),options.profileStorage);
   const shop=mountShop(element("#shop-options"));
   mountEventCarousel();
   const social = mountSocialPanel(options.profileStorage,uid=>openPublic(uid));
   const community=mountCommunity(social.api);
+  const tickets=mountTickets(element("#ticket-options"),options.profileStorage,social.api);
+  const clans=mountClans(element("#clans-options"),social.api,()=>element("#friends-button").click());
   let routing=false;
   const route=(name:string)=>{if(typeof window!=="undefined"&&!routing&&window.location.hash!=="#/"+name)window.history.pushState(null,"","#/"+name);};
   const profile = mountProfilePanel({storage: options.profileStorage,
@@ -62,12 +64,13 @@ export function mountMenu(options: MenuOptions) {
     if(!dialog.open)opener=document.activeElement as HTMLElement|undefined;
     dialog.setAttribute("data-section", section);
     if(section!=="play"){dialog.setAttribute("data-page","");route(pageName);}else dialog.removeAttribute("data-page");
-    community.close();
+    community.close();clans.close();tickets.close();
     title.textContent = name; message.textContent = description;
     showMenuStatus("");
     profilePanel.hidden = section !== "profile";
     friendsPanel.hidden = section !== "friends";
     element("#ticket-options").hidden = section !== "ticket";
+    element("#clans-options").hidden = section !== "clans";
     element("#mail-options").hidden = section !== "mail";
     element("#notifications-options").hidden = section !== "notifications";
     element("#activity-options").hidden = section !== "activity";
@@ -107,7 +110,7 @@ export function mountMenu(options: MenuOptions) {
   const openMail=()=>{if(open("Blockxymail","Internal player mail.","mail"))social.open("mail");};
   element("#ticket-button").addEventListener("click",()=>{if(open("Tickets","","ticket")){opener=element("#ticket-button");tickets.open();}});
   element("#mail-button").addEventListener("click",openMail);
-  element("#clans-button").addEventListener("click",()=>{if(open("Clans","Clan features are not available yet.","message","clans"))opener=element("#clans-button");});
+  element("#clans-button").addEventListener("click",()=>{if(open("Clans","","clans")){opener=element("#clans-button");clans.open();}});
   element("#profile-open-mail").addEventListener("click",openMail);
   element("#notifications-button").addEventListener("click",()=>{if(open("Notifications","Official updates and personal game notices.","notifications"))social.open("notifications");});
   element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); route("settings");options.openSettings(true); });
@@ -150,7 +153,7 @@ export function mountMenu(options: MenuOptions) {
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     if(typeof window!=="undefined"&&window.location.hash.startsWith("#/")&&window.location.hash!=="#/settings"&&!routing)window.history.replaceState(null,"",window.location.pathname+window.location.search);
-    community.close();state.close(); activities.close(); social.close(); profile.close();
+    community.close();clans.close();tickets.close();state.close(); activities.close(); social.close(); profile.close();
     if(state.screen==="home"&&opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
     opener=undefined;
   });

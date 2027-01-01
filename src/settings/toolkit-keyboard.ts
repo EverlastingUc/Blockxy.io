@@ -26,7 +26,7 @@ export function renderKeyboardConfig(root:HTMLElement,get:()=>Preferences,change
 }
 export function mountVisualKeyboard(get:()=>Preferences,playing:()=>boolean){
  const overlay=el("div");overlay.className="toolkit-keyboard-overlay";overlay.setAttribute("aria-label","Visual gameplay keyboard");document.querySelector("#game")!.append(overlay);
- const nodes=new Map<string,HTMLElement>();let signature="",pressed=new Set<string>();
+ const nodes=new Map<string,HTMLElement>();let signature="";const pressed=new Set<string>();
  function refresh(){const p=get();overlay.hidden=!p.keyboardEnabled||!playing();overlay.dataset.theme=p.keyboardTheme;overlay.style.opacity=String(p.keyboardOpacity/100);overlay.style.setProperty("--keyboard-scale",String(p.keyboardScale/100));
  const current=JSON.stringify([p.keyboardLayout,p.keyboardPosition]);if(current!==signature){signature=current;nodes.clear();overlay.replaceChildren();for(const key of p.keyboardLayout.keys){const b=el("span",capLabel(key));b.setAttribute("aria-label",keyLabel(key));b.className="visual-key";const pos=p.keyboardLayout.positions[key]??defaultPos(key,p.keyboardLayout.keys,p.keyboardPosition);b.style.left=pos.x*100+"%";b.style.top=pos.y*100+"%";overlay.append(b);nodes.set(key,b);}}
  if(overlay.hidden)clear();}

@@ -1,3 +1,5 @@
+import {ticketAction,ticketAdmin} from "./tickets.mjs";
+import {clanAction} from "./clans.mjs";
 import {bioValid} from "../src/profile-markdown.mjs";
 import {URL} from "node:url";
 import {communityAction,communityAdmin} from "./community.mjs";
@@ -85,6 +87,8 @@ export function createSocialStore(file, now = Date.now) {
     if(["public-profile","profile-backgrounds","profile-background-select","profile-about-background-select","profile-media-list","profile-media-get","profile-media-publish","profile-media-remove"].includes(op)||typeof op==="string"&&(op.startsWith("community-")||op.startsWith("extension-")||op==="extensions-state"))return communityAction({db,mutate,me,op,input,now,blocked,publicUser});
     if (!me) fail("Connect your local profile first.", 401);
     if (op === "state") return snapshot(me);
+    if(typeof op==="string"&&op.startsWith("ticket-")){if(op.startsWith("ticket-admin-"))fail("Administrator required.",403);return ticketAction({db,mutate,me,op,input,now});}
+    if(typeof op==="string"&&op.startsWith("clan-"))return clanAction({db,mutate,me,op,input,now,publicUser,blocked});
     if(op==="profile-visitors"){
       return (db.visits??[]).filter(v=>v.owner===me.id&&!blocked(db,me.id,v.viewer)&&userFor(db,v.viewer))
         .sort((a,b)=>b.at-a.at).slice(0,100).map(v=>({user:publicUser(userFor(db,v.viewer)),at:v.at,count:v.count}));
@@ -186,7 +190,7 @@ export function createSocialStore(file, now = Date.now) {
       return n.id;
     });
   }
-  return {action,publish,admin:(op,input)=>communityAdmin({db,mutate,op,input})};
+  return {action,publish,admin:(op,input)=>op.startsWith("ticket-admin-")?ticketAdmin({db,mutate,op,input,now}):communityAdmin({db,mutate,op,input})};
 }
 export function adminAllowed(supplied, expected) {
   return typeof expected==="string" && expected.length>=32 && typeof supplied==="string" &&

@@ -30,3 +30,15 @@ body.theme-dark .public-profile-bio[data-about-background=plain]{background:#213
 body.theme-dark .public-profile-bio[data-about-background=plain]>p{color:#eaf4fa}
 #friend-list .friend-preview{border:1px solid #789bb0;border-radius:8px;padding:8px 10px;background:#dceef6;color:#19394c;cursor:pointer;font-weight:700}
 body.theme-dark #friend-list .friend-preview{background:#263e51;color:#e2f2fa}
+.mail-grid{display:grid;grid-template-columns:minmax(140px,210px) minmax(0,1fr);gap:18px;align-items:start}
+.mail-folders,.mail-content{display:grid;gap:10px;min-width:0}
+.mail-folders{position:sticky;top:12px}
+.mail-folders .social-tabs{display:grid;margin:0}
+.mail-folders button{text-align:left}
+.mail-content label{display:grid;gap:6px}
+.mail-content .social-item{margin:0}
+@media(max-width:640px){.mail-grid{grid-template-columns:1fr}.mail-folders{position:static}.mail-folders .social-tabs{display:flex;flex-wrap:wrap}}
+.extension-library{grid-column:1/-1}
+.extension-library>div:not([hidden]){display:grid;gap:10px}
+.extension-code{font-family:ui-monospace,monospace!important;min-height:250px;user-select:text!important;white-space:pre;overflow:auto}
+.extension-library pre{white-space:pre-wrap;overflow-wrap:anywhere}

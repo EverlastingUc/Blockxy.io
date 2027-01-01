@@ -142,22 +142,23 @@ export function mountSocialPanel(storage?:StorageLike,openPublic?:(uid:string)=>
       });}drawFriends(result);
       if(tab==="Friends"&&data.blocked.length){root.append(node("h3","Blocked players"));for(const u of data.blocked)root.append(button("Unblock "+u.name,()=>act("unblock",{target:u.id}),busy));}
     }else if(section==="mail"){
-      tabs(root,["Inbox","Sent","Drafts","Trash"]);
-      root.append(button("Compose",()=>{compose={id:"",to:"",subject:"",body:"",at:0};conversation=undefined;render();}));
+      const mailGrid=node("div","","mail-grid"),rail=node("aside","","mail-folders"),body=node("section","","mail-content");
+      rail.append(button("Compose",()=>{compose={id:"",to:"",subject:"",body:"",at:0};conversation=undefined;render();}));
+      tabs(rail,["Inbox","Sent","Drafts","Trash"]);mailGrid.append(rail,body);root.append(mailGrid);
       if(compose){
-        const d=compose;root.append(input("To (username or Blockxymail address)",d.to,80,v=>d.to=v),input("Subject",d.subject,120,v=>d.subject=v),input("Message",d.body,4000,v=>d.body=v,true),
+        const d=compose;body.append(input("To (username or Blockxymail address)",d.to,80,v=>d.to=v),input("Subject",d.subject,120,v=>d.subject=v),input("Message",d.body,4000,v=>d.body=v,true),
           button("Send",()=>act("send",{...d,draftId:d.id},()=>{compose=undefined;tab="Sent";}),busy),
           button("Save draft",()=>act("draft",d,()=>{compose=undefined;tab="Drafts";}),busy),button("Close composer",()=>{compose=undefined;render();}));return;
       }
       if(conversation){
         const c=conversation,t=data.threads.find(t=>t.id===c.id);
-        root.append(button("Back",()=>{conversation=undefined;replyBody="";render();}),node("h3",c.subject));
-        if(t)root.append(button("View profile",()=>userCard(t.peer)));
-        for(const m of c.messages){const row=node("article","","social-item");row.append(node("strong",m.sender.name),node("small",timestamp(m.at)),node("p",m.body));root.append(row);}
-        if(!t?.trash)root.append(input("Reply",replyBody,4000,v=>replyBody=v,true),button("Send reply",()=>void run(async()=>{await api("reply",{id:c.id,body:replyBody});replyBody="";conversation=await api("thread",{id:c.id});await refresh(false);}),busy));
+        body.append(button("Back",()=>{conversation=undefined;replyBody="";render();}),node("h3",c.subject));
+        if(t)body.append(button("View profile",()=>userCard(t.peer)));
+        for(const m of c.messages){const row=node("article","","social-item");row.append(node("strong",m.sender.name),node("small",timestamp(m.at)),node("p",m.body));body.append(row);}
+        if(!t?.trash)body.append(input("Reply",replyBody,4000,v=>replyBody=v,true),button("Send reply",()=>void run(async()=>{await api("reply",{id:c.id,body:replyBody});replyBody="";conversation=await api("thread",{id:c.id});await refresh(false);}),busy));
         return;
       }
-      if(tab==="Drafts"){list(root,data.drafts,"No drafts.",d=>{const row=node("article","","social-item");row.append(node("strong",d.subject||"Untitled draft"),node("p",d.to),button("Edit",()=>{compose={...d};render();}),button("Delete draft",()=>act("delete-draft",{id:d.id}),busy));return row;});return;}
+      if(tab==="Drafts"){list(body,data.drafts,"No drafts.",d=>{const row=node("article","","social-item");row.append(node("strong",d.subject||"Untitled draft"),node("p",d.to),button("Edit",()=>{compose={...d};render();}),button("Delete draft",()=>act("delete-draft",{id:d.id}),busy));return row;});return;}
       const rows=data.threads.filter(t=>tab==="Trash"?t.trash:!t.trash&&(tab==="Inbox"?t.incoming:t.outgoing));
       const result=node("div");
       function drawMail(){result.replaceChildren();list(result,rows.filter(t=>(t.subject+" "+t.peer.name+" "+t.preview).toLowerCase().includes(filter.toLowerCase())),"No mail in "+tab+".",t=>{
@@ -165,7 +166,7 @@ export function mountSocialPanel(storage?:StorageLike,openPublic?:(uid:string)=>
           button("Open",()=>void run(async()=>{conversation=await api("thread",{id:t.id});await api("read",{id:t.id});await refresh(false);}),busy),
           button(t.unread?"Mark read":"Mark unread",()=>act(t.unread?"read":"unread",{id:t.id}),busy),button(t.trash?"Restore":"Trash",()=>act(t.trash?"restore":"trash",{id:t.id}),busy));return row;
       });}
-      root.append(input("Search mail",filter,120,v=>{filter=v;page=0;drawMail();}),result);drawMail();
+      body.append(input("Search mail",filter,120,v=>{filter=v;page=0;drawMail();}),result);drawMail();
     }else{
       root.append(button("Mark all as read",()=>act("notices-read"),busy||!data.notices.some(n=>n.unread)));
       list(root,data.notices,"No notifications.",n=>{const row=node("article","","social-item");row.append(node("small",n.type+" · "+timestamp(n.at)),node("strong",(n.unread?"● ":"")+n.title),node("p",n.body));if(n.unread)row.append(button("Mark read",()=>act("notice-read",{id:n.id}),busy));return row;});

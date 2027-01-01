@@ -27,7 +27,7 @@ const server = createServer(async (req,res)=>{
     if(body.input!==undefined&&(!body.input||typeof body.input!=="object"||Array.isArray(body.input)))return send(400,{error:"Invalid input."});
     if(size>24000&&body.op!=="profile-media-publish")return send(413,{error:"Request too large."});
     const token=req.headers.authorization?.replace(/^Bearer /,"");
-    if(["community-admin","developer-verify","extension-review","profile-background-grant"].includes(body.op)){if(!adminAllowed(token,process.env.BLOCKXY_SOCIAL_ADMIN_KEY))return send(403,{error:"Administrator required."});return send(200,store.admin(body.op,body.input??{}));}
+    if(["community-admin","developer-verify","extension-review","profile-background-grant","ticket-admin-list","ticket-admin-thread","ticket-admin-reply","ticket-admin-status","ticket-admin-assign"].includes(body.op)){if(!adminAllowed(token,process.env.BLOCKXY_SOCIAL_ADMIN_KEY))return send(403,{error:"Administrator required."});return send(200,store.admin(body.op,body.input??{}));}
     if(body.op==="publish"){
       if(!adminAllowed(token,process.env.BLOCKXY_SOCIAL_ADMIN_KEY))return send(403,{error:"Administrator required."});
       return send(200,{id:store.publish(body.input??{})});
