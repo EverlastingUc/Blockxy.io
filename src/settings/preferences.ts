@@ -1,3 +1,4 @@
+import {validateKeyboardLayout,validateTrailOptions,trailModes,trailShapes,clickEffects,paintTools,type KeyboardLayout,type TrailOptions} from "./toolkit-options";
 import {validateCursor,validateBlockAtlas} from "./texture-custom";
 import {TOOL_IDS,validateToolkitOrder,type ToolId} from "./toolkit-model";
 import {padDefaults,validatePad,type PadBindings} from "./gamepad";
@@ -21,14 +22,14 @@ export const scalarDefaults = {
   memoryBudget:96, adaptiveTarget:60, autoRecovery:true, colorPalette:"normal", visualSound:false, flashReduction:false, textScale:100,
   enhancerEnabled:false,enhancerBrightness:100,enhancerContrast:100,enhancerSaturation:100,enhancerHue:0,enhancerSepia:0,enhancerInvert:0,enhancerBlur:0,
   trailEnabled:false,trailColor:"#38c9ee",trailSize:8,trailLength:24,keyboardEnabled:false,keyboardScale:100,keyboardTheme:"glass",texturePack:"classic",cursorHotspot:"top-left",cursorAsAim:false,zoomFov:25,
-  paintColor:"#1f789a",paintSize:6,paintOpacity:100,paintBrush:"solid",paintBackground:"#ffffff",paintGrid:false,paintGradientColor:"#ff66aa",
-  noteFontSize:14,noteColor:"#24435a",noteTheme:"light",noteAutosave:true,keyboardOpacity:90,keyboardPosition:"bottom-left",
+  paintTool:"brush",paintGradient:false,paintGradientStart:"#1f789a",paintJpegQuality:92,paintColor:"#1f789a",paintSize:6,paintOpacity:100,paintBrush:"solid",paintBackground:"#ffffff",paintGrid:false,paintGradientColor:"#ff66aa",
+  keyboardSound:false,keyboardVolume:50,keyboardSoundType:"mechanical",trailMode:"fade",trailShape:"circle",trailFade:95,trailGlow:false,trailRainbow:false,trailGradient:false,trailGradientStart:"#38c9ee",trailGradientEnd:"#f068d0",trailEmoji:false,trailClick:false,trailEffect:"ripple",trailEffectSize:80,trailEffectDuration:600,noteFontSize:14,noteColor:"#24435a",noteTheme:"light",noteAutosave:true,keyboardOpacity:90,keyboardPosition:"bottom-left",
   reducedMotion: false, highContrast: false, largeText: false, sprintToggle: false, crouchToggle: false,
 };
-export type CorePreferences = typeof scalarDefaults & {toolkitOrder:ToolId[];cursorImage:string;blockAtlas:string;bindings:Bindings;padBindings:PadBindings;hudProfiles:HudProfile[];hudActive:number;hudDevices:{portrait:number;landscape:number;tablet:number};sensitivityProfiles:{name:string;values:number[]}[]};
+export type CorePreferences = typeof scalarDefaults & {toolkitOrder:ToolId[];keyboardLayout:KeyboardLayout;trailOptions:TrailOptions;cursorImage:string;blockAtlas:string;bindings:Bindings;padBindings:PadBindings;hudProfiles:HudProfile[];hudActive:number;hudDevices:{portrait:number;landscape:number;tablet:number};sensitivityProfiles:{name:string;values:number[]}[]};
 export type WorldPreference={seed:string;mode:"creative"|"survival";autosave:number;distance:number};
 export type Preferences=CorePreferences & {settingsProfiles:{name:string;values:CorePreferences}[];worldPreferences:WorldPreference[]};
-export const defaults:Preferences={...scalarDefaults,toolkitOrder:[...TOOL_IDS],cursorImage:"",blockAtlas:"",bindings:{...keyDefaults},hudProfiles:defaultProfiles(),hudActive:0,sensitivityProfiles:[],padBindings:{...padDefaults},hudDevices:{portrait:-1,landscape:-1,tablet:-1},settingsProfiles:[],worldPreferences:[]};
+export const defaults:Preferences={...scalarDefaults,toolkitOrder:[...TOOL_IDS],keyboardLayout:validateKeyboardLayout(null),trailOptions:validateTrailOptions(null),cursorImage:"",blockAtlas:"",bindings:{...keyDefaults},hudProfiles:defaultProfiles(),hudActive:0,sensitivityProfiles:[],padBindings:{...padDefaults},hudDevices:{portrait:-1,landscape:-1,tablet:-1},settingsProfiles:[],worldPreferences:[]};
 export type PreferenceKey = keyof typeof scalarDefaults;
 export type Field = {
   key: PreferenceKey; label: string; description: string;
@@ -157,9 +158,13 @@ categories.push({name:"Controller",fields:[
 ]},{name:"Profiles",fields:[]});
 categories.push({name:"Toolkit",fields:[
     {key:"paintColor",label:"Default brush color",description:"Initial brush color."},
-    {key:"paintSize",label:"Default brush size",description:"Brush diameter in pixels.",min:1,max:40},
-    {key:"paintOpacity",label:"Brush opacity",description:"Default opacity (%)",min:10,max:100},
-    {key:"paintBrush",label:"Brush style",description:"Solid, glow, calligraphy or gradient.",choices:["solid","glow","calligraphy","gradient"]},
+    {key:"paintSize",label:"Default brush size",description:"Brush diameter in pixels.",min:1,max:100},
+    {key:"paintOpacity",label:"Brush opacity",description:"Default opacity (%)",min:0,max:100},
+    {key:"paintBrush",label:"Brush style",description:"Solid, glow, calligraphy or gradient.",choices:["solid","spray","glow","calligraphy","gradient"]},
+    {key:"paintTool",label:"Default drawing tool",description:"Tool selected on opening Paint.",choices:paintTools},
+    {key:"paintGradient",label:"Enable gradient",description:"Blend two independent colors."},
+    {key:"paintGradientStart",label:"Gradient start color",description:"First gradient color."},
+    {key:"paintJpegQuality",label:"JPG export quality",description:"Image export quality (%)",min:10,max:100},
     {key:"paintGradientColor",label:"Gradient end color",description:"Second color for gradient strokes."},
     {key:"paintBackground",label:"Canvas background",description:"Drawing surface preview color."},
     {key:"paintGrid",label:"Show canvas grid",description:"Toggle the drawing guide."},
@@ -169,7 +174,10 @@ categories.push({name:"Toolkit",fields:[
     {key:"noteAutosave",label:"Autosave notes",description:"Save typing on this device automatically."},
     {key:"keyboardEnabled",label:"Visual keyboard",description:"Show gameplay keys as they are pressed."},
     {key:"keyboardScale",label:"Keyboard size",description:"Overlay size (%)",min:60,max:130,step:5},
-    {key:"keyboardTheme",label:"Keyboard theme",description:"Choose the keycap style",choices:["glass","dark","light"]},
+    {key:"keyboardTheme",label:"Keyboard theme",description:"Choose the keycap style",choices:["glass","dark","light","cyberpunk","voxel","retro","sunset","ocean","matrix"]},
+    {key:"keyboardSound",label:"Key sound",description:"Play optional local feedback while gaming."},
+    {key:"keyboardVolume",label:"Key sound volume",description:"Volume (%)",min:0,max:100},
+    {key:"keyboardSoundType",label:"Key sound type",description:"Choose a synthesized key sound.",choices:["mechanical","soft","retro","voxel"]},
     {key:"keyboardOpacity",label:"Keyboard opacity",description:"Overlay opacity (%)",min:20,max:100},
     {key:"keyboardPosition",label:"Keyboard position",description:"Choose the HUD corner.",choices:["bottom-left","bottom-right","top-left","top-right"]},
   ]},
@@ -185,8 +193,21 @@ categories.push({name:"Toolkit",fields:[
   ]},{name:"Mouse Trail",fields:[
     {key:"trailEnabled",label:"Enable trail",description:"Show a bounded cursor trail."},
     {key:"trailColor",label:"Trail color",description:"Choose the particle color."},
-    {key:"trailSize",label:"Trail size",description:"Particle radius (pixels)",min:2,max:18},
-    {key:"trailLength",label:"Trail length",description:"Maximum visible particles",min:6,max:48},
+    {key:"trailSize",label:"Trail size",description:"Particle radius (pixels)",min:2,max:100},
+    {key:"trailLength",label:"Trail length",description:"Maximum visible particles",min:5,max:100},
+    {key:"trailMode",label:"Trail animation",description:"Particle motion style.",choices:trailModes},
+    {key:"trailShape",label:"Particle shape",description:"Shape of each trail particle.",choices:trailShapes},
+    {key:"trailFade",label:"Fade speed",description:"Opacity retained each frame (%).",min:85,max:99.5,step:.5},
+    {key:"trailGlow",label:"Glow",description:"Soft particle glow."},
+    {key:"trailRainbow",label:"Rainbow",description:"Cycle through hues."},
+    {key:"trailGradient",label:"Gradient",description:"Blend trail colors."},
+    {key:"trailGradientStart",label:"Gradient start",description:"First trail color."},
+    {key:"trailGradientEnd",label:"Gradient end",description:"Second trail color."},
+    {key:"trailEmoji",label:"Emoji particles",description:"Use selected emoji instead of shapes."},
+    {key:"trailClick",label:"Click effects",description:"Play a particle effect at the pointer."},
+    {key:"trailEffect",label:"Click effect",description:"Choose an effect.",choices:[...clickEffects]},
+    {key:"trailEffectSize",label:"Effect size",description:"Maximum radius (pixels).",min:30,max:200},
+    {key:"trailEffectDuration",label:"Effect duration",description:"Milliseconds.",min:200,max:1500,step:50},
   ]},{name:"Texture Packs",fields:[
     {key:"texturePack",label:"Block textures",description:"Choose a built-in or imported block atlas.",choices:["classic","pastel","crisp","custom"]},
     {key:"cursorHotspot",label:"Cursor hotspot",description:"Where the pointer clicks.",choices:["top-left","center"]},
@@ -203,7 +224,7 @@ export function presetName(p: Preferences): string {
   return Object.entries(presets).find(([,values])=>Object.entries(values).every(([key,value])=>p[key as PreferenceKey]===value))?.[0]??"Custom";
 }
 export function validateCore(value:unknown):CorePreferences{
-  const p:CorePreferences={...scalarDefaults,toolkitOrder:[...TOOL_IDS],cursorImage:"",blockAtlas:"",bindings:{...keyDefaults},padBindings:{...padDefaults},hudProfiles:defaultProfiles(),hudActive:0,hudDevices:{portrait:-1,landscape:-1,tablet:-1},sensitivityProfiles:[]};
+  const p:CorePreferences={...scalarDefaults,toolkitOrder:[...TOOL_IDS],keyboardLayout:validateKeyboardLayout(null),trailOptions:validateTrailOptions(null),cursorImage:"",blockAtlas:"",bindings:{...keyDefaults},padBindings:{...padDefaults},hudProfiles:defaultProfiles(),hudActive:0,hudDevices:{portrait:-1,landscape:-1,tablet:-1},sensitivityProfiles:[]};
   if (!value || typeof value !== "object") return p;
   const input = value as Record<string,unknown>;
   for(const f of fields){
@@ -214,10 +235,10 @@ export function validateCore(value:unknown):CorePreferences{
       Object.assign(p,{[f.key]:f.numbers?f.numbers.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a):Math.min(max,Math.max(min,min+Math.round((v-min)/step)*step))});
     }
     if(typeof fallback==="string" && typeof v==="string" &&
-      (f.text || f.choices?.includes(v) || (["crosshairColor","trailColor","paintColor","paintGradientColor","paintBackground","noteColor"].includes(f.key) && /^#[0-9a-f]{6}$/i.test(v)))) Object.assign(p,{[f.key]:f.text?v.slice(0,128):v});
+      (f.text || f.choices?.includes(v) || (["crosshairColor","trailColor","paintColor","paintGradientColor","paintBackground","noteColor","paintGradientStart","trailGradientStart","trailGradientEnd"].includes(f.key) && /^#[0-9a-f]{6}$/i.test(v)))) Object.assign(p,{[f.key]:f.text?v.slice(0,128):v});
   }
   p.cursorImage=validateCursor(input.cursorImage);p.blockAtlas=validateBlockAtlas(input.blockAtlas);if(p.texturePack==="custom"&&!p.blockAtlas)p.texturePack="classic";
-  p.toolkitOrder=validateToolkitOrder(input.toolkitOrder);p.bindings=validateBindings(input.bindings);p.padBindings=validatePad(input.padBindings);
+  p.keyboardLayout=validateKeyboardLayout(input.keyboardLayout);p.trailOptions=validateTrailOptions(input.trailOptions);p.toolkitOrder=validateToolkitOrder(input.toolkitOrder);p.bindings=validateBindings(input.bindings);p.padBindings=validatePad(input.padBindings);
   p.hudProfiles=validateProfiles(input.hudProfiles);
   p.hudActive=typeof input.hudActive==="number"&&Number.isInteger(input.hudActive)?Math.max(0,Math.min(p.hudProfiles.length-1,input.hudActive)):0;
   const devices=input.hudDevices as Partial<CorePreferences["hudDevices"]>|undefined;

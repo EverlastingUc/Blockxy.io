@@ -1,3 +1,6 @@
+import {renderKeyboardConfig} from "./toolkit-keyboard";
+import {renderTrailConfig} from "./toolkit-trail";
+import {validateKeyboardLayout,validateTrailOptions} from "./toolkit-options";
 import {renderToolkitConfig} from "./toolkit";
 import {importRaster,BLOCK_ATLAS_SIZE} from "./texture-custom";
 import {TOOL_IDS} from "./toolkit-model";
@@ -81,8 +84,10 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       renderToolkitConfig(content,draft.toolkitOrder,toolkitOrder=>{draft={...draft,toolkitOrder};track();status.textContent="Wheel updated. Apply to save.";});
       for(const [title,prefix] of [["Paint","paint"],["Notepad","note"],["Keyboard","keyboard"]]){
         const h=document.createElement("h3");h.className="toolkit-settings-heading";h.textContent=title;content.append(h,...fields.filter(f=>f.key.startsWith(prefix)).map(row));
+        if(prefix==="keyboard")renderKeyboardConfig(content,()=>draft,keyboardLayout=>{draft={...draft,keyboardLayout};track();});
       }
     }else content.append(...fields.map(row));
+    if(!term&&visibleCategories[active].name==="Mouse Trail")renderTrailConfig(content,()=>draft,trailOptions=>{draft={...draft,trailOptions};track();});
     if(!fields.length&&term&&!["keybind","keybinds","controls"].includes(term))content.textContent="No matching settings.";
     if((!term&&visibleCategories[active].name==="PC Controls")||["keybind","keybinds","controls"].includes(term)){
       for(const action of Object.keys(keyDefaults) as Action[]){
@@ -211,7 +216,8 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       case "undo":{const old=history.undo(draft);if(old){draft=old;lastDraft=structuredClone(draft);render();status.textContent="Unapplied change undone.";}break;}
       case "reset-category":
         if(visibleCategories[active].name==="PC Controls")draft.bindings={...keyDefaults};
-        if(visibleCategories[active].name==="Toolkit")draft.toolkitOrder=[...TOOL_IDS];
+        if(visibleCategories[active].name==="Toolkit"){draft.toolkitOrder=[...TOOL_IDS];draft.keyboardLayout=validateKeyboardLayout(null);}
+        if(visibleCategories[active].name==="Mouse Trail")draft.trailOptions=validateTrailOptions(null);
         if(visibleCategories[active].name==="Texture Packs"){draft.cursorImage="";draft.blockAtlas="";}
         if(visibleCategories[active].name==="Custom HUD"){draft.hudProfiles=defaultProfiles();draft.hudActive=0;draft.hudDevices={portrait:-1,landscape:-1,tablet:-1};}
         if(visibleCategories[active].name==="Controller")draft.padBindings={...padDefaults};

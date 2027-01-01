@@ -539,3 +539,20 @@ play, not a wheel slot. The previous hard-physics lab action uses I.
 No third-party userscripts are injected; the tools are native to Blockxy.
 The profile displays only linked social platforms outside Manage mode, and
 the About me no-background option uses the matching light/dark card surface.
+
+### Advanced local toolkit
+
+The toolkit wheel contains Stopwatch, Paint, Notepad and Visual Keyboard.
+Paint and Notepad workspaces are available from the wheel; their defaults
+are in Settings → Toolkit. Paint offers a full viewport drawing overlay with
+shape previews, brush styles, a reference image layer, bounded undo/redo,
+PNG/JPG exports and local/JSON projects. Notes support ten named tabs, safe
+rich-text formatting, local raster images, coordinate presets and recoverable
+trash. The keyboard layout editor supports individual physical keys, mouse
+buttons, custom placement, themes and optional synthesized feedback.
+
+Mouse Trail remains a separate settings category with six motion modes,
+eight shapes, palette-based emoji particles, and five click effects with
+separate color/gradient controls. Reduced motion disables the trail;
+low-memory mode caps active particles and glow. All tool images, drawings
+and notes are device-local and are never public profile uploads.
