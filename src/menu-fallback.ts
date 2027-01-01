@@ -20,8 +20,6 @@ const settings=mountSettings(()=>preferences,p=>{
   apply(p);const saved=savePreferences(localStorage,p);if(saved)void menu.syncFriendPreference().catch(()=>undefined);return saved;
 },()=>{},root=>{const message=document.createElement("p");message.textContent="World tools require WebGL2.";root.append(message);},()=>"unavailable",()=>({description:"WebGL2 is unavailable in this browser.",tier:"Low"}));
 const menu=mountMenu({openSettings:settings.open,closeSettings:settings.close,profileStorage:localStorage,captureLibrary:new LocalCaptureLibrary(),savedWorlds:()=>listSavedWorlds(localStorage,checkpointKeys)});
-const play=document.querySelector<HTMLButtonElement>("#play-button")!;
-play.addEventListener("click",()=>menu.worldSetupError("WebGL2 is unavailable in this browser. Open Blockxy on a WebGL2-capable device to play."));
 document.querySelector("#menu-status")!.textContent="WebGL2 unavailable · interface preview only";
 (document.querySelector("#menu-status") as HTMLElement).hidden=false;
 const toolkitEffects=mountToolkitEffects(()=>preferences,()=>false);

@@ -3,7 +3,6 @@ import {GAME_SLOT_COUNT, menuSlots, mountMenu} from "./menu";
 import {PROFILE_KEY, type SavedWorldList} from "./menu-data";
 import {type ProfileCapture} from "./profile-model";
 import {type CaptureLibrary} from "./profile-captures";
-import {FIRST_PLAY_KEY} from "./profile-game-day";
 
 // Minimal DOM contract double tests event wiring without a browser or GPU.
 class MenuElement {
@@ -49,34 +48,14 @@ function harness(online = false, savedWorlds: () => Promise<SavedWorldList> = as
 afterEach(() => vi.unstubAllGlobals());
 
 describe("main menu foundation", () => {
-  it("exposes exactly one playable slot and seventeen placeholders", () => {
-    const slots = menuSlots();
+  it("leaves all game slots unassigned after removing Voxel World", () => {
+    const slots=menuSlots();
     expect(slots).toHaveLength(GAME_SLOT_COUNT);
-    expect(slots.filter(slot => slot.available)).toEqual([{id: 0, available: true, label: "Voxel world"}]);
-    expect(new Set(slots.map(slot => slot.id)).size).toBe(18);
-    const {tiles, get} = harness();
-    expect(tiles.filter(tile => !tile.disabled)).toHaveLength(1);
-    expect(tiles.slice(1).every(tile => tile.disabled && tile.textContent === "?")).toBe(true);
-    tiles[1].click();
+    expect(slots.every(slot=>!slot.available)).toBe(true);
+    const {tiles,get}=harness();
+    expect(tiles.every(tile=>tile.disabled&&tile.textContent==="?")).toBe(true);
+    tiles.forEach(tile=>tile.click());
     expect(get("#menu-dialog").open).toBe(false);
-  });
-  it("opens existing world setup, retains selection and shows errors until cleared", () => {
-    const {tiles, get, menu} = harness();
-    tiles[0].click();
-    expect(get("#menu-dialog").open).toBe(true);
-    expect(get("#play-options").hidden).toBe(false);
-    expect(tiles[0].classes.has("selected")).toBe(true);
-    menu.worldSetupError("Invalid save");
-    expect(get("#world-setup-error").textContent).toBe("Invalid save");
-    expect(get("#world-setup-error").hidden).toBe(false);
-    get("#random-seed").click();
-    expect(get("#world-setup-error").hidden).toBe(true);
-    // Main's successful play callback owns closing the dialog, not the menu click.
-    get("#play-button").click();
-    expect(get("#menu-dialog").open).toBe(true);
-    menu.closeWorldSetup();
-    expect(get("#menu-dialog").open).toBe(false);
-    expect(tiles[0].classes.has("selected")).toBe(false);
   });
   it("reuses settings, opens shop categories, and gives unavailable pet feedback", () => {
     const {get, openSettings} = harness();
@@ -89,7 +68,6 @@ describe("main menu foundation", () => {
     for (const name of ["pet"]) {
       get(`#${name}-button`).click();
       expect(get("#menu-dialog").open).toBe(true);
-      expect(get("#play-options").hidden).toBe(true);
       expect(get("#dialog-message").textContent).toContain("not available");
       get("#dialog-close").click();
       expect(get("#menu-dialog").open).toBe(false);
@@ -154,16 +132,6 @@ describe("main menu foundation", () => {
     get("#profile-open-mail").click();
     expect(get("#mail-options").hidden).toBe(false);
     expect(get("#profile-options").hidden).toBe(true);
-  });
-  it("shows saved worlds and selects a real seed", async () => {
-    const {tiles,get} = harness();
-    tiles[0].click();
-    expect(get("#saved-world-select").disabled).toBe(true);
-    await Promise.resolve(); await Promise.resolve();
-    expect(get("#saved-world-select").disabled).toBe(false);
-    expect(get("#saved-world-select").children.map(o=>o.value)).toEqual(["","alpha"]);
-    get("#saved-world-select").value="alpha"; get("#saved-world-select").dispatch("change");
-    expect(get("#world-seed").value).toBe("alpha");
   });
   it("saves a local name, cancels uncommitted edits and exposes honest friends panel", async () => {
     const {get,storage} = harness();
@@ -392,24 +360,6 @@ describe("main menu foundation", () => {
       expect(create).toHaveBeenCalledTimes(2);
     } finally { create.mockRestore(); revoke.mockRestore(); }
   });
-  it("records Game Day only when the world launch succeeds", () => {
-    const {get,storage,tiles,menu}=harness();
-    get("#profile-button").click();
-    expect(get("#profile-first-play").textContent).toBe("Not recorded yet.");
-    get("#dialog-close").click();
-    tiles[0].click();
-    expect(storage.has(FIRST_PLAY_KEY)).toBe(false);
-    menu.closeWorldSetup();
-    expect(storage.has(FIRST_PLAY_KEY)).toBe(false);
-    menu.enteredWorld("alpha");
-    expect(JSON.parse(storage.get("blockxy.play-activity.v1")!)).toEqual({[storage.get(FIRST_PLAY_KEY)!]:1});
-    expect(storage.get(FIRST_PLAY_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const reloaded=harness(false,undefined,[],storage).get;
-    reloaded("#profile-button").click();
-    reloaded("#profile-game-day").click();
-    expect(reloaded("#profile-first-play").textContent).toBe(storage.get(FIRST_PLAY_KEY));
-    expect(reloaded("#profile-next-game-day").textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
   it("loads persistent captures, publishes local status, unpublishes and confirms deletion", async () => {
     let records:ProfileCapture[]=[{id:"capture",kind:"screenshot",purpose:"status",blob:new Blob(["image"],{type:"image/png"}),published:false}];
     const library:CaptureLibrary={
@@ -462,11 +412,5 @@ describe("main menu foundation", () => {
     expect(get("#saved-world-select").children).toHaveLength(0);
     expect(get("#dialog-title").textContent).toBe("Friends");
   });
-  it("uses existing local room route without misleading seed controls", () => {
-    const {tiles, get} = harness(true);
-    tiles[0].click();
-    expect(get("#dialog-title").textContent).toBe("Local room");
-    expect(get(".seed-controls").hidden).toBe(true);
-    expect(get("#play-button").textContent).toBe("Join room →");
-  });
+
 });

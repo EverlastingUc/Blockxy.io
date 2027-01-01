@@ -16,7 +16,7 @@ import { GameCamera } from "./camera/game-camera";
 import { listSavedWorlds, WORLD_KEY_PREFIX } from "./menu-data";
 import {Illumination} from "./world/illumination";
 import {Runtime,intersects} from "./world/runtime";
-import {checkpoint,checkpointKeys,recover,decode,deletePrevious,canRestoreCheckpoint,type Archive} from "./world/archive";
+import {checkpoint,checkpointKeys,recover,decode,deletePrevious,type Archive} from "./world/archive";
 import {Quality} from "./world/quality";
 import {Peer} from "./world/peer";
 import * as THREE from "three";
@@ -453,32 +453,6 @@ const welcome=document.querySelector<HTMLElement>("#welcome")!;
 const pause=document.querySelector<HTMLElement>("#pause")!;
 const hud=document.querySelector<HTMLElement>("#hud")!;
 const crosshair=document.querySelector<HTMLElement>("#crosshair")!;
-const seedInput=document.querySelector<HTMLInputElement>("#world-seed")!;
-seedInput.value=currentTerrain.seed;
-document.querySelector("#random-seed")!.addEventListener("click",()=>{seedInput.value=randomSeed();});
-document.querySelector("#play-button")!.addEventListener("click",()=>{
-  if(!menu.canLaunch())return;
-  if(online){
-    worldStarted=true;peer??=new Peer(scene,playerState,voxelWorld,activateTerrain,showToast);menu.closeWorldSetup();enterPlay();return;
-  }
-  const seed=normalizeSeed(seedInput.value);
-  if(seed!==currentTerrain.seed){
-    try{activateTerrain(readSeed(seed));saveBlocked=false;restoreRuntime(seed);}catch{menu.worldSetupError("Invalid saved seed. Choose another seed.");return;}
-  }
-  seedInput.value=currentTerrain.seed;worldStarted=true;creativeMode=(worldOverride()?.mode??preferences.defaultMode)==="creative";updateMode();
-  if(saveBlocked)showToast("Save invalid; write disabled to protect original");
-  try{localStorage.setItem(SEED_LAST,currentTerrain.seed);}catch{/* Storage unavailable. */}
-  const url=new URL(location.href);url.searchParams.set("seed",currentTerrain.seed);history.replaceState(null,"",url);
-  menu.closeWorldSetup();
-  enterPlay();
-  const recoveryState=()=>({terrain:currentTerrain,worldRevision:voxelWorld.editRevision,runtimeRevision:runtime.editRevision,stamp});
-  const before=recoveryState();
-  if(!saveBlocked)void recover(seed).then(a=>{
-    if(a&&!saveBlocked&&canRestoreCheckpoint(before,recoveryState(),a)&&(!currentTerrain.editCount||stamp>0)){
-      activateTerrain(decode(a));runtime.reset(a.runtime);stamp=a.stamp??0;showToast("Checkpoint restored");
-    }
-  }).catch(()=>{});
-});
 document.querySelector("#resume-button")!.addEventListener("click",()=>enterPlay());
 document.querySelector("#return-menu-button")!.addEventListener("click",()=>{
   if(gameCamera.busy){gameCamera.stop();showToast("Wait for the camera to finish saving.");return;}
@@ -493,7 +467,6 @@ document.querySelector("#inventory-close")!.addEventListener("click",closeInvent
 controls.addEventListener("lock",()=>{
   toolkitEffects.refresh();
   void audio.enable().catch(()=>{});
-  menu.enteredWorld(online?undefined:currentTerrain.seed);
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
@@ -829,7 +802,7 @@ function importWorld(done?:(message:string)=>void){
     const file=input.files?.[0];if(!file||file.size>20e6)throw Error();
     const a:Archive=JSON.parse(await file.text()),terrain=decode(a);
     if(!confirm("Replace the current session with the imported world?"))return;
-    activateTerrain(terrain);runtime.reset(a.runtime);saveBlocked=false;seedInput.value=terrain.seed;worldStarted=true;
+    activateTerrain(terrain);runtime.reset(a.runtime);saveBlocked=false;worldStarted=true;
     persistWorld();done?.("Imported and saved "+terrain.seed);showToast("Imported "+terrain.seed);
   }catch{done?.("Invalid backup or storage unavailable");showToast("Invalid backup or storage unavailable");}};input.click();
 }
@@ -848,7 +821,7 @@ function mountWorldActions(root:HTMLElement){
   const restore=add("Restore previous backup",async()=>{
     const a=await recover(seed,true);if(!a){report("No previous backup.");return;}
     const terrain=decode(a);if(!confirm("Restore the previous checkpoint for "+seed+"? Current state will be replaced."))return;
-    activateTerrain(terrain);runtime.reset(a.runtime);seedInput.value=seed;worldStarted=true;saveBlocked=false;persistWorld();report("Previous checkpoint restored.");
+    activateTerrain(terrain);runtime.reset(a.runtime);worldStarted=true;saveBlocked=false;persistWorld();report("Previous checkpoint restored.");
   },true);
   const remove=add("Delete previous backup",async()=>{if(confirm("Delete the previous checkpoint for "+seed+"?")){await deletePrevious(seed);restore.disabled=remove.disabled=true;report("Previous checkpoint deleted.");}},true);
   void recover(seed,true).then(a=>{if(a){restore.disabled=remove.disabled=false;report("Previous checkpoint: "+(a.stamp?new Date(a.stamp).toLocaleString():"undated"));}else report("No previous backup for this seed.");}).catch(()=>report("IndexedDB unavailable."));
@@ -1134,7 +1107,6 @@ function applyGraphics(){
   chunkRenderer.setAmbientOcclusion(preferences.ambientOcclusion&&!preferences.lowMemory&&!(preferences.adaptiveGraphics&&quality.pressure),preferences.adaptiveGraphics&&quality.pressure?1:preferences.meshDetail);
 }
 function applyPreferences(p:Preferences){
-  if(!worldStarted&&p.defaultSeed&&p.defaultSeed!==preferences.defaultSeed)seedInput.value=normalizeSeed(p.defaultSeed);
   const oldMode=worldOverride()?.mode;
   preferences=structuredClone(p);
   const mode=worldOverride()?.mode;if(mode&&mode!==oldMode){creativeMode=mode==="creative";playerState.velocity.y=0;updateMode();}sprintLatched=false;crouchLatched=false;keys.clear();padKeys.clear();mobileInput?.reset();mining=false;tapMineTarget=undefined;
@@ -1199,7 +1171,7 @@ const menu=mountMenu({openSettings:settingsPanel.open,closeSettings:settingsPane
 });
 document.addEventListener("pointerlockerror",()=>{
   gameCamera.cancelPending();
-  if(!welcome.classList.contains("hidden"))menu.entryError("Could not enter the world. Select Play and try again.");
+  if(!welcome.classList.contains("hidden"))menu.entryError("Could not enter gameplay.");
   else showToast("Could not lock the pointer. Try resuming again.");
 });
 const menuScene=new MenuSceneHost(renderer,document.querySelector<HTMLElement>(".character-panel")!,document.querySelector<HTMLElement>("#game")!,()=>{renderer.setSize(innerWidth,innerHeight);applyGraphics();});
