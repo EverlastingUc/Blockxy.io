@@ -1,3 +1,4 @@
+import {mountToolkit,mountToolkitEffects} from "./settings/toolkit";
 import { resolveKey, bindingLabel } from "./settings/input";
 import { mountMobile } from "./settings/mobile";
 import type { HudAction } from "./settings/hud-layout";
@@ -291,6 +292,18 @@ const atlasTiles = blocks.flatMap((block) =>
   })),
 );
 const textureAtlas = createTextureAtlas(atlasTiles);
+const atlasCanvas=textureAtlas.texture.image as HTMLCanvasElement;
+const atlasContext=atlasCanvas.getContext("2d")!;
+const originalAtlas=atlasContext.getImageData(0,0,atlasCanvas.width,atlasCanvas.height);
+let appliedTexturePack="classic";
+function applyTexturePack(pack:string){
+  if(appliedTexturePack===pack)return;
+  const image=new ImageData(new Uint8ClampedArray(originalAtlas.data),originalAtlas.width,originalAtlas.height);
+  for(let i=0;i<image.data.length;i+=4)for(let c=0;c<3;c++){
+    const v=image.data[i+c];image.data[i+c]=pack==="pastel"?v*.72+255*.28:pack==="crisp"?(v-128)*1.32+128:v;
+  }
+  atlasContext.putImageData(image,0,0);textureAtlas.texture.needsUpdate=true;appliedTexturePack=pack;
+}
 const chunkRenderer = new ChunkRenderManager(scene, voxelWorld, textureAtlas.texture, textureAtlas.layout);
 
 function addBlock(x:number,y:number,z:number,kind:BlockKind):void{
@@ -475,12 +488,13 @@ document.querySelector("#return-menu-button")!.addEventListener("click",()=>{
 });
 document.querySelector("#inventory-close")!.addEventListener("click",closeInventory);
 controls.addEventListener("lock",()=>{
+  toolkitEffects.refresh();
   void audio.enable().catch(()=>{});
   menu.enteredWorld(online?undefined:currentTerrain.seed);
   welcome.classList.add("hidden");pause.classList.add("hidden");
   hud.classList.remove("hidden");crosshair.style.display="block";
 });
-controls.addEventListener("unlock",()=>{gameCamera.stop();mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();padKeys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
+controls.addEventListener("unlock",()=>{toolkitEffects.refresh();gameCamera.stop();mining=false;runtime.cancel();tapMineTarget=undefined;keys.clear();padKeys.clear();sprintLatched=false;crouchLatched=false;mobileInput?.reset();
   if(inventoryOpen)return;
   if(welcome.classList.contains("hidden"))pause.classList.remove("hidden");
   crosshair.style.display="none";
@@ -622,7 +636,7 @@ async function cycleHardLab():Promise<void>{
     const origin=camera.position.clone().addScaledVector(forward,5.5);
     origin.y=camera.position.y-1.4;
     hardLab=new HardLab(scene,hardMode,origin,(p,velocity)=>audio.play("metal",p,velocity));
-    showToast("Physics lab · "+hardLab.name+" · J to interact");
+    showToast("Physics lab · "+hardLab.name+" · I to interact");
   }catch(error){console.error(error);showToast("Physics lab initialization failed");}
   finally{hardLoading=false;}
 }
@@ -705,7 +719,7 @@ function updateSelectedDisplay():void{
 }
 window.addEventListener("keydown",event=>{
   if(!welcome.classList.contains("hidden")||settingsPanel.isOpen())return;
-  if(event.target instanceof HTMLInputElement)return;
+  if(event.target instanceof HTMLElement&&(event.target.matches("input,textarea,select")||event.target.isContentEditable)||toolkit.isOpen())return;
   if(playing()&&!event.repeat&&event.altKey&&event.shiftKey&&["KeyS","KeyR"].includes(event.code)){
     event.preventDefault();
     if(event.code==="KeyS")gameCamera.screenshot();
@@ -731,7 +745,7 @@ window.addEventListener("keydown",event=>{
   if(code==="KeyV"&&!event.repeat&&playing()){thirdPerson=!thirdPerson;preferences.cameraView=thirdPerson?"third":"first";savePreferences(localStorage,preferences);showToast(thirdPerson?"Third-person camera":"First-person camera");}
   if(code==="KeyM"&&!event.repeat&&playing()){preferences.reducedMotion=!preferences.reducedMotion;applyPreferences(preferences);savePreferences({setItem:(k,v)=>localStorage.setItem(k,v)},preferences);showToast(reducedMotion?"Camera motion reduced":"Camera motion enabled");}
   if(code==="KeyH"&&!event.repeat&&playing())void cycleHardLab();
-  if(code==="KeyJ"&&!event.repeat&&playing()&&hardLab){hardLab.action();showToast(hardLab.status);}
+  if(code==="KeyI"&&!event.altKey&&!event.repeat&&playing()&&hardLab){hardLab.action();showToast(hardLab.status);}
   if(code==="KeyT"&&!event.repeat&&playing()){weather=cycleWeather(weather);showToast("Weather · "+weather);}
   if(code==="KeyB"&&!event.repeat&&playing())void spawnRigid(event.shiftKey?"ball":event.altKey?"spring":event.ctrlKey?"lever":"box");
   if(code==="KeyP"&&!event.repeat&&playing()&&event.shiftKey&&ramps.length<4){
@@ -988,7 +1002,7 @@ function animate():void{
   const moving=Number(Math.hypot(currentPad?.axes[0]??0,currentPad?.axes[1]??0)>preferences.padDeadzone/100||keyDown("KeyW")||keyDown("KeyS")||keyDown("KeyA")||keyDown("KeyD")||Math.hypot(mobileInput?.vector().x??0,mobileInput?.vector().y??0)>.1);
   const sprint=sprintActive();
   const effects=cameraMotion.update(delta,playing()?moving*PLAYER.walkSpeed:0,playerState.grounded&&!creativeMode,sprint);
-  renderCamera.fov=preferences.fov+(reducedMotion?0:playerState.swimming?-3:(effects.fov-75)/6*preferences.sprintFov);
+  renderCamera.fov=!online&&keyDown("Zoom")&&playing()?preferences.zoomFov:preferences.fov+(reducedMotion?0:playerState.swimming?-3:(effects.fov-75)/6*preferences.sprintFov);
   renderCamera.aspect=camera.aspect;
   renderCamera.updateProjectionMatrix();
   peer?.update(delta);
@@ -1127,6 +1141,7 @@ function applyPreferences(p:Preferences){
   reducedMotion=p.reducedMotion||matchMedia("(prefers-reduced-motion: reduce)").matches;
   camera.fov=p.fov;camera.updateProjectionMatrix();
   applyGraphics();
+  applyTexturePack(p.texturePack);toolkitEffects.refresh();
   chunkRenderer.setVisualQuality(p.textureFiltering==="linear",p.waterQuality==="reflective",p.waterOpacity/100);
   if(sun.shadow.mapSize.x!==p.shadowResolution){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(p.shadowResolution,p.shadowResolution);}
   Object.assign(sun.shadow.camera,{left:-p.shadowDistance,right:p.shadowDistance,top:p.shadowDistance,bottom:-p.shadowDistance});sun.shadow.camera.updateProjectionMatrix();
@@ -1134,7 +1149,7 @@ function applyPreferences(p:Preferences){
   for(const [geometry,count] of [[weatherGeometry,particleCount],[smokeGeo,32],[splashGeo,24]] as const)geometry.setDrawRange(0,Math.ceil(count*p.particleDensity/100));
   perfOverlay.classList.toggle("hidden",!(p.diagnostics||p.frameGraph||p.physicsDebug||p.lightingDebug));perfFrames=0;perfElapsed=0;
   mobileInput?.refresh();
-  document.querySelector<HTMLElement>(".help")!.textContent=`${bindingLabel(p.bindings.KeyW)} / ${bindingLabel(p.bindings.KeyA)} / ${bindingLabel(p.bindings.KeyS)} / ${bindingLabel(p.bindings.KeyD)} MOVE · ${bindingLabel(p.bindings.Space)} JUMP / UP · ${bindingLabel(p.bindings.Break)} BREAK · ${bindingLabel(p.bindings.Place)} PLACE · ${bindingLabel(p.bindings.KeyE)} INVENTORY · ${bindingLabel(p.bindings.F3)} DIAGNOSTICS`;
+  document.querySelector<HTMLElement>(".help")!.textContent=`${bindingLabel(p.bindings.KeyW)} / ${bindingLabel(p.bindings.KeyA)} / ${bindingLabel(p.bindings.KeyS)} / ${bindingLabel(p.bindings.KeyD)} MOVE · ${bindingLabel(p.bindings.Space)} JUMP / UP · ${bindingLabel(p.bindings.Break)} BREAK · ${bindingLabel(p.bindings.Place)} PLACE · ${bindingLabel(p.bindings.KeyE)} INVENTORY · ${bindingLabel(p.bindings.F3)} DIAGNOSTICS · J TOOLKIT`;
   audio.configure(p);
   const style=document.documentElement.style;
   for(const [key,value] of Object.entries({"aim-size":p.crosshairSize+"px","aim-thickness":p.crosshairThickness+"px","aim-color":p.crosshairColor,"aim-opacity":p.crosshairOpacity/100,"hud-opacity":p.hudOpacity/100,"ui-scale":p.uiScale/100,"hotbar-scale":p.hotbarScale/100,"text-scale":p.textScale/100*(p.largeText?1.2:1),"access-text":p.textScale/100}))style.setProperty("--"+key,String(value));
@@ -1204,6 +1219,9 @@ renderer.domElement.addEventListener("webglcontextrestored",()=>{
   contextLost=false;renderer.setSize(innerWidth,innerHeight);if(preferences.autoRecovery){quality.scale=.5;quality.limit=2;quality.budget=1;quality.pressure=true;}
   applyGraphics();showToast("Graphics context restored");
 });
+const toolkitEffects=mountToolkitEffects(()=>preferences,playing,renderer.domElement);
+const toolkit=mountToolkit(()=>preferences,category=>settingsPanel.open(false,category),()=>!settingsPanel.isOpen()&&!inventoryOpen,()=>{if(playing())leavePlay();});
+const toolkitButton=document.createElement("button");toolkitButton.type="button";toolkitButton.className="toolkit-touch-open";toolkitButton.textContent="Toolkit";toolkitButton.title="Open toolkit (J)";toolkitButton.onclick=toolkit.open;document.querySelector("#game")!.append(toolkitButton);
 applyPreferences(preferences);
 updateMode();
 animate();

@@ -519,3 +519,19 @@ The latter catalog starts empty in `server/profile-art.mjs`; real artwork
 assets and mission completion integration are future content. No ranked mode
 results or event images are fabricated. Production social hosting, media
 moderation, account authentication, and real-money rewards are not enabled.
+
+### Native toolkit
+
+Press **J** in the lobby or during gameplay to open the eight-slot radial toolkit.
+Settings → Toolkit configuration lets you drag tools between positions (or select
+two slots to swap), reset the layout, and Apply to retain it on this device.
+The wheel contains Display Enhancer, Stopwatch, Mouse Trail, Texture Packs,
+Keyboard, Notepad, Paint and Keybinds. The stopwatch supports laps and a HUD;
+the visual keyboard follows your current bindings. Notes save locally and
+Paint exports an optional local PNG. Display filters apply to the game canvas
+and the three built-in texture palettes modify the original terrain atlas.
+Super Zoom is a standalone hold keybind (U by default), available in solo
+play, not a wheel slot. The previous hard-physics lab action uses I.
+No third-party userscripts are injected; the tools are native to Blockxy.
+The profile displays only linked social platforms outside Manage mode, and
+the About me no-background option uses the matching light/dark card surface.

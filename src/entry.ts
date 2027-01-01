@@ -1,5 +1,6 @@
 import "./style.css";
 import "./settings/settings.css";
+import "./settings/toolkit.css";
 
 /** Keep the interface usable on devices that cannot create a WebGL2 context. */
 const canvas=document.createElement("canvas");

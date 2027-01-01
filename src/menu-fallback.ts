@@ -1,3 +1,4 @@
+import {mountToolkit,mountToolkitEffects} from "./settings/toolkit";
 import {mountMenu} from "./menu";
 import {mountSettings} from "./settings/panel";
 import {loadPreferences,savePreferences,type Preferences} from "./settings/preferences";
@@ -12,6 +13,7 @@ function apply(p:Preferences){
   document.body.classList.toggle("settings-large",p.largeText);
   document.body.classList.toggle("settings-reduced",p.reducedMotion||matchMedia("(prefers-reduced-motion: reduce)").matches);
   document.body.classList.toggle("menu-static",!p.menuMotion||p.lowMemory);
+  toolkitEffects.refresh();
   document.documentElement.style.setProperty("--text-scale",String(p.textScale/100*(p.largeText?1.2:1)));
 }
 const settings=mountSettings(()=>preferences,p=>{
@@ -22,4 +24,7 @@ const play=document.querySelector<HTMLButtonElement>("#play-button")!;
 play.addEventListener("click",()=>menu.worldSetupError("WebGL2 is unavailable in this browser. Open Blockxy on a WebGL2-capable device to play."));
 document.querySelector("#menu-status")!.textContent="WebGL2 unavailable · interface preview only";
 (document.querySelector("#menu-status") as HTMLElement).hidden=false;
+const toolkitEffects=mountToolkitEffects(()=>preferences,()=>false);
+const toolkit=mountToolkit(()=>preferences,category=>settings.open(false,category),()=>!settings.isOpen(),()=>{});
+const toolkitButton=document.createElement("button");toolkitButton.type="button";toolkitButton.className="toolkit-touch-open";toolkitButton.textContent="Toolkit";toolkitButton.title="Open toolkit (J)";toolkitButton.onclick=toolkit.open;document.querySelector("#game")!.append(toolkitButton);
 apply(preferences);

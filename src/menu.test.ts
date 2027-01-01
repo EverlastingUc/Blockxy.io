@@ -326,6 +326,9 @@ describe("main menu foundation", () => {
   it("adds, edits and removes local social links and rejects mismatched platforms", () => {
     const {get,storage} = harness();
     get("#profile-button").click();
+    expect(get("#profile-instagram").hidden).toBe(true);
+    get("#profile-manage-social").click();
+    expect(get("#profile-instagram").hidden).toBe(false);
     get("#profile-instagram").click();
     expect(get("#profile-detail-social").hidden).toBe(false);
     expect(get("#profile-social-visit").hidden).toBe(true);
@@ -340,6 +343,8 @@ describe("main menu foundation", () => {
     get("#profile-social-save").click();
     expect(JSON.parse(storage.get(PROFILE_KEY)!).profile.socialLinks.Instagram).toBe("https://www.instagram.com/another/");
     get("#profile-back").click();
+    expect(get("#profile-social-list").attributes.get("data-count")).toBe("1");
+    expect(get("#profile-youtube").hidden).toBe(true);
     get("#profile-instagram").click();
     expect(get("#profile-social-url").value).toBe("https://www.instagram.com/another/");
     get("#profile-social-remove").click();

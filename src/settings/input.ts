@@ -5,7 +5,7 @@ export const keyDefaults = {
   KeyE:"KeyE",KeyF:"KeyF",KeyV:"KeyV",KeyG:"KeyG",F3:"F3",
   Digit1:"Digit1",Digit2:"Digit2",Digit3:"Digit3",Digit4:"Digit4",Digit5:"Digit5",
   Digit6:"Digit6",Digit7:"Digit7",Digit8:"Digit8",Digit9:"Digit9",
-  Save:"Ctrl+KeyS",Load:"Ctrl+KeyL",Break:"Mouse0",Place:"Mouse2",
+  Zoom:"KeyU",Save:"Ctrl+KeyS",Load:"Ctrl+KeyL",Break:"Mouse0",Place:"Mouse2",
 } as const;
 export type Action = keyof typeof keyDefaults;
 export type Bindings = Record<Action,string>;
@@ -14,7 +14,7 @@ export const actionLabels:Record<Action,string> = {
   Space:"Jump / fly up",ControlLeft:"Sprint",ShiftLeft:"Crouch / fly down",KeyC:"Crawl",
   KeyQ:"Slide",KeyR:"Glide",KeyE:"Inventory",KeyF:"Rotate block",KeyV:"Camera",KeyG:"Switch mode",
   F3:"Diagnostics",Digit1:"Slot 1",Digit2:"Slot 2",Digit3:"Slot 3",Digit4:"Slot 4",Digit5:"Slot 5",
-  Digit6:"Slot 6",Digit7:"Slot 7",Digit8:"Slot 8",Digit9:"Slot 9",Save:"Save world",Load:"Load world",
+  Digit6:"Slot 6",Digit7:"Slot 7",Digit8:"Slot 8",Digit9:"Slot 9",Zoom:"Super Zoom (hold)",Save:"Save world",Load:"Load world",
   Break:"Break block",Place:"Place block",
 };
 const reserved=new Set(["Escape","KeyB","KeyH","KeyJ","KeyM","KeyP","KeyT","KeyX","BracketLeft","BracketRight","KeyZ","KeyY","KeyI"]);

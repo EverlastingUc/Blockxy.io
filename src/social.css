@@ -20,8 +20,11 @@
 .public-profile-bio>p{position:relative;margin:0;max-height:120px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:#203c50e8;color:#fff;border-radius:6px;overscroll-behavior:contain}
 .public-profile-bio{background:url("./assets/profile-landscape.webp") center/cover no-repeat}
 .public-profile-bio>p{background:linear-gradient(90deg,#102b3c98,transparent);border-radius:0;text-shadow:0 1px 4px #0a2231}
-.public-profile-bio[data-about-background=plain]{background:#fff}
-.public-profile-bio[data-about-background=plain]>p{background:transparent;color:#203442;text-shadow:none}
+.public-profile-bio[data-about-background=plain]{background:#eef8fbed}
+.public-profile-bio[data-about-background=plain]>p{background:transparent;color:#17384d;text-shadow:none}
 .public-profile-bio::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#102b3c70,transparent)}
 .public-profile-bio>p{background:transparent}
 .public-profile-bio[data-about-background=plain]::before{display:none}
+
+body.theme-dark .public-profile-bio[data-about-background=plain]{background:#21394def}
+body.theme-dark .public-profile-bio[data-about-background=plain]>p{color:#eaf4fa}

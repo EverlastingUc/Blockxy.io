@@ -50,6 +50,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   const captureVideo = element<HTMLVideoElement>("profile-capture-video");
   let profile = options.storage ? readProfile(options.storage) : {...emptyProfile};
   let editing = false;
+  let managingSocial = false;
   let draftLanguages: ProfileLanguage[] = [];
   let detailOpener: HTMLButtonElement | undefined;
   let activeDetail: DetailId | "social" | undefined;
@@ -128,9 +129,15 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     renderLanguages();
     updateBioCount();
     name.removeAttribute("aria-invalid");
+    const count=SOCIAL_PLATFORMS.filter(platform=>!!profile.socialLinks?.[platform]).length;
+    element("profile-social-list").setAttribute("data-count",String(managingSocial?SOCIAL_PLATFORMS.length:count));
+    element("profile-social-empty").hidden=managingSocial||count>0;
+    element("profile-manage-social").setAttribute("aria-expanded",String(managingSocial));
+    element("profile-manage-social").textContent=managingSocial?"✓":"+";
     for (const platform of SOCIAL_PLATFORMS) {
       const button = element("profile-" + platform.toLowerCase());
       const linked = !!profile.socialLinks?.[platform];
+      button.hidden=!managingSocial&&!linked;
       button.setAttribute("data-linked", String(linked));
       button.setAttribute("aria-label", platform + (linked ? " — saved link" : " — not linked"));
     }
@@ -403,7 +410,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
     if(id==="backgrounds"||id==="about-background"){
       const isAbout=id==="about-background";
-      root.append(node("p",isAbout?"Choose the original landscape, plain white, or an earned event background. The main profile landscape stays unchanged.":"Covers are earned by completing official event missions. The original profile landscape is permanent."));
+      root.append(node("p",isAbout?"Choose the original landscape, matching profile card color, or an earned event background. The main profile landscape stays unchanged.":"Covers are earned by completing official event missions. The original profile landscape is permanent."));
       const result=node("div");root.append(result);
       let busy=false;
       const choose=async(selection:string,image?:string,name?:string)=>{
@@ -428,7 +435,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       };
       if(isAbout){
         result.append(addButton("Legendary landscape",()=>void choose("")));
-        result.append(addButton("No background (plain white)",()=>void choose("plain")));
+        result.append(addButton("No background",()=>void choose("plain")));
       }
       try{
         if(!options.getArt)throw Error("Artwork collection unavailable.");
@@ -553,6 +560,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       else renderCollection();
     });
   }
+  element("profile-manage-social").addEventListener("click",()=>{managingSocial=!managingSocial;renderProfile();});
   for (const platform of SOCIAL_PLATFORMS) {
     const button = element<HTMLButtonElement>("profile-" + platform.toLowerCase());
     button.addEventListener("click", () => {
@@ -575,14 +583,16 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     opener?.focus?.();
   });
   element("profile-back").addEventListener("click", () => {
+    if(activeDetail==="social"){managingSocial=false;renderProfile();}
     showOverview();
     report("");
-    detailOpener?.focus?.();
+    if(detailOpener?.hidden)element("profile-manage-social").focus?.();else detailOpener?.focus?.();
     detailOpener = undefined;
   });
 
   return {
     open() {
+      managingSocial=false;
       if (options.storage) profile = readProfile(options.storage);
       showOverview();
       setEditing(false);

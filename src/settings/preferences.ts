@@ -1,3 +1,4 @@
+import {TOOL_IDS,validateToolkitOrder,type ToolId} from "./toolkit-model";
 import {padDefaults,validatePad,type PadBindings} from "./gamepad";
 import {keyDefaults,validateBindings,type Bindings} from "./input";
 import {defaultProfiles,validateProfiles,type HudProfile} from "./hud-layout";
@@ -17,12 +18,14 @@ export const scalarDefaults = {
   cameraView:"first",cameraDistance:4,cameraSmoothing:18,cameraTransition:true,sprintFov:6,
   padDeadzone:15,padCurve:100,padThreshold:55,padInvertX:false,padInvertY:false,padVibration:false, padMenu:true,
   memoryBudget:96, adaptiveTarget:60, autoRecovery:true, colorPalette:"normal", visualSound:false, flashReduction:false, textScale:100,
+  enhancerEnabled:false,enhancerBrightness:100,enhancerContrast:100,enhancerSaturation:100,enhancerHue:0,enhancerSepia:0,enhancerInvert:0,enhancerBlur:0,
+  trailEnabled:false,trailColor:"#38c9ee",trailSize:8,trailLength:24,keyboardEnabled:false,keyboardScale:100,keyboardTheme:"glass",texturePack:"classic",zoomFov:25,
   reducedMotion: false, highContrast: false, largeText: false, sprintToggle: false, crouchToggle: false,
 };
-export type CorePreferences = typeof scalarDefaults & {bindings:Bindings;padBindings:PadBindings;hudProfiles:HudProfile[];hudActive:number;hudDevices:{portrait:number;landscape:number;tablet:number};sensitivityProfiles:{name:string;values:number[]}[]};
+export type CorePreferences = typeof scalarDefaults & {toolkitOrder:ToolId[];bindings:Bindings;padBindings:PadBindings;hudProfiles:HudProfile[];hudActive:number;hudDevices:{portrait:number;landscape:number;tablet:number};sensitivityProfiles:{name:string;values:number[]}[]};
 export type WorldPreference={seed:string;mode:"creative"|"survival";autosave:number;distance:number};
 export type Preferences=CorePreferences & {settingsProfiles:{name:string;values:CorePreferences}[];worldPreferences:WorldPreference[]};
-export const defaults:Preferences={...scalarDefaults,bindings:{...keyDefaults},hudProfiles:defaultProfiles(),hudActive:0,sensitivityProfiles:[],padBindings:{...padDefaults},hudDevices:{portrait:-1,landscape:-1,tablet:-1},settingsProfiles:[],worldPreferences:[]};
+export const defaults:Preferences={...scalarDefaults,toolkitOrder:[...TOOL_IDS],bindings:{...keyDefaults},hudProfiles:defaultProfiles(),hudActive:0,sensitivityProfiles:[],padBindings:{...padDefaults},hudDevices:{portrait:-1,landscape:-1,tablet:-1},settingsProfiles:[],worldPreferences:[]};
 export type PreferenceKey = keyof typeof scalarDefaults;
 export type Field = {
   key: PreferenceKey; label: string; description: string;
@@ -149,6 +152,28 @@ categories.push({name:"Controller",fields:[
   {key:"padVibration",label:"Controller vibration",description:"Vibrate on impact if the browser and controller support it."},
   {key:"padMenu",label:"Controller menu navigation",description:"Use D-pad or left stick to move focus. Jump mapping activates; crouch/down mapping goes back."},
 ]},{name:"Profiles",fields:[]});
+categories.push({name:"Toolkit configuration",fields:[]},
+  {name:"Display Enhancer",fields:[
+    {key:"enhancerEnabled",label:"Enable enhancer",description:"Apply filters to the game canvas only."},
+    {key:"enhancerBrightness",label:"Brightness",description:"World brightness (%)",min:40,max:160},
+    {key:"enhancerContrast",label:"Contrast",description:"World contrast (%)",min:50,max:160},
+    {key:"enhancerSaturation",label:"Saturation",description:"World saturation (%)",min:0,max:180},
+    {key:"enhancerHue",label:"Hue",description:"Rotate world colors (degrees)",min:0,max:360},
+    {key:"enhancerSepia",label:"Sepia",description:"Warm color filter (%)",min:0,max:100},
+    {key:"enhancerInvert",label:"Invert",description:"Invert canvas colors (%)",min:0,max:100},
+    {key:"enhancerBlur",label:"Blur",description:"Soft focus (pixels)",min:0,max:4,step:0.5},
+  ]},{name:"Stopwatch",fields:[]},{name:"Mouse Trail",fields:[
+    {key:"trailEnabled",label:"Enable trail",description:"Show a bounded cursor trail."},
+    {key:"trailColor",label:"Trail color",description:"Choose the particle color."},
+    {key:"trailSize",label:"Trail size",description:"Particle radius (pixels)",min:2,max:18},
+    {key:"trailLength",label:"Trail length",description:"Maximum visible particles",min:6,max:48},
+  ]},{name:"Texture Packs",fields:[{key:"texturePack",label:"Texture pack",description:"Original Blockxy block atlas appearance.",choices:["classic","pastel","crisp"]}]},
+  {name:"Keyboard",fields:[
+    {key:"keyboardEnabled",label:"Visual keyboard",description:"Show gameplay keys as they are pressed."},
+    {key:"keyboardScale",label:"Keyboard size",description:"Overlay size (%)",min:60,max:130,step:5},
+    {key:"keyboardTheme",label:"Keyboard theme",description:"Choose the keycap style",choices:["glass","dark","light"]},
+  ]},{name:"Notepad",fields:[]},{name:"Paint",fields:[]});
+categories.find(c=>c.name==="PC Controls")!.fields.push({key:"zoomFov",label:"Super Zoom field of view",description:"Hold the assigned Super Zoom key in your own solo world.",min:15,max:45});
 export const fields = categories.flatMap(c=>c.fields);
 export const presets = {
   Low: {renderDistance:2,resolution:65,shadows:false,particles:false,ambientOcclusion:false,antialias:false,shadowResolution:512,shadowDistance:12,textureFiltering:"pixel",lightingQuality:100,waterQuality:"matte",waterOpacity:72,particleDensity:50,fogDistance:60},
@@ -159,7 +184,7 @@ export function presetName(p: Preferences): string {
   return Object.entries(presets).find(([,values])=>Object.entries(values).every(([key,value])=>p[key as PreferenceKey]===value))?.[0]??"Custom";
 }
 export function validateCore(value:unknown):CorePreferences{
-  const p:CorePreferences={...scalarDefaults,bindings:{...keyDefaults},padBindings:{...padDefaults},hudProfiles:defaultProfiles(),hudActive:0,hudDevices:{portrait:-1,landscape:-1,tablet:-1},sensitivityProfiles:[]};
+  const p:CorePreferences={...scalarDefaults,toolkitOrder:[...TOOL_IDS],bindings:{...keyDefaults},padBindings:{...padDefaults},hudProfiles:defaultProfiles(),hudActive:0,hudDevices:{portrait:-1,landscape:-1,tablet:-1},sensitivityProfiles:[]};
   if (!value || typeof value !== "object") return p;
   const input = value as Record<string,unknown>;
   for(const f of fields){
@@ -170,9 +195,9 @@ export function validateCore(value:unknown):CorePreferences{
       Object.assign(p,{[f.key]:f.numbers?f.numbers.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a):Math.min(max,Math.max(min,min+Math.round((v-min)/step)*step))});
     }
     if(typeof fallback==="string" && typeof v==="string" &&
-      (f.text || f.choices?.includes(v) || (f.key==="crosshairColor" && /^#[0-9a-f]{6}$/i.test(v)))) Object.assign(p,{[f.key]:f.text?v.slice(0,128):v});
+      (f.text || f.choices?.includes(v) || (["crosshairColor","trailColor"].includes(f.key) && /^#[0-9a-f]{6}$/i.test(v)))) Object.assign(p,{[f.key]:f.text?v.slice(0,128):v});
   }
-  p.bindings=validateBindings(input.bindings);p.padBindings=validatePad(input.padBindings);
+  p.toolkitOrder=validateToolkitOrder(input.toolkitOrder);p.bindings=validateBindings(input.bindings);p.padBindings=validatePad(input.padBindings);
   p.hudProfiles=validateProfiles(input.hudProfiles);
   p.hudActive=typeof input.hudActive==="number"&&Number.isInteger(input.hudActive)?Math.max(0,Math.min(p.hudProfiles.length-1,input.hudActive)):0;
   const devices=input.hudDevices as Partial<CorePreferences["hudDevices"]>|undefined;

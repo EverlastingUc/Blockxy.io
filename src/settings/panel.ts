@@ -1,3 +1,5 @@
+import {renderToolkitConfig,renderToolWorkspace} from "./toolkit";
+import {TOOL_IDS} from "./toolkit-model";
 import {setMenuRevealOrigin} from "../menu-transition";
 import {mountActivities} from "../menu-activities";
 import {activePad,padDefaults,padLabels,remapPad,type PadAction} from "./gamepad";
@@ -85,6 +87,10 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
         row.append(label,b,reset);content.append(row);
       }
     }
+    if(!term&&visibleCategories[active].name==="Toolkit configuration")renderToolkitConfig(content,draft.toolkitOrder,toolkitOrder=>{draft={...draft,toolkitOrder};track();status.textContent="Wheel updated. Apply to save.";});
+    if(!term&&visibleCategories[active].name==="Stopwatch")renderToolWorkspace(content,"stopwatch");
+    if(!term&&visibleCategories[active].name==="Notepad")renderToolWorkspace(content,"notepad");
+    if(!term&&visibleCategories[active].name==="Paint")renderToolWorkspace(content,"paint");
     if(!term&&visibleCategories[active].name==="Custom HUD"){
       const device=document.createElement("div");device.className="settings-row";const label=document.createElement("span");label.textContent="Device-specific layouts";device.append(label);content.append(device);
       function deviceSelectors(){device.replaceChildren(label);for(const key of ["portrait","landscape","tablet"] as const){
@@ -159,7 +165,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   }
   let committed="";
   function canDiscard(){return JSON.stringify(draft)===committed||confirm("Discard unapplied settings changes?");}
-  function open(page=false){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.toggleAttribute("data-page",page===true);if(page)setMenuRevealOrigin(dialog);dialog.showModal();}
+  function open(page=false,category?:string){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=Math.max(0,visibleCategories.findIndex(c=>c.name===category));search.value="";status.textContent="";render();dialog.toggleAttribute("data-page",page===true);if(page)setMenuRevealOrigin(dialog);dialog.showModal();}
   dialog.addEventListener("close",()=>{if(dialog.hasAttribute("data-page")&&location.hash==="#/settings")window.history.replaceState(null,"",location.pathname+location.search);capture=undefined;cpsPanel?.close();cpsPanel=undefined;content.replaceChildren();});
   dialog.addEventListener("cancel",event=>{if(capture){capture=undefined;render();event.preventDefault();}else if(!canDiscard())event.preventDefault();});
   search.oninput=render;
@@ -187,6 +193,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       case "undo":{const old=history.undo(draft);if(old){draft=old;lastDraft=structuredClone(draft);render();status.textContent="Unapplied change undone.";}break;}
       case "reset-category":
         if(visibleCategories[active].name==="PC Controls")draft.bindings={...keyDefaults};
+        if(visibleCategories[active].name==="Toolkit configuration")draft.toolkitOrder=[...TOOL_IDS];
         if(visibleCategories[active].name==="Custom HUD"){draft.hudProfiles=defaultProfiles();draft.hudActive=0;draft.hudDevices={portrait:-1,landscape:-1,tablet:-1};}
         if(visibleCategories[active].name==="Controller")draft.padBindings={...padDefaults};
         if(visibleCategories[active].name==="World")draft.worldPreferences=draft.worldPreferences.filter(v=>v.seed!==getSeed());
