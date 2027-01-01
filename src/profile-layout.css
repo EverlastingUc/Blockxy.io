@@ -362,7 +362,7 @@ body.theme-dark #profile-overview .profile-primary .profile-about{
 @keyframes blockxy-section-rise{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:no-preference){
   body:not(.settings-reduced):not(.menu-static) :is(.menu-dialog[data-page],.settings-dialog[data-page])[open]{
-    animation:blockxy-page-reveal 360ms cubic-bezier(.18,.8,.24,1) both;
+    animation:blockxy-page-reveal 650ms cubic-bezier(.42,0,.35,1) backwards;
   }
   body:not(.settings-reduced):not(.menu-static) :is(#profile-editor,#profile-detail-view):not([hidden]){
     animation:blockxy-section-rise 180ms ease-out both;
