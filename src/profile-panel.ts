@@ -1,7 +1,7 @@
 import {renderProfileLevel} from "./profile-level";
 import {bioLength,bioValid,BIO_SOURCE_LIMIT} from "./profile-markdown.mjs";
 import {renderBio} from "./profile-bio-render";
-import {activityDays,activityLevel,readActivity,readModeActivity} from "./profile-activity";
+import {activityDays,activityLevel,readActivity} from "./profile-activity";
 import type {ProfileVisitor,ProfilePost} from "./social-panel";
 import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile-captures";
 import {readFirstPlay,nextGameDay} from "./profile-game-day";
@@ -249,9 +249,6 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       const cell=document.createElement("span");cell.setAttribute("data-level",String(activityLevel(day.count)));
       const label=day.date+": "+day.count+" games played";cell.setAttribute("title",label);cell.setAttribute("aria-label",label);grid.append(cell);
     }
-    element("profile-activity-total").textContent=total+" games played";
-    element("profile-activity-date").textContent="Past year";
-    element("profile-mode-activity").textContent=Object.entries(readModeActivity(options.storage)).map(([mode,count])=>mode+": "+count).join(" · ");
     element("profile-games-played").textContent=String(total);
   }
   function renderGameDay() {
