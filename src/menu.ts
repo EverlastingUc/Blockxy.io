@@ -167,6 +167,7 @@ export function mountMenu(options: MenuOptions) {
   element("#friends-button").addEventListener("click", () => {if(open("Friends", "Friend requests and live status are unavailable until you connect the local service.", "friends")){opener=element("#friends-button");social.open("friends");}});
   const openMail=()=>{if(open("Blockxymail","Internal player mail.","mail"))social.open("mail");};
   element("#mail-button").addEventListener("click",openMail);
+  element("#clans-button").addEventListener("click",()=>{if(open("Clans","Clan features are not available yet.","message","clans"))opener=element("#clans-button");});
   element("#profile-open-mail").addEventListener("click",openMail);
   element("#notifications-button").addEventListener("click",()=>{if(open("Notifications","Official updates and personal game notices.","notifications"))social.open("notifications");});
   element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); route("settings");options.openSettings(true); });
@@ -192,7 +193,7 @@ export function mountMenu(options: MenuOptions) {
         if(path==="settings"&&dialog.open){closeMenuImmediately(dialog);state.close();}
         if(isMenuClosing(dialog)){closeMenuImmediately(dialog);state.close();}
         if(path.startsWith("profile/")){try{openPublic(decodeURIComponent(path.slice(8)));}catch{/* invalid link */}return;}
-        const valid=["profile","friends","mail","notifications","settings","shop","pet","reward-ad","community","extensions","leaderboard",...Object.keys(activityTitles)];
+        const valid=["profile","friends","mail","notifications","settings","shop","pet","reward-ad","clans","community","extensions","leaderboard",...Object.keys(activityTitles)];
         if(valid.includes(path)){element("#"+path+"-button").click();return;}
         if(dialog.open)closeMenuImmediately(dialog);
       }finally{routing=false;}
