@@ -242,3 +242,7 @@ body.controller-navigation :is(.block-menu,.settings-dialog,#pause,#inventory) :
 .character-panel .menu-scene-canvas { position: absolute; inset: 0; width: 100%!important; height: 100%!important; display: block; image-rendering: auto; pointer-events: none; }
 .character-panel.scene-ready .character-scenery { visibility: hidden; }
 .character-panel.scene-ready::after { display: none; }
+
+/* Google Material Design icons: inline, no remote font requests. */
+#app svg.material-icon{fill:currentColor;stroke:none}
+#app svg.material-icon [fill="none"]{fill:none}

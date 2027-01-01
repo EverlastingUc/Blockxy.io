@@ -143,6 +143,10 @@ test("About me artwork can only be selected from the earned official catalog",t=
   assert.equal(call(a,"profile-backgrounds").aboutSelected,"");
   assert.equal(call(a,"profile-backgrounds").selected,"");
   assert.equal(call(b,"public-profile",{target:alice.id}).aboutArt,"");
+  call(a,"profile-about-background-select",{id:"plain"});
+  assert.equal(call(a,"profile-backgrounds").aboutSelected,"plain");
+  assert.equal(call(b,"public-profile",{target:alice.id}).aboutBackground,"plain");
+  assert.equal(call(a,"profile-backgrounds").selected,"");
 });
 test("verified extension submission, approval, rewards and enablement",t=>{
   const {store,call,a,b,alice}=fixture(t);
@@ -168,4 +172,8 @@ test("profile bio accepts 150 Unicode code points and rejects overflow",t=>{
   assert.equal(call(undefined,"public-profile",{target:alice.id}).bio,bio);
   assert.throws(()=>call(a,"connect",{name:"Alice",bio:bio+"x"}),/150 characters/);
   assert.equal(call(undefined,"public-profile",{target:alice.id}).bio,bio);
+  const markdown="**"+bio+"**";
+  call(a,"connect",{name:"Alice",bio:markdown});
+  assert.equal(call(undefined,"public-profile",{target:alice.id}).bio,markdown);
+  assert.throws(()=>call(a,"connect",{name:"Alice",bio:markdown+"x"}),/150 characters/);
 });

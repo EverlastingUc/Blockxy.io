@@ -1,5 +1,7 @@
 import { normalizeSeed } from "./world/generation";
-import { BIO_LIMIT, normalizeLanguages, normalizePresence, normalizeSocialLinks, type ProfileLanguage, type ProfilePresence, type SocialLinks } from "./profile-model";
+import { normalizeLanguages, normalizePresence, normalizeSocialLinks, type ProfileLanguage, type ProfilePresence, type SocialLinks } from "./profile-model";
+
+import {normalizeBio} from "./profile-markdown.mjs";
 
 export const PROFILE_KEY = "blockxy.profile.v1";
 export const WORLD_KEY_PREFIX = "blockxy.world.v3:";
@@ -15,7 +17,7 @@ export function validateProfile(value: unknown): LocalProfile {
     ? Array.from(Array.from(p.name).filter(c => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join("").trim()).slice(0, 32).join("")
     : "";
   const avatar = typeof p.avatar === "string" && p.avatar.length <= 100_000 && avatarPattern.test(p.avatar) ? p.avatar : "";
-  const bio = typeof p.bio === "string" ? Array.from(p.bio.trim()).slice(0, BIO_LIMIT).join("") : "";
+  const bio = typeof p.bio === "string" ? normalizeBio(p.bio) : "";
   const languages = normalizeLanguages(p.languages, p.language);
   const presence = normalizePresence(p.presence);
   const socialLinks = normalizeSocialLinks(p.socialLinks);

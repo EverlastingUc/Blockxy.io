@@ -640,3 +640,32 @@ body.theme-dark .menu-dialog[data-section=profile] .profile-character{
 @media(max-height:820px) and (min-width:761px){
   #profile-overview .profile-about #profile-bio-display{max-height:clamp(30px,7vh,60px)}
 }
+
+/* Profile identity and full-card background, independent of the permanent landscape. */
+#profile-overview .profile-header{grid-template-columns:minmax(0,1.13fr) minmax(0,.75fr) minmax(0,1.85fr)}
+#profile-overview .profile-header #profile-mail-address{font-size:calc(13px * var(--text-scale,1))}
+#profile-overview .profile-xp-badge{color:#203442;background:#537489;clip-path:polygon(50% 0,79.4% 9.5%,97.6% 34.5%,97.6% 65.5%,79.4% 90.5%,50% 100%,20.6% 90.5%,2.4% 65.5%,2.4% 34.5%,20.6% 9.5%)}
+#profile-overview .profile-xp-badge::before{background:#fff}
+.menu-dialog[data-section=profile] #profile-overview .profile-character #profile-edit{
+  position:absolute;bottom:0;right:0;display:grid;place-items:center;width:56px;height:56px;padding:13px 5px 5px 13px;
+  border-radius:100% 0 0 0;border:1px solid #31566c;background:#f5fbff;color:#203e50;z-index:2;
+}
+.menu-dialog[data-section=profile] #profile-overview .profile-character #profile-edit:hover{background:#dbeffd}
+#profile-overview .profile-character #profile-edit svg{width:22px;height:22px}
+#profile-overview .profile-about .profile-about-content{background:linear-gradient(90deg,#102b3c98,transparent);border-radius:0;flex:1;align-self:stretch}
+#profile-overview .profile-about .profile-about-heading h3,
+#profile-overview .profile-about #profile-bio-display{color:#fff;text-shadow:0 1px 3px #0a2231,0 1px 5px #0a2231}
+#profile-overview[data-about-background=plain] .profile-primary .profile-about{background:#fff}
+#profile-overview[data-about-background=plain] .profile-about .profile-about-content{background:transparent}
+#profile-overview[data-about-background=plain] .profile-about .profile-about-heading h3,
+#profile-overview[data-about-background=plain] .profile-about #profile-bio-display{color:#203442;text-shadow:none}
+#profile-overview .profile-about #profile-bio-display code{font-family:monospace}
+#profile-overview .profile-secondary #profile-game-day-summary{display:block;font-size:calc(15px * var(--text-scale,1));font-weight:800}
+@media(max-width:1050px){#profile-overview .profile-header{grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr)}}
+@media(max-width:760px){.menu-dialog[data-section=profile] #profile-overview .profile-character #profile-edit{width:42px;height:42px;padding:8px 3px 3px 8px}}
+/* Blend the readability gradient across the entire art card, not a nested box. */
+#profile-overview .profile-about .profile-about-content{background:transparent}
+#profile-overview .profile-primary .profile-about::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,#102b3c70 0%,#102b3c18 38%,transparent 68%)}
+body.theme-dark #profile-overview[data-about-background=plain] .profile-primary .profile-about,
+#profile-overview[data-about-background=plain] .profile-primary .profile-about{background:#fff}
+#profile-overview[data-about-background=plain] .profile-primary .profile-about::before{display:none}

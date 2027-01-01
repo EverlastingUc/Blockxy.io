@@ -1,3 +1,4 @@
+import {normalizeBio} from "../src/profile-markdown.mjs";
 import {profileArt} from "./profile-art.mjs";
 import {randomUUID} from "node:crypto";
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
@@ -14,7 +15,7 @@ export function communityAction({db,mutate,me,op,input,now,blocked,publicUser}){
   const playerPosts=(id,includePrivate=false)=>posts.filter(p=>p.owner===id&&(includePrivate||p.visibility==="public")&&accessible(p)).slice(-100).reverse().map(profilePost);
   if(op==="public-profile"){
     const target=user(input.target);if(!target||me&&blocked(db,me.id,target.id))fail("Player unavailable.",404);
-    return {...publicUser(target),bio:Array.from(target.bio??"").slice(0,150).join(""),art:profileArt.find(a=>a.id===target.selectedArt&&(target.artRewards??[]).includes(a.id))?.image??"",aboutArt:profileArt.find(a=>a.id===target.selectedAboutArt&&(target.artRewards??[]).includes(a.id))?.image??"",languages:target.languages??[],links:target.links??{},posts:playerPosts(target.id),folders:folders.filter(f=>f.owner===target.id&&f.visibility==="public").map(f=>({id:f.id,name:f.name,posts:f.posts.map(id=>posts.find(p=>p.id===id)).filter(p=>p?.visibility==="public"&&accessible(p)).map(serialize)}))};
+    return {...publicUser(target),bio:normalizeBio(target.bio??""),aboutBackground:target.selectedAboutArt==="plain"?"plain":"art",art:profileArt.find(a=>a.id===target.selectedArt&&(target.artRewards??[]).includes(a.id))?.image??"",aboutArt:profileArt.find(a=>a.id===target.selectedAboutArt&&(target.artRewards??[]).includes(a.id))?.image??"",languages:target.languages??[],links:target.links??{},posts:playerPosts(target.id),folders:folders.filter(f=>f.owner===target.id&&f.visibility==="public").map(f=>({id:f.id,name:f.name,posts:f.posts.map(id=>posts.find(p=>p.id===id)).filter(p=>p?.visibility==="public"&&accessible(p)).map(serialize)}))};
   }
   if(!me)fail("Connect your local profile first.",401);
   if(op==="profile-backgrounds")return {items:profileArt.filter(a=>(me.artRewards??[]).includes(a.id)),selected:me.selectedArt??"",aboutSelected:me.selectedAboutArt??""};
@@ -27,7 +28,7 @@ export function communityAction({db,mutate,me,op,input,now,blocked,publicUser}){
     const post=d.posts.find(p=>p.id===input.id);
     const folder=d.folders.find(f=>f.id===input.id&&f.owner===me.id);
     switch(op){
-      case "profile-about-background-select":if(input.id!==""&&(!profileArt.some(a=>a.id===input.id)||!(owner.artRewards??[]).includes(input.id)))fail("Artwork has not been earned.",403);owner.selectedAboutArt=input.id;break;
+      case "profile-about-background-select":if(input.id!==""&&input.id!=="plain"&&(!profileArt.some(a=>a.id===input.id)||!(owner.artRewards??[]).includes(input.id)))fail("Artwork has not been earned.",403);owner.selectedAboutArt=input.id;break;
       case "profile-background-select":if(input.id!==""&&(!profileArt.some(a=>a.id===input.id)||!(owner.artRewards??[]).includes(input.id)))fail("Artwork has not been earned.",403);owner.selectedArt=input.id;break;
       case "community-post":cap(d.posts.filter(p=>p.owner===me.id),100);cap(d.posts,5000);d.posts.push({id:randomUUID(),owner:me.id,body:text(input.body,1000),visibility:visibility(input.visibility),at:now(),likes:[],comments:[]});break;
       case "community-like":if(!accessible(post)||post.visibility!=="public")fail("Post unavailable.",404);if(post.likes.includes(me.id))post.likes=post.likes.filter(id=>id!==me.id);else post.likes.push(me.id);break;

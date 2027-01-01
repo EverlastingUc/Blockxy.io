@@ -1,3 +1,5 @@
+import {bioLength,bioValid,BIO_SOURCE_LIMIT} from "./profile-markdown.mjs";
+import {renderBio} from "./profile-bio-render";
 import {activityDays,activityLevel,readActivity,readModeActivity} from "./profile-activity";
 import type {ProfileVisitor,ProfilePost} from "./social-panel";
 import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile-captures";
@@ -90,7 +92,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   renderAvatar();
 
   function report(message: string) { status.textContent = message; }
-  function updateBioCount() { element("profile-bio-count").textContent = `${Array.from(bio.value).length} / ${BIO_LIMIT}`; }
+  function updateBioCount() { element("profile-bio-count").textContent = `${bioLength(bio.value)} / ${BIO_LIMIT}`; }
   function renderLanguages() {
     const chips = element("profile-language-chips");
     chips.replaceChildren();
@@ -110,7 +112,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   }
   function renderProfile() {
     element("profile-display-name").textContent = profile.name || "Choose a username";
-    element("profile-bio-display").textContent = profile.bio || "No bio yet.";
+    renderBio(element("profile-bio-display"),profile.bio || "No bio yet.");
     element("profile-language-display").textContent = profile.languages?.join(", ") || "None selected";
     const presenceIcon=element("profile-presence-wrap");
     const presenceName=profile.presence ? PRESENCE_NAMES[profile.presence] : "Offline";
@@ -219,7 +221,11 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     if(valid)cover.src=image!;else cover.removeAttribute("src");
     element("profile-cover-name").textContent=valid?(name||"Event cover"):"None equipped";
   }
-  function applyAboutArt(image?:string){
+  const aboutKey="blockxy.profile.about-background.v1";
+  let localAbout:string|undefined;
+  try{localAbout=options.storage?.getItem(aboutKey)??undefined;}catch{/* Storage unavailable. */}
+  function applyAboutArt(image?:string, selection=""){
+    element("profile-overview").setAttribute("data-about-background",selection==="plain"?"plain":"art");
     const art=element<HTMLImageElement>("profile-about-art");
     const valid=!!image&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(image);
     art.hidden=!valid;
@@ -397,29 +403,41 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
     if(id==="backgrounds"||id==="about-background"){
       const isAbout=id==="about-background";
-      root.append(node("p",isAbout?"Choose an official earned background for your About me card. The main profile landscape and Cover stay unchanged.":"Covers are earned by completing official event missions. The original profile landscape is permanent."));
-      const result=node("div","Loading collection…");root.append(result);
+      root.append(node("p",isAbout?"Choose the original landscape, plain white, or an earned event background. The main profile landscape stays unchanged.":"Covers are earned by completing official event missions. The original profile landscape is permanent."));
+      const result=node("div");root.append(result);
+      let busy=false;
+      const choose=async(selection:string,image?:string,name?:string)=>{
+        if(busy)return;
+        busy=true;
+        const builtin=isAbout&&(selection===""||selection==="plain");
+        try{
+          if(builtin){
+            localAbout=selection;
+            try{options.storage?.setItem(aboutKey,selection);}catch{/* Session choice still works. */}
+            applyAboutArt(undefined,selection);
+          }
+          const select=isAbout?options.selectAboutArt:options.selectArt;
+          if(!select)throw Error("Artwork selection unavailable.");
+          await select(selection);
+          if(isAbout){localAbout=undefined;try{options.storage?.setItem(aboutKey,"remote");}catch{/* Ignore storage failure. */}}
+          if(!valid())return;
+          if(isAbout)applyAboutArt(image,selection);else applyArt(image,name);
+          result.append(node("p",isAbout?"About me background updated.":"Cover updated."));
+        }catch(e){if(valid())result.append(node("p",builtin?"Background applied on this device.":e instanceof Error?e.message:"Could not select artwork."));}
+        finally{busy=false;}
+      };
+      if(isAbout){
+        result.append(addButton("Legendary landscape",()=>void choose("")));
+        result.append(addButton("No background (plain white)",()=>void choose("plain")));
+      }
       try{
         if(!options.getArt)throw Error("Artwork collection unavailable.");
         const art=await options.getArt();if(!valid())return;
-        result.replaceChildren();if(!art.items.length)result.append(node("p",isAbout?"No event backgrounds unlocked.":"No event covers unlocked."));
-        let busy=false;
-        const choose=async(id:string,image?:string,name?:string)=>{
-          if(busy)return;
-          busy=true;
-          try{
-            const select=isAbout?options.selectAboutArt:options.selectArt;
-            if(!select)throw Error("Artwork selection unavailable.");
-            await select(id);
-            if(!valid())return;
-            if(isAbout)applyAboutArt(image);else applyArt(image,name);
-            result.append(node("p",isAbout?"About me background updated.":"Cover updated."));
-          }catch(e){if(valid())result.append(node("p",e instanceof Error?e.message:"Could not select artwork."));}
-          finally{busy=false;}
-        };
-        result.append(addButton(isAbout?"Use default background":"Unequip cover",()=>void choose("")));
+        if(!isAbout)result.append(addButton("Unequip cover",()=>void choose("")));
         for(const item of art.items)result.append(addButton(item.name,()=>void choose(item.id,item.image,item.name)));
-      }catch(e){if(valid())result.textContent=e instanceof Error?e.message:"Collection unavailable.";}
+        if(!art.items.length&&!isAbout)result.append(node("p","No event covers unlocked."));
+      }catch(e){if(valid()&&!isAbout)result.textContent=e instanceof Error?e.message:"Collection unavailable.";}
+
     }
     else if(id==="languages-full")root.append(node("p",profile.languages?.join(", ")||"None selected"));
     else if(id==="visitors"){
@@ -481,7 +499,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     edit.focus?.();
   });
   name.addEventListener("input", () => { name.removeAttribute("aria-invalid"); report(""); });
-  bio.addEventListener("input", ()=>{if(Array.from(bio.value).length>BIO_LIMIT)bio.value=Array.from(bio.value).slice(0,BIO_LIMIT).join("");updateBioCount();});
+  bio.addEventListener("input", ()=>{if(bio.value.length>BIO_SOURCE_LIMIT)bio.value=bio.value.slice(0,BIO_SOURCE_LIMIT);if(!/[\\*_~`]/.test(bio.value)&&bioLength(bio.value)>BIO_LIMIT)bio.value=Array.from(bio.value).slice(0,BIO_LIMIT).join("");updateBioCount();});
   const emojiPicker=element("profile-emoji-picker"),emojiToggle=element("profile-emoji-toggle");
   emojiToggle.addEventListener("click",()=>{
     if(!editing)return;
@@ -512,7 +530,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       name.focus?.();
       return;
     }
-    if (Array.from(bio.value).length > BIO_LIMIT) {
+    if (!bioValid(bio.value)) {
       report(`About me must be at most ${BIO_LIMIT} characters.`);
       bio.focus?.();
       return;
@@ -574,7 +592,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       void refreshProfilePosts();
       galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
       void refreshGallery();
-      if(options.getArt)void options.getArt().then(art=>{if(options.isActive()){const selected=art.items.find(item=>item.id===art.selected);applyArt(selected?.image,selected?.name);applyAboutArt(art.items.find(item=>item.id===art.aboutSelected)?.image);}}).catch(()=>undefined);
+      applyAboutArt(undefined,localAbout==="plain"?"plain":"");
+      if(options.getArt)void options.getArt().then(art=>{if(options.isActive()){const selected=art.items.find(item=>item.id===art.selected);applyArt(selected?.image,selected?.name);if(localAbout!=="plain"&&localAbout!=="")applyAboutArt(art.items.find(item=>item.id===art.aboutSelected)?.image,art.aboutSelected);}}).catch(()=>undefined);
       report("");
     },
     close() {
