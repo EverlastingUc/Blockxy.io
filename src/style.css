@@ -7,8 +7,7 @@ body{user-select:none}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 #topbar{position:absolute;z-index:2;top:0;left:0;width:100%;height:76px;padding:0 34px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#101820b8,transparent);pointer-events:none}
 .brand{font-weight:700;letter-spacing:.13em;font-size:17px;color:white;text-decoration:none}.brand span{color:#b7e36b}
-.top-hint,.eyebrow,.controls-note,.help,.inventory-footer{font-family:'DM Mono',monospace;letter-spacing:.12em;font-size:10px}
-.top-hint{color:#e5eee9c9}.top-hint i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#b7e36b;margin:0 9px 1px}
+.eyebrow,.controls-note,.help,.inventory-footer{font-family:'DM Mono',monospace;letter-spacing:.12em;font-size:10px}
 .overlay{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#10182065,#101820c9);padding:24px}
 .eyebrow{color:#c3e88b;margin-bottom:15px}
 h1{font-size:clamp(58px,9vw,108px);line-height:.88;letter-spacing:-.085em;margin:0;font-weight:700}
@@ -51,7 +50,7 @@ h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.06em;margin:0}
 .inventory-swatch{width:28px;height:28px;flex:none;background:var(--block-color);border:2px solid #ffffff50;box-shadow:inset -5px -5px #0003}
 .inventory-footer{margin-top:18px;padding-top:14px;border-top:1px solid #ffffff20;color:#8fa2a1;font-size:8px;text-align:center}
 .inventory-footer span{color:#c5ed83;margin:0 8px}
-@media(max-width:700px){#topbar{padding:0 16px}.top-hint{font-size:8px}.slot{width:39px;height:43px}.slot-texture{width:22px;height:22px}.help{font-size:7px;max-width:96vw;white-space:normal;text-align:center;line-height:1.8}#inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-panel{padding:18px}.inventory-header h2{font-size:23px}}
+@media(max-width:700px){#topbar{padding:0 16px}.slot{width:39px;height:43px}.slot-texture{width:22px;height:22px}.help{font-size:7px;max-width:96vw;white-space:normal;text-align:center;line-height:1.8}#inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-panel{padding:18px}.inventory-header h2{font-size:23px}}
 
 #inventory-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.inventory-filter{padding:8px 11px;background:#ffffff0d;border:1px solid #ffffff20;color:#aebfba;font:10px 'DM Mono',monospace;letter-spacing:.04em}.inventory-filter:hover,.inventory-filter.selected{background:#c5ed8320;border-color:#c5ed83;color:#d8ff9a}.inventory-swatch{background-size:cover;background-position:center;background-color:var(--block-color)}.slot-texture{background-size:cover;background-position:center}
 
@@ -66,7 +65,7 @@ h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.06em;margin:0}
 .seed-row #random-seed{padding:8px 12px;margin:0;min-width:0;font-size:12px;box-shadow:none}
 .touch-pad{pointer-events:auto;position:absolute;bottom:82px;left:8px;right:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;touch-action:none}
 .touch-pad button{background:#132333cd;color:white;min-width:42px;min-height:42px;border:1px solid #ffffff65;border-radius:8px;touch-action:none}
-@media(pointer:coarse){.help,.controls-note,.top-hint{display:none}.overlay{overflow:auto;justify-content:safe center}.overlay h1{font-size:46px}.overlay p{margin:10px 0}.seed-controls{margin:6px auto}#topbar{height:32px}}
+@media(pointer:coarse){.help,.controls-note{display:none}.overlay{overflow:auto;justify-content:safe center}.overlay h1{font-size:46px}.overlay p{margin:10px 0}.seed-controls{margin:6px auto}#topbar{height:32px}}
 .game-camera-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:12px; }
 .game-camera-controls button { background:#daeefe; color:#163e60; border:1px solid #a7cbe1; padding:10px 14px; min-height:44px; border-radius:7px; }
 .game-camera-controls button:disabled { opacity:.6; cursor:default; }
