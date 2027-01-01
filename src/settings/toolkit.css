@@ -83,3 +83,61 @@ body[data-custom-aim] #crosshair::before,body[data-custom-aim] #crosshair::after
 .paint-toolbar input[type=file]{max-width:155px}
 .paint-toolbar button{padding:6px 8px;font-size:12px}
 .paint-toolbar p{margin:0;width:100%;min-height:1em}
+
+
+/* Each tool is a distinct, accessible settings card; no ambiguous dividers. */
+.settings-dialog{
+  --tool-section-edge:#52778d;--tool-section-bg:#f0f8fd;
+  --tool-section-heading:#dbeef8;--tool-section-rule:#abc8d8;
+}
+body.theme-dark .settings-dialog{
+  --tool-section-edge:#7094ad;--tool-section-bg:#1c3043;
+  --tool-section-heading:#29465c;--tool-section-rule:#48647a;
+}
+.settings-dialog :is(.toolkit-config,.toolkit-settings-section){
+  box-sizing:border-box;min-width:0;margin:0 0 16px;
+  border:1.5px solid var(--tool-section-edge);border-radius:12px;
+  background:var(--tool-section-bg);padding:12px;
+}
+.settings-dialog .toolkit-settings-heading{
+  margin:-12px -12px 0;padding:12px 14px;
+  border:0;border-bottom:1px solid var(--tool-section-edge);
+  border-radius:10px 10px 0 0;background:var(--tool-section-heading);
+  font-size:16px;line-height:1.3;
+}
+.settings-dialog .toolkit-settings-section .settings-row{border-color:var(--tool-section-rule)}
+.settings-dialog .toolkit-settings-section .settings-row:last-child{border-bottom:0}
+.settings-dialog .keyboard-config{
+  display:flex;min-width:0;box-sizing:border-box;border:1px solid var(--tool-section-edge);
+  margin-top:12px;background:var(--tool-section-heading);padding:10px;
+}
+.settings-dialog .keyboard-config h3{font-size:15px;margin:2px 0 5px}
+.settings-dialog .toolkit-key-manager{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,82px),1fr));
+  min-width:0;gap:5px;box-sizing:border-box;
+}
+.settings-dialog .toolkit-key-manager button{
+  display:grid;place-items:center;box-sizing:border-box;
+  width:100%;min-width:0;min-height:35px;padding:5px 4px;
+  font:650 12px/1.2 system-ui,sans-serif;letter-spacing:0;
+  white-space:normal;overflow-wrap:anywhere;text-align:center;
+}
+body .settings-dialog .toolkit-key-manager button[aria-pressed=true],
+body.theme-dark .settings-dialog .toolkit-key-manager button[aria-pressed=true]{
+  background:#236c8e;border-color:#195a78;color:#fff;
+}
+.settings-dialog .keyboard-layout-preview .visual-key{
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  padding:3px 5px;font:650 11px/1 system-ui,sans-serif;letter-spacing:0;
+}
+@media(max-width:480px){
+  .settings-dialog :is(.toolkit-config,.toolkit-settings-section){padding:9px}
+  .settings-dialog .toolkit-settings-heading{margin:-9px -9px 0}
+  .settings-dialog .keyboard-config{padding:7px}
+}
+
+/* Selection feedback remains visible in both themes, including dark mode. */
+body.theme-dark .settings-dialog .toolkit-settings-section .keyboard-config button[aria-pressed=true]{background:#236c8e!important;border-color:#79c9e8!important;color:#fff!important}
+.settings-dialog .toolkit-key-manager button:focus-visible{outline-offset:1px}
+
+body.theme-dark .settings-dialog .keyboard-layout-preview .visual-key{background:var(--key-bg)!important;color:var(--key-color)!important;border-color:var(--key-border)!important}

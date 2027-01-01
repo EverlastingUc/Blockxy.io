@@ -556,3 +556,10 @@ eight shapes, palette-based emoji particles, and five click effects with
 separate color/gradient controls. Reduced motion disables the trail;
 low-memory mode caps active particles and glow. All tool images, drawings
 and notes are device-local and are never public profile uploads.
+
+The desktop profile uses shared row tracks so About me matches the combined
+height of the navigation and collection cards, and Social links starts on
+the same heading baseline as Game activity. Toolkit controls are separated
+into bordered Paint, Notepad and Keyboard sections; the responsive key
+manager keeps key names readable and preserves the selected-key indication.
+Hover feedback avoids moving positioned or draggable controls.

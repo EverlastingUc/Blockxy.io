@@ -83,8 +83,12 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
     if(!term&&visibleCategories[active].name==="Toolkit"){
       renderToolkitConfig(content,draft.toolkitOrder,toolkitOrder=>{draft={...draft,toolkitOrder};track();status.textContent="Wheel updated. Apply to save.";});
       for(const [title,prefix] of [["Paint","paint"],["Notepad","note"],["Keyboard","keyboard"]]){
-        const h=document.createElement("h3");h.className="toolkit-settings-heading";h.textContent=title;content.append(h,...fields.filter(f=>f.key.startsWith(prefix)).map(row));
-        if(prefix==="keyboard")renderKeyboardConfig(content,()=>draft,keyboardLayout=>{draft={...draft,keyboardLayout};track();});
+        const section=document.createElement("section");section.className="toolkit-settings-section";
+        const h=document.createElement("h3");h.className="toolkit-settings-heading";h.id="toolkit-section-"+prefix;h.textContent=title;
+        section.setAttribute("aria-labelledby",h.id);
+        section.append(h,...fields.filter(f=>f.key.startsWith(prefix)).map(row));
+        if(prefix==="keyboard")renderKeyboardConfig(section,()=>draft,keyboardLayout=>{draft={...draft,keyboardLayout};track();});
+        content.append(section);
       }
     }else content.append(...fields.map(row));
     if(!term&&visibleCategories[active].name==="Mouse Trail")renderTrailConfig(content,()=>draft,trailOptions=>{draft={...draft,trailOptions};track();});

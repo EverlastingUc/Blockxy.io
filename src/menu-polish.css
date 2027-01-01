@@ -57,7 +57,37 @@ body.settings-reduced .event-slide img,body.menu-static .event-slide img{animati
 .sensitivity-test:active{cursor:grabbing}
 .calendar-grid button{min-width:0!important;padding:8px 2px!important}
 .calendar-grid button[aria-pressed=true]{outline:2px solid #278bb9;outline-offset:-2px}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){body:not(.settings-reduced) :is(.icon-button,.game-tile.available,.menu-dialog button,.settings-dialog button):not(:disabled){transition:transform .16s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease}body:not(.settings-reduced) :is(.icon-button,.game-tile.available,.menu-dialog button,.settings-dialog button):not(:disabled):hover{transform:translateY(-2px);box-shadow:0 4px 10px #16465d26}body:not(.settings-reduced) :is(.icon-button,.menu-dialog button,.settings-dialog button):not(:disabled):active{transform:translateY(1px)}}
+/* Stable hover targets, with a short eased border/highlight and press response.
+   Drag handles and positioned controls retain their original transforms. */
+@media(hover:hover){
+  body :is(.block-menu,.menu-dialog,.settings-dialog,.toolkit-dialog) button:not(:disabled):not(.toolkit-slot,.visual-key,.hud-edit-control,.cps-area):hover{
+    border-color:var(--profile-accent,#3989ae);
+    box-shadow:inset 0 0 0 1px #6cbadc54,0 3px 9px #123c5420;
+    cursor:pointer;
+  }
+  body.theme-dark :is(.block-menu,.menu-dialog,.settings-dialog,.toolkit-dialog) button:not(:disabled):not(.toolkit-slot,.visual-key,.hud-edit-control,.cps-area):hover{
+    border-color:#78c9e9;box-shadow:inset 0 0 0 1px #78c9e933,0 3px 9px #0003;
+  }
+  body :is(.menu-dialog,.settings-dialog,.toolkit-dialog) button.profile-text-link:hover{box-shadow:none}
+  body:not(.settings-reduced):not(.menu-static) :is(.block-menu,.menu-dialog,.settings-dialog,.toolkit-dialog) button:not(:disabled):not(.toolkit-slot,.visual-key,.hud-edit-control,.cps-area):active{
+    box-shadow:inset 0 2px 4px #102b3b30;
+  }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  body:not(.settings-reduced):not(.menu-static) :is(.block-menu,.menu-dialog,.settings-dialog,.toolkit-dialog) button:not(:disabled):not(.toolkit-slot,.visual-key,.hud-edit-control,.cps-area){
+    transition:background-color 180ms ease,border-color 180ms ease,box-shadow 180ms ease,color 180ms ease,transform 180ms cubic-bezier(.2,.75,.25,1);
+  }
+  body:not(.settings-reduced):not(.menu-static) .block-menu :is(.icon-button,.avatar-button,.game-tile.available):not(:disabled):hover{
+    transform:translateY(-2px);
+  }
+  body:not(.settings-reduced):not(.menu-static) .block-menu :is(.icon-button,.avatar-button,.game-tile.available):not(:disabled):active{
+    transform:translateY(0);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .settings-dialog button,.menu-dialog button,.toolkit-dialog button{transition:none!important}
+}
+body.settings-reduced .toolkit-dialog button,body.menu-static .toolkit-dialog button{transition:none!important}
 
 .community-layout{display:grid;gap:12px;max-width:960px;margin:auto}.community-card{padding:16px;border:1px solid #8fb7d2;border-radius:10px;background:#f0f8ff99;display:grid;gap:8px}.community-card p{white-space:pre-wrap;overflow-wrap:anywhere}.community-layout input,.community-layout textarea,.community-layout select{width:100%;box-sizing:border-box}.community-card nav{display:flex;flex-wrap:wrap;gap:8px}.theme-dark .community-card{background:#253d50}
 body[data-extension-accent=mint] .profile-frame{border-color:#219d78}body[data-extension-accent=sky] .profile-frame{border-color:#3298d6}body[data-extension-accent=violet] .profile-frame{border-color:#955dd0}
