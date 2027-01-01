@@ -669,3 +669,60 @@ body.theme-dark .menu-dialog[data-section=profile] .profile-character{
 body.theme-dark #profile-overview[data-about-background=plain] .profile-primary .profile-about,
 #profile-overview[data-about-background=plain] .profile-primary .profile-about{background:#fff}
 #profile-overview[data-about-background=plain] .profile-primary .profile-about::before{display:none}
+
+/* Identity strip and the information columns share the exact same right-hand
+   track, so the mail card lines up with Honor Score, Title and Social Links. */
+#profile-overview{--profile-right-width:44%}
+@media(min-width:1051px){
+  .menu-dialog[data-section=profile] #profile-options:has(#profile-overview:not([hidden])){
+    width:min(1500px,calc(100% - 44px - var(--profile-gap)));
+    margin-left:max(0px,calc((100% - 1500px)/2));margin-right:auto;
+  }
+  #profile-overview .profile-header{
+    grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,var(--profile-right-width));
+    padding-right:0;
+  }
+  #profile-overview .profile-columns{grid-template-columns:minmax(0,1fr) minmax(0,var(--profile-right-width))}
+  #profile-overview #profile-display-name{font-size:calc(clamp(19px,1.8vw,30px)*var(--text-scale,1))}
+}
+@media(min-width:761px) and (max-width:1050px){
+  .menu-dialog[data-section=profile] #profile-options:has(#profile-overview:not([hidden])){
+    width:calc(100% - 44px - var(--profile-gap));margin-left:0;margin-right:auto;
+  }
+  #profile-overview .profile-header{grid-template-columns:minmax(0,1fr) minmax(0,var(--profile-right-width));padding-right:0}
+  #profile-overview .profile-columns{grid-template-columns:minmax(0,1fr) minmax(0,var(--profile-right-width))}
+}
+#profile-overview .profile-character .profile-presence[data-presence=online]>.profile-presence-icon{
+  background:#087d3c;border:1px solid #055c2b;
+}
+@keyframes profile-online-blink{
+  0%,45%,100%{opacity:1;box-shadow:0 0 6px #087d3c80}
+  55%,80%{opacity:.24;box-shadow:none}
+}
+
+/* The bio is the sole scroll surface, sized to the whole available artwork.
+   Absolute inset prevents long biographies from growing the outer dashboard. */
+#profile-overview .profile-about .profile-about-content{
+  position:absolute;inset:var(--profile-pad);width:auto;min-height:0;
+  display:flex;flex-direction:column;padding:8px 10px;gap:5px;
+}
+#profile-overview .profile-about .profile-about-heading{flex:none}
+#profile-overview .profile-about #profile-bio-display{
+  flex:1 1 0;min-height:0;max-height:none;
+  overflow-y:auto;overflow-x:hidden;padding:2px 5px 3px 0;
+  scrollbar-width:auto;scrollbar-color:#176d8e #b5e8f055;
+  --bio-scroll-track:#b5e8f055;--bio-scroll-thumb:#176d8e;--bio-scroll-hover:#104d69;
+}
+#profile-overview[data-about-background=plain] .profile-about #profile-bio-display{
+  scrollbar-color:#63859a #e7f1f5;
+  --bio-scroll-track:#e7f1f5;--bio-scroll-thumb:#63859a;--bio-scroll-hover:#416579;
+}
+@supports selector(::-webkit-scrollbar){
+  #profile-overview .profile-about #profile-bio-display{scrollbar-color:auto}
+  #profile-overview[data-about-background=plain] .profile-about #profile-bio-display{scrollbar-color:auto}
+  #profile-overview .profile-about #profile-bio-display::-webkit-scrollbar{width:13px}
+  #profile-overview .profile-about #profile-bio-display::-webkit-scrollbar-track{background:var(--bio-scroll-track);border-radius:8px}
+  #profile-overview .profile-about #profile-bio-display::-webkit-scrollbar-thumb{background:var(--bio-scroll-thumb);border:2px solid transparent;background-clip:padding-box;border-radius:8px}
+  #profile-overview .profile-about #profile-bio-display::-webkit-scrollbar-thumb:hover{background-color:var(--bio-scroll-hover)}
+  #profile-overview .profile-about #profile-bio-display::-webkit-scrollbar-button{display:none}
+}
