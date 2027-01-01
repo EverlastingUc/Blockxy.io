@@ -850,3 +850,10 @@ body.theme-dark :is(#profile-overview,[data-profile-id="profile-overview"])[data
 .public-profile-layout .public-profile-detail[hidden],.public-profile-overview[hidden]{display:none!important}
 .public-profile-layout .public-profile-detail p{overflow-wrap:anywhere}
 .public-profile-layout .public-profile-detail button{margin-bottom:12px}
+
+/* Visitors is owner-only. Give the two public cards equal space on their row. */
+.menu-dialog[data-section=public-profile] .public-profile-overview .profile-extra-nav
+  :is([data-profile-id="profile-gallery-card"],[data-profile-id="profile-wishlist"]){
+  grid-column:span 3!important;
+  min-width:0;
+}
