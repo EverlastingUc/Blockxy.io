@@ -68,9 +68,10 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
     track();capture=undefined;content.oninput=null;nav.replaceChildren();content.replaceChildren();
     visibleCategories.forEach((c,i)=>{
       const b=document.createElement("button");b.textContent=c.name==="PC Controls"?"Keybinds":c.name;b.type="button";b.setAttribute("aria-pressed",String(i===active&&!search.value));
-      b.onclick=()=>{active=i;search.value="";render();};nav.append(b);
+      b.onclick=()=>{active=i;search.value="";render();content.scrollTop=0;};nav.append(b);
     });
     const term=search.value.trim().toLowerCase();
+    content.dataset.category=term?"":visibleCategories[active].name;
     const fields=term?visibleCategories.flatMap(c=>c.fields).filter(f=>(f.label+" "+f.description).toLowerCase().includes(term)):visibleCategories[active].fields;
     if(!term&&active===0){
       const div=document.createElement("div");div.className="settings-row";
