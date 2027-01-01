@@ -1,3 +1,4 @@
+import {renderProfileLevel} from "./profile-level";
 import {bioLength,bioValid,BIO_SOURCE_LIMIT} from "./profile-markdown.mjs";
 import {renderBio} from "./profile-bio-render";
 import {activityDays,activityLevel,readActivity,readModeActivity} from "./profile-activity";
@@ -38,6 +39,8 @@ const details: ReadonlyArray<readonly [DetailId, string, string]> = [
 const detailPanels = ["stats", "collection", "gallery", "mail", "game-day", "social", "extra"] as const;
 
 export function mountProfilePanel(options: ProfilePanelOptions) {
+  const levelBadge = document.querySelector<HTMLElement>(".profile-xp-badge");
+  if (levelBadge) renderProfileLevel(levelBadge, 1, 0);
   const element = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>("#" + id)!;
   const name = element<HTMLInputElement>("profile-name"), bio = element<HTMLTextAreaElement>("profile-bio");
   const language = element<HTMLSelectElement>("profile-language"), presence = element<HTMLSelectElement>("profile-presence");

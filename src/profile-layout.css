@@ -837,3 +837,16 @@ body.theme-dark #profile-overview[data-about-background=plain] .profile-primary 
 }
 #profile-overview .profile-social-list{margin-top:8px}
 #profile-overview #profile-social-empty{margin:12px 0 0}
+
+
+/* Circular level indicator. The outer ring fills clockwise with level progress. */
+#profile-overview .profile-xp-badge{
+  border-radius:50%;clip-path:none;background:conic-gradient(#27a5d2 var(--level-progress,0%),#66899e var(--level-progress,0%));
+}
+#profile-overview .profile-xp-badge::before{
+  border-radius:50%;clip-path:none;inset:3px;background:#fff;
+}
+#profile-overview .profile-xp-badge span{font-size:8px;letter-spacing:0}
+#profile-overview .profile-xp-badge strong{font-size:17px;font-weight:800}
+#profile-overview .profile-header .profile-mail-card{width:50%;min-width:min(100%,145px);box-sizing:border-box;justify-self:start}
+@media(max-width:760px){#profile-overview .profile-header .profile-mail-card{width:100%}}
