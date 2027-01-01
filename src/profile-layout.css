@@ -503,3 +503,67 @@ body.theme-dark .menu-dialog[data-section=profile] .profile-character{
   #profile-overview .profile-secondary .profile-snapshot-row button{aspect-ratio:1;max-height:180px}
   #profile-overview .profile-secondary .profile-social-list{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+/* Compact profile refinements: group play details, reserve space for real XP,
+   and move the preferred-presence signal away from the username. */
+#profile-overview .profile-header{
+  grid-template-columns:minmax(0,1.4fr) minmax(0,.78fr) minmax(0,1.15fr);
+}
+#profile-overview .profile-header .profile-identity{flex-wrap:nowrap;gap:6px}
+#profile-overview .profile-header .profile-name-row{flex:1 1 0}
+#profile-overview .profile-xp-badge{
+  flex:0 0 44px;width:44px;aspect-ratio:1;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:1px;color:#e7f4ff;background:#90c8e6;
+  clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%);
+  isolation:isolate;line-height:1;
+}
+#profile-overview .profile-xp-badge::before{
+  content:"";position:absolute;inset:2px;
+  background:#193b50;clip-path:inherit;z-index:-1;
+}
+#profile-overview .profile-xp-badge span{font-size:10px;font-weight:800;letter-spacing:.05em}
+#profile-overview .profile-xp-badge strong{font-size:14px;font-weight:700}
+#profile-overview .profile-character .profile-presence{
+  position:absolute;top:12px;right:12px;width:30px;height:30px;
+  background:#132f43c9;border:1px solid #b5d8e9a6;border-radius:50%;
+  z-index:2;box-shadow:0 2px 6px #102d4450;
+}
+#profile-overview .profile-character .profile-presence>.profile-presence-icon{width:12px;height:12px}
+@keyframes profile-online-blink{
+  0%,45%,100%{opacity:1;box-shadow:0 0 7px #27ca77b0}
+  55%,80%{opacity:.12;box-shadow:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  #profile-overview .profile-character .profile-presence[data-presence=online] .profile-presence-icon{
+    animation:profile-online-blink 2.4s ease-in-out infinite;
+  }
+}
+#profile-overview .profile-secondary .profile-extra-nav{
+  grid-template-columns:repeat(6,minmax(0,1fr));
+}
+#profile-overview .profile-secondary .profile-extra-nav>button{grid-column:span 2}
+#profile-overview .profile-secondary :is(#profile-history,#profile-honor){grid-column:span 3}
+#profile-overview .profile-secondary #profile-game-day{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;
+}
+#profile-overview #profile-game-day-summary{font-size:11px;font-weight:400}
+#profile-overview .profile-secondary #profile-title-card{justify-content:center;text-align:center}
+#profile-overview .profile-feature-icon{width:17px;height:17px;flex:none}
+#profile-overview .profile-extra-nav button{display:flex;align-items:center;justify-content:center;gap:6px}
+#profile-overview .profile-stats{min-height:clamp(128px,16vh,166px);display:flex;flex-direction:column;justify-content:center}
+#profile-overview .profile-stats h3{display:flex;align-items:center;gap:7px}
+#profile-overview .profile-stats #profile-stats{margin-top:auto;min-height:44px}
+@media(max-height:820px) and (min-width:761px){
+  #profile-overview .profile-stats{min-height:115px}
+  #profile-overview .profile-stats #profile-stats{min-height:36px}
+}
+@media(max-width:1050px){
+  #profile-overview .profile-header{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+  #profile-overview .profile-header .profile-identity{grid-column:1/-1}
+}
+@media(max-width:760px){
+  #profile-overview .profile-character .profile-presence{top:7px;right:7px}
+  #profile-overview .profile-xp-badge{width:38px;flex-basis:38px}
+  #profile-overview .profile-stats{min-height:128px}
+}

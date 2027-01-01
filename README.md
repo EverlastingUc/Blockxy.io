@@ -84,7 +84,7 @@ returning. The local room session ends when returning to the menu.
 
 ### Profile interface — Easy
 
-The profile overview aligns history and honor, collections, equally sized Status and Cover tiles, and social links in one column; UID and copy-only Blockxymail sit alongside the username and icon-only preferred presence. The approved profile layout uses original voxel landscape artwork, a large
+The profile overview groups Game Day, match history and honor score, collections, equally sized Status and Cover tiles, and social links in one column; UID and copy-only Blockxymail sit alongside the username and reserved octagonal XP badge. The character panel shows icon-only preferred presence, with a slow online blink where reduced motion is not requested. XP is unavailable until a progression system is connected. See [asset sources](docs/ASSET_SOURCES.md) for icon provenance and license information. The approved profile layout uses original voxel landscape artwork, a large
 outer frame, an empty reserved character area, an identity header, and a
 larger About Me card with decorative trees. Achievements, trophies, medals,
 stats, status, Game Day, Blockxymail, and five social platforms open basic
