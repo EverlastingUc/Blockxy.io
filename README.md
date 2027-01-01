@@ -84,7 +84,7 @@ returning. The local room session ends when returning to the menu.
 
 ### Profile interface — Easy
 
-The approved profile layout uses original voxel landscape artwork, a large
+The profile overview aligns history and honor, collections, equally sized Status and Cover tiles, and social links in one column; UID and copy-only Blockxymail sit alongside the username and icon-only preferred presence. The approved profile layout uses original voxel landscape artwork, a large
 outer frame, an empty reserved character area, an identity header, and a
 larger About Me card with decorative trees. Achievements, trophies, medals,
 stats, status, Game Day, Blockxymail, and five social platforms open basic

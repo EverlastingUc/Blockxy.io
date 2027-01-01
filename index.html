@@ -83,28 +83,22 @@
                   
                 </section>
                 <div class="profile-details">
-                  <div class="profile-card profile-identity">
+                  <div class="profile-header">
+                    <div class="profile-card profile-identity">
                     <div class="profile-name-row">
-                      <div id="profile-display-name">Choose a username</div>
+                      <div id="profile-display-name">Choose a username</div><span id="profile-presence-wrap" class="profile-presence" role="img" aria-label="Offline" data-presence="offline"><span class="profile-presence-icon" aria-hidden="true"></span><span id="profile-presence-display" class="profile-visually-hidden" aria-hidden="true">Offline</span></span>
                       <span id="profile-badges" aria-label="Player badges" hidden></span>
                     </div>
-                    <span id="profile-presence-wrap" class="profile-presence" hidden><span aria-hidden="true"></span><span id="profile-presence-display"></span></span>
+                    
                     <button id="profile-edit" type="button">Edit</button>
                     <button id="profile-share" type="button" title="Share profile and QR code" aria-label="Share profile and QR code"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m-6 8 6 4"/></svg></button>
                   </div>
-
-                  <div class="profile-card profile-uid">
+                    <div class="profile-card profile-uid">
                     <span>UID <strong id="profile-uid">Not assigned yet</strong></span>
                     <button id="profile-copy-uid" type="button" disabled>Copy</button>
                   </div>
-                  <div class="profile-identity-extras"><button id="profile-title-card" type="button"><strong>Title</strong><span>Not equipped</span></button><button id="profile-emblem" type="button"><strong>Emblem</strong><span>Not equipped</span></button><button id="profile-visitors" type="button"><strong>Visitors</strong><span>View list</span></button></div>
-                  <nav class="profile-collection" aria-label="Player collections">
-                    <button id="profile-achievements" type="button">Achievements <span aria-hidden="true">›</span></button>
-                    <button id="profile-trophies" type="button">Trophies <span aria-hidden="true">›</span></button>
-                    <button id="profile-medals" type="button">Medals <span aria-hidden="true">›</span></button>
-                  </nav>
-                  <nav class="profile-extra-nav" aria-label="More profile details"><button id="profile-history" type="button">Match history</button><button id="profile-gallery-card" type="button">Gallery</button><button id="profile-honor" type="button">Honor score</button><button id="profile-wishlist" type="button">Wishlist</button></nav>
-
+                    <section id="profile-mail" class="profile-card profile-mail-card"><strong>Blockxymail</strong><div><span id="profile-mail-address">No mailbox assigned</span><button id="profile-copy-mail" type="button" title="Copy Blockxymail" aria-label="Copy Blockxymail" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div></section>
+                  </div>
                   <div class="profile-columns">
                     <div class="profile-column profile-primary">
                       <section class="profile-card profile-about">
@@ -112,26 +106,35 @@
                         <p id="profile-bio-display">No bio yet.</p>
 
                       </section>
-                      <section class="profile-card profile-stats">
-                        <h3>Stats</h3>
-                        <p>No gameplay stats yet.</p>
-                        <button id="profile-stats" type="button">View detailed stats <span aria-hidden="true">›</span></button>
-                      </section>
-                      <button class="profile-card profile-game-day" id="profile-game-day" type="button"><strong>Game Day</strong><span id="profile-game-day-summary">Not recorded yet</span><span aria-hidden="true">›</span></button>
-                    </div>
-                    <div class="profile-column profile-secondary">
                       <section class="profile-card profile-languages-card">
                         <h3><button id="profile-languages-full" class="profile-text-link" type="button" aria-label="View all languages">Languages <span aria-hidden="true">›</span></button></h3>
                         <p id="profile-language-display">None selected</p>
 
                       </section>
-                      <div class="profile-snapshot-row"><button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button><button id="profile-backgrounds" class="profile-card profile-cover-card" type="button"><strong>Cover</strong><span id="profile-cover-name">None equipped</span><img id="profile-cover-image" alt="Equipped event cover" hidden /></button></div>
-                      <section id="profile-mail" class="profile-card profile-mail-card"><strong>Blockxymail</strong><div><span id="profile-mail-address">No mailbox assigned</span><button id="profile-copy-mail" type="button" title="Copy Blockxymail" aria-label="Copy Blockxymail" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div></section>
-
+                      <section class="profile-card profile-stats">
+                        <h3>Stats</h3>
+                        <p>No gameplay stats yet.</p>
+                        <button id="profile-stats" type="button">View detailed stats <span aria-hidden="true">›</span></button>
+                      </section>
+                      <button class="profile-card profile-link-card" id="profile-game-day" type="button"><strong>Game Day</strong><span id="profile-game-day-summary">Not recorded yet</span></button>
+                      <section class="profile-card profile-activity-card"><div class="profile-activity-heading"><h3>Game activity</h3><span id="profile-activity-total">0 games played</span></div><div id="profile-activity-grid" class="profile-activity-grid" aria-label="Games played over the past year"></div><div class="activity-legend"><span id="profile-activity-date">Past year</span><span id="profile-mode-activity"></span><span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More</span></div></section>
                     </div>
-                  </div>
-
-                  <section class="profile-card profile-activity-card"><div class="profile-activity-heading"><h3>Game activity</h3><span id="profile-activity-total">0 games played</span></div><div id="profile-activity-grid" class="profile-activity-grid" aria-label="Games played over the past year"></div><div class="activity-legend"><span id="profile-activity-date">Past year</span><span id="profile-mode-activity"></span><span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More</span></div></section>
+                    <div class="profile-column profile-secondary">
+                      <nav class="profile-card profile-extra-nav" aria-label="More profile details">
+                        <button id="profile-history" type="button">Match history</button>
+                        <button id="profile-honor" type="button">Honor score</button>
+                        <button id="profile-gallery-card" type="button">Gallery</button>
+                        <button id="profile-wishlist" type="button">Wishlist</button>
+                        <button id="profile-visitors" type="button">Visitors</button>
+                      </nav>
+                      <nav class="profile-card profile-collection" aria-label="Player collections">
+                        <button id="profile-title-card" type="button"><strong>Title</strong><span>Not equipped</span></button>
+                        <button id="profile-achievements" type="button">Achievements</button>
+                        <button id="profile-trophies" type="button">Trophies</button>
+                        <button id="profile-medals" type="button">Medals</button>
+                        <button id="profile-emblem" type="button">Emblem</button>
+                      </nav>
+                      <div class="profile-snapshot-row"><button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button><button id="profile-backgrounds" class="profile-card profile-cover-card" type="button"><strong>Cover</strong><span id="profile-cover-name">None equipped</span><img id="profile-cover-image" alt="Equipped event cover" hidden /></button></div>
                       <section class="profile-card profile-social">
                         <h3>Social links</h3>
                         <div class="profile-social-list" aria-label="Supported social platforms">
@@ -142,6 +145,8 @@
                           <button id="profile-discord" type="button" aria-label="Discord" title="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6c4-2 8-2 12 0l3 10c-2 2-4 3-6 3l-1-2h-4l-1 2c-2 0-4-1-6-3z" fill="#6674ff"/><circle cx="9" cy="12" r="1.6" fill="white"/><circle cx="15" cy="12" r="1.6" fill="white"/></svg></button><button id="profile-pinterest" type="button" aria-label="Pinterest" title="Pinterest"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#c71b32"/><path d="M9 20 12 8m-2 7c-5-5 1-12 5-8 4 4-1 10-4 6" stroke="white" stroke-width="2.3" fill="none"/></svg></button><button id="profile-x" type="button" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h4.8L20 21h-4.8L4 3Zm16 0L4 21" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button><button id="profile-twitch" type="button" aria-label="Twitch" title="Twitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h19v13l-6 5h-4l-4 3v-4H3z" fill="#9256ed"/><path d="M8 5h12v10l-4 4h-4l-3 2v-4H8z" fill="white"/><path d="M12 8v5m5-5v5" stroke="#9256ed" stroke-width="2"/></svg></button><button id="profile-facebook" type="button" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1877f2"/><path d="M13 21V8q0-3 4-2m-8 6h8" fill="none" stroke="white" stroke-width="2.8"/></svg></button><button id="profile-linkedin" type="button" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#0a66c2"/><path d="M7 11v7m5 0v-7m0 3q5-5 5 1v3" stroke="white" stroke-width="2.2" fill="none"/><circle cx="7" cy="7" r="1.3" fill="white"/></svg></button>
                         </div>
                       </section>
+                    </div>
+                  </div>
                 </div>
               </div>
               <section id="profile-editor" class="profile-editor" hidden aria-labelledby="profile-editor-title">

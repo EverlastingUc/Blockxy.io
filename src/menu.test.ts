@@ -278,6 +278,21 @@ describe("main menu foundation", () => {
     reloaded("#profile-cancel").click();
     expect(reloaded("#profile-language-display").textContent).toBe("English, Hindi");
   });
+  it("renders the four preferred-presence icons with accessible labels", () => {
+    const {get} = harness();
+    get("#profile-button").click();
+    const icon = get("#profile-presence-wrap");
+    expect(icon.attributes.get("data-presence")).toBe("offline");
+    expect(icon.attributes.get("aria-label")).toBe("Offline");
+    for (const [value, label] of [["online","Online"],["idle","Idle"],["dnd","Do not disturb"],["","Offline"]]) {
+      get("#profile-edit").click();
+      get("#profile-name").value = "Ever_1";
+      get("#profile-presence").value = value;
+      get("#profile-save").click();
+      expect(icon.attributes.get("data-presence")).toBe(value || "offline");
+      expect(icon.attributes.get("aria-label")).toBe(label);
+    }
+  });
   it("adds, edits and removes local social links and rejects mismatched platforms", () => {
     const {get,storage} = harness();
     get("#profile-button").click();
