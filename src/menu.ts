@@ -56,7 +56,7 @@ export function mountMenu(options: MenuOptions) {
   let routing=false;
   const route=(name:string)=>{if(typeof window!=="undefined"&&!routing&&window.location.hash!=="#/"+name)window.history.pushState(null,"","#/"+name);};
   const profile = mountProfilePanel({storage: options.profileStorage,
-    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary, getVisitors:social.getVisitors,getPosts:social.getProfilePosts, getShareUrl:social.getShareUrl,getArt:()=>social.api("profile-backgrounds"),selectArt:id=>social.api("profile-background-select",{id})});
+    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary, getVisitors:social.getVisitors,getPosts:social.getProfilePosts, getShareUrl:social.getShareUrl,getArt:()=>social.api("profile-backgrounds"),selectArt:id=>social.api("profile-background-select",{id}),selectAboutArt:id=>social.api("profile-about-background-select",{id})});
   let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
   let opener:HTMLElement|undefined;
   function persistMemory(){if(options.profileStorage)saveMenuMemory(options.profileStorage,memory);}

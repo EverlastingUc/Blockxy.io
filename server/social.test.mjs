@@ -134,6 +134,16 @@ test("profile Social lists only the owner's posts; public views exclude private 
   call(a,"block",{target:bob.id});
   assert.throws(()=>call(b,"public-profile",{target:alice.id}),/unavailable/);
 });
+test("About me artwork can only be selected from the earned official catalog",t=>{
+  const {call,a,b,alice}=fixture(t);
+  assert.throws(()=>call(a,"profile-about-background-select",{id:"https://example.com/image.webp"}),/not been earned/);
+  assert.throws(()=>call(a,"profile-about-background-select",{id:"unearned"}),/not been earned/);
+  assert.throws(()=>call(undefined,"profile-about-background-select",{id:""}),/Connect/);
+  call(a,"profile-about-background-select",{id:""});
+  assert.equal(call(a,"profile-backgrounds").aboutSelected,"");
+  assert.equal(call(a,"profile-backgrounds").selected,"");
+  assert.equal(call(b,"public-profile",{target:alice.id}).aboutArt,"");
+});
 test("verified extension submission, approval, rewards and enablement",t=>{
   const {store,call,a,b,alice}=fixture(t);
   const draft={name:"Mint",description:"Mint profile accent",accent:"mint"};

@@ -81,7 +81,7 @@ export function createSocialStore(file, now = Date.now) {
   function action(token, op, input = {}) {
     if (op === "connect") return connect(token,input);
     const me = identify(token);
-    if(["public-profile","profile-backgrounds","profile-background-select"].includes(op)||typeof op==="string"&&(op.startsWith("community-")||op.startsWith("extension-")||op==="extensions-state"))return communityAction({db,mutate,me,op,input,now,blocked,publicUser});
+    if(["public-profile","profile-backgrounds","profile-background-select","profile-about-background-select"].includes(op)||typeof op==="string"&&(op.startsWith("community-")||op.startsWith("extension-")||op==="extensions-state"))return communityAction({db,mutate,me,op,input,now,blocked,publicUser});
     if (!me) fail("Connect your local profile first.", 401);
     if (op === "state") return snapshot(me);
     if(op==="profile-visitors"){

@@ -17,11 +17,12 @@ type ProfilePanelOptions = {
   getVisitors?:()=>Promise<ProfileVisitor[]>;
   getPosts?:()=>Promise<ProfilePost[]>;
   getShareUrl?:()=>Promise<string>;
-  getArt?:()=>Promise<{items:{id:string;name:string;image:string}[];selected:string}>;
+  getArt?:()=>Promise<{items:{id:string;name:string;image:string}[];selected:string;aboutSelected?:string}>;
   selectArt?:(id:string)=>Promise<unknown>;
+  selectAboutArt?:(id:string)=>Promise<unknown>;
 };
 
-type ExtraId="about-full"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share"|"backgrounds";
+type ExtraId="about-background"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share"|"backgrounds";
 type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "gallery-card" | "mail" | "game-day" | "community-posts";
 const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["achievements", "Achievements", "Track your gameplay milestones here."],
@@ -218,6 +219,13 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     if(valid)cover.src=image!;else cover.removeAttribute("src");
     element("profile-cover-name").textContent=valid?(name||"Event cover"):"None equipped";
   }
+  function applyAboutArt(image?:string){
+    const art=element<HTMLImageElement>("profile-about-art");
+    const valid=!!image&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(image);
+    art.hidden=!valid;
+    if(valid)art.src=image!;else art.removeAttribute("src");
+  }
+  element("profile-about-art").addEventListener("error",()=>applyAboutArt());
   function renderActivity(){
     const data=readActivity(options.storage),days=activityDays(data),total=days.reduce((sum,day)=>sum+day.count,0);
     const grid=element("profile-activity-grid");grid.replaceChildren();
@@ -379,7 +387,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     feedback.textContent = remove ? "Link removed." : "Link saved on this browser.";
   }
 
-  const extraLabels:Record<ExtraId,string>={"about-full":"About me","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Cover collection"};
+  const extraLabels:Record<ExtraId,string>={"about-background":"About me background","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Cover collection"};
   async function showExtra(id:ExtraId,button:HTMLButtonElement){
     if(!openDetail(button,id,extraLabels[id],""))return;
     const root=element("profile-detail-extra");root.hidden=false;root.replaceChildren();
@@ -387,8 +395,32 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     const addButton=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
     const ticket=extraTicket,valid=()=>ticket===extraTicket&&options.isActive()&&activeDetail===id;
     const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
-    if(id==="backgrounds"){root.append(node("p","Covers are earned by completing official event missions. The original profile landscape is permanent."));const result=node("div","Loading collection…");root.append(result);try{const art=await options.getArt?.();if(!valid())return;result.replaceChildren();if(!art?.items.length)result.append(node("p","No event covers unlocked."));const choose=async(id:string,image?:string,name?:string)=>{try{await options.selectArt?.(id);if(!valid())return;applyArt(image,name);result.append(node("p","Cover updated."));}catch(e){result.append(node("p",e instanceof Error?e.message:"Could not select cover."));}};result.append(addButton("Unequip cover",()=>void choose("")));for(const item of art?.items??[]){const b=addButton(item.name,()=>void choose(item.id,item.image,item.name));result.append(b);}}catch(e){if(valid())result.textContent=e instanceof Error?e.message:"Collection unavailable.";}}
-    else if(id==="about-full")root.append(node("p",profile.bio||"No bio yet."));
+    if(id==="backgrounds"||id==="about-background"){
+      const isAbout=id==="about-background";
+      root.append(node("p",isAbout?"Choose an official earned background for your About me card. The main profile landscape and Cover stay unchanged.":"Covers are earned by completing official event missions. The original profile landscape is permanent."));
+      const result=node("div","Loading collection…");root.append(result);
+      try{
+        if(!options.getArt)throw Error("Artwork collection unavailable.");
+        const art=await options.getArt();if(!valid())return;
+        result.replaceChildren();if(!art.items.length)result.append(node("p",isAbout?"No event backgrounds unlocked.":"No event covers unlocked."));
+        let busy=false;
+        const choose=async(id:string,image?:string,name?:string)=>{
+          if(busy)return;
+          busy=true;
+          try{
+            const select=isAbout?options.selectAboutArt:options.selectArt;
+            if(!select)throw Error("Artwork selection unavailable.");
+            await select(id);
+            if(!valid())return;
+            if(isAbout)applyAboutArt(image);else applyArt(image,name);
+            result.append(node("p",isAbout?"About me background updated.":"Cover updated."));
+          }catch(e){if(valid())result.append(node("p",e instanceof Error?e.message:"Could not select artwork."));}
+          finally{busy=false;}
+        };
+        result.append(addButton(isAbout?"Use default background":"Unequip cover",()=>void choose("")));
+        for(const item of art.items)result.append(addButton(item.name,()=>void choose(item.id,item.image,item.name)));
+      }catch(e){if(valid())result.textContent=e instanceof Error?e.message:"Collection unavailable.";}
+    }
     else if(id==="languages-full")root.append(node("p",profile.languages?.join(", ")||"None selected"));
     else if(id==="visitors"){
       root.append(node("p","Only signed-in players who explicitly open your profile are listed. Self-visits are excluded."));
@@ -542,7 +574,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       void refreshProfilePosts();
       galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
       void refreshGallery();
-      if(options.getArt)void options.getArt().then(art=>{if(options.isActive()){const selected=art.items.find(item=>item.id===art.selected);applyArt(selected?.image,selected?.name);}}).catch(()=>undefined);
+      if(options.getArt)void options.getArt().then(art=>{if(options.isActive()){const selected=art.items.find(item=>item.id===art.selected);applyArt(selected?.image,selected?.name);applyAboutArt(art.items.find(item=>item.id===art.aboutSelected)?.image);}}).catch(()=>undefined);
       report("");
     },
     close() {

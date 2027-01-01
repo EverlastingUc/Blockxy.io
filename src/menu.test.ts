@@ -95,21 +95,19 @@ describe("main menu foundation", () => {
       expect(get("#menu-dialog").open).toBe(false);
     }
   });
-  it("keeps full biography and languages accessible from the compact profile", () => {
+  it("keeps multiline biography in place and languages accessible from the compact profile", () => {
     const {get}=harness();
     get("#profile-button").click();
     get("#profile-edit").click();
-    const biography="A long biography about voxel worlds. ".repeat(4).trim();
+    const biography="1\n".repeat(55).trim();
     get("#profile-name").value="Ever";
     get("#profile-bio").value=biography;
     get("#profile-language").value="Hindi";
     get("#profile-language-add").click();
     get("#profile-save").click();
     expect(get("#profile-overview").attributes.get("data-editing")).toBe("false");
-    get("#profile-about-full").click();
-    expect(get("#profile-detail-title").textContent).toBe("About me");
-    expect(get("#profile-detail-extra").children[0].textContent).toBe(biography);
-    get("#profile-back").click();
+    expect(get("#profile-bio-display").textContent).toBe(biography);
+    expect(get("#profile-overview").hidden).toBe(false);
     get("#profile-languages-full").click();
     expect(get("#profile-detail-extra").children[0].textContent).toBe("Hindi");
   });
@@ -277,6 +275,24 @@ describe("main menu foundation", () => {
     reloaded("#profile-language-chips").children[0].click();
     reloaded("#profile-cancel").click();
     expect(reloaded("#profile-language-display").textContent).toBe("English, Hindi");
+  });
+  it("selects a supplied About me background separately from the Cover", async () => {
+    const storage=new Map([["blockxy.social.device.v1","a".repeat(64)]]);
+    const requests:string[]=[];
+    const item={id:"event-art",name:"Event art",image:"/profile-art/event-art.webp"};
+    vi.stubGlobal("fetch",vi.fn(async (_url,init)=>{
+      const {op}=JSON.parse(init.body);requests.push(op);
+      return {ok:true,json:async()=>op==="profile-backgrounds"?{items:[item],selected:"",aboutSelected:""}:op==="community-profile-posts"?{posts:[]}:{ok:true}};
+    }));
+    const {get}=harness(false,undefined,[],storage);
+    get("#profile-button").click();
+    get("#profile-about-background").click();
+    await vi.waitFor(()=>expect(get("#profile-detail-extra").children[1].children.some(c=>c.textContent==="Event art")).toBe(true));
+    get("#profile-detail-extra").children[1].children.find(c=>c.textContent==="Event art")!.click();
+    await vi.waitFor(()=>expect(get("#profile-about-art").hidden).toBe(false));
+    expect(get("#profile-cover-image").hidden).toBe(true);
+    expect(requests).toContain("profile-about-background-select");
+    expect(requests).not.toContain("profile-background-select");
   });
   it("shows the latest owned Social post and opens the full list", async () => {
     const storage=new Map([["blockxy.social.device.v1","a".repeat(64)]]);
