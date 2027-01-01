@@ -19,7 +19,7 @@ describe("local profile and saved worlds", () => {
   });
   it("retains optional local bio and language without altering legacy records", () => {
     expect(validateProfile({name:"Ever",bio:"  A\nB  ",language:"Hindi"})).toEqual({name:"Ever",avatar:"",bio:"A\nB",languages:["Hindi"]});
-    expect(validateProfile({bio:"x".repeat(450), language:"unknown"})).toEqual({name:"",avatar:"",bio:"x".repeat(400)});
+    expect(validateProfile({bio:"x".repeat(450), language:"unknown"})).toEqual({name:"",avatar:"",bio:"x".repeat(150)});
   });
   it("migrates v1 language and preserves local presence and links in v2", () => {
     let raw = JSON.stringify({version:1,profile:{name:"Ever",avatar:"",language:"Hindi"}});

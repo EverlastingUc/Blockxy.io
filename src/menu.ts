@@ -1,3 +1,4 @@
+import {setMenuRevealOrigin} from "./menu-transition";
 import {mountCommunity} from "./community-panel";
 import {mountShop} from "./shop";
 import {recordPlay} from "./profile-activity";
@@ -83,7 +84,7 @@ export function mountMenu(options: MenuOptions) {
     element("#shop-options").hidden = section !== "shop";
     for(const name of ["public-profile","community","extensions","leaderboard"])element("#"+name+"-options").hidden=section!==name;
     if (section !== "friends" && section !== "mail" && section !== "notifications") social.close();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {setMenuRevealOrigin(dialog);dialog.showModal();}
     return true;
   }
   function syncSavedSeed() {

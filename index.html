@@ -109,7 +109,7 @@
                     <div class="profile-column profile-primary">
                       <section class="profile-card profile-about">
                         <h3><button id="profile-about-full" class="profile-text-link" type="button" aria-label="Read full About me">About me <span aria-hidden="true">›</span></button></h3>
-                        <p id="profile-bio-display">No bio yet.</p><button id="profile-backgrounds" type="button" class="profile-text-link">Backgrounds</button>
+                        <p id="profile-bio-display">No bio yet.</p>
 
                       </section>
                       <section class="profile-card profile-stats">
@@ -120,12 +120,12 @@
                       <button class="profile-card profile-game-day" id="profile-game-day" type="button"><strong>Game Day</strong><span id="profile-game-day-summary">Not recorded yet</span><span aria-hidden="true">›</span></button>
                     </div>
                     <div class="profile-column profile-secondary">
-                      <section class="profile-card">
+                      <section class="profile-card profile-languages-card">
                         <h3><button id="profile-languages-full" class="profile-text-link" type="button" aria-label="View all languages">Languages <span aria-hidden="true">›</span></button></h3>
                         <p id="profile-language-display">None selected</p>
 
                       </section>
-                      <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button>
+                      <div class="profile-snapshot-row"><button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button><button id="profile-backgrounds" class="profile-card profile-cover-card" type="button"><strong>Cover</strong><span id="profile-cover-name">None equipped</span><img id="profile-cover-image" alt="Equipped event cover" hidden /></button></div>
                       <section id="profile-mail" class="profile-card profile-mail-card"><strong>Blockxymail</strong><div><span id="profile-mail-address">No mailbox assigned</span><button id="profile-copy-mail" type="button" title="Copy Blockxymail" aria-label="Copy Blockxymail" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div></section>
 
                     </div>
@@ -157,8 +157,8 @@
                   </div>
                         <div id="profile-bio-editor" class="profile-card" hidden><h3>About me</h3>
                           <label for="profile-bio" class="profile-visually-hidden">About me</label>
-                          <textarea id="profile-bio" maxlength="400" rows="4" placeholder="Tell players about yourself" aria-describedby="profile-bio-count"></textarea>
-                          <p id="profile-bio-count" class="profile-counter">0 / 400</p>
+                          <textarea id="profile-bio" maxlength="300" rows="4" placeholder="Tell players about yourself" aria-describedby="profile-bio-count"></textarea>
+                          <div class="profile-bio-tools"><button id="profile-emoji-toggle" type="button" aria-expanded="false" aria-controls="profile-emoji-picker" aria-label="Add emoji">☺</button><p id="profile-bio-count" class="profile-counter">0 / 150</p></div><div id="profile-emoji-picker" class="profile-emoji-picker" aria-label="Choose emoji" hidden></div>
                         </div>
                         <div id="profile-language-editor" class="profile-card" hidden><h3>Languages</h3>
                           <label for="profile-language">Add a spoken language</label>

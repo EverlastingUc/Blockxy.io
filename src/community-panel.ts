@@ -10,7 +10,7 @@ export function mountCommunity(api:Api){
   const input=(label:string,max:number,multi=false)=>{const field=document.createElement(multi?"textarea":"input");field.setAttribute("aria-label",label);field.placeholder=label;field.maxLength=max;return field;};
   const select=(label:string,values:string[])=>{const e=document.createElement("select");e.setAttribute("aria-label",label);for(const value of values){const opt=document.createElement("option");opt.value=value;opt.textContent=value;e.append(opt);}return e;};
   async function open(section:"community"|"extensions"|"public-profile"|"leaderboard",root:HTMLElement,uid?:string){
-    const ticket=++generation;root.replaceChildren();root.className="community-layout";
+    const ticket=++generation;root.replaceChildren();root.className=section==="extensions"?"community-layout extension-manager":"community-layout";
     const message=node("p","Loading…");message.setAttribute("role","status");root.append(message);
     const live=()=>ticket===generation;
     let busy=false;
@@ -34,13 +34,38 @@ export function mountCommunity(api:Api){
           if(post.owned)c.append(button("Delete post",()=>{if(confirm("Delete this post?"))void action("community-delete",{id:post.id});}));root.append(c);}
         if(!state.posts.length)root.append(node("p","No posts yet."));return;
       }
+      const toolbar=node("div");toolbar.className="extension-toolbar";
+      const search=input("Search extensions",100) as HTMLInputElement;search.type="search";
+      const filters=select("Filter extensions",["All extensions","Enabled","Disabled","In review"]);
+      search.disabled=filters.disabled=true;toolbar.append(search,filters);root.append(toolbar);
+      const listing=node("div");listing.className="extension-grid";root.append(listing);
       const state=await api<{verified:boolean;rewards:number;items:Extension[]}>("extensions-state");if(!live())return;
+      search.disabled=filters.disabled=false;
       message.textContent=state.verified?"Verified developer · rewards: "+state.rewards:"Only verified developers may submit extensions.";
       const active=state.items.find(x=>x.enabled&&x.status==="approved");document.body.dataset.extensionAccent=active?.accent??"";
-      if(state.verified){const c=card(),name=input("Extension name",50),description=input("Description",250,true),accent=select("Profile accent",["mint","sky","violet"]);c.append(node("h3","Submit a profile accent extension"),name,description,accent,button("Submit for review",()=>void action("extension-submit",{name:name.value,description:description.value,accent:accent.value})));root.append(c);}
-      for(const e of state.items){const c=card();c.append(node("h3",e.name),node("p",e.description),node("p",e.status));if(e.status==="approved")c.append(button(e.enabled?"Disable":"Enable",()=>void action("extension-toggle",{id:e.id})));root.append(c);}
-      if(!state.items.length)root.append(node("p","No published extensions yet."));
-    }catch(e){if(live())message.textContent=e instanceof Error?e.message:"Service unavailable.";}
+      if(state.verified){const c=card(),name=input("Extension name",50),description=input("Description",250,true),accent=select("Profile accent",["mint","sky","violet"]);c.className+=" extension-submit";c.append(node("h3","Submit a profile accent extension"),name,description,accent,button("Submit for review",()=>void action("extension-submit",{name:name.value,description:description.value,accent:accent.value})));root.append(c);}
+      function renderExtensions(){
+        listing.replaceChildren();
+        const query=search.value.trim().toLowerCase();
+        const items=state.items.filter(e=>(e.name+" "+e.description).toLowerCase().includes(query)&&(
+          filters.value==="Enabled"?e.enabled&&e.status==="approved":filters.value==="Disabled"? !e.enabled&&e.status==="approved":filters.value==="In review"? e.status!=="approved":true));
+        for(const e of items){
+          const c=card();c.className+=" extension-card";
+          const top=node("div");top.className="extension-card-top";
+          const icon=node("span","⬡");icon.className="extension-glyph";icon.setAttribute("data-accent",e.accent);icon.setAttribute("aria-hidden","true");
+          const heading=node("div");heading.append(node("h3",e.name),node("span",e.status==="approved"?"Approved":e.status));top.append(icon,heading);
+          const footer=node("div");footer.className="extension-card-footer";
+          if(e.status==="approved"){
+            const toggle=button(e.enabled?"Enabled":"Disabled",()=>void action("extension-toggle",{id:e.id}));
+            toggle.className="extension-toggle";toggle.setAttribute("role","switch");toggle.setAttribute("aria-checked",String(e.enabled));toggle.setAttribute("aria-label","Enable "+e.name);
+            footer.append(toggle);
+          }else footer.append(node("span","Not available to enable"));
+          c.append(top,node("p",e.description),footer);listing.append(c);
+        }
+        if(!items.length){const empty=node("div",state.items.length?"No matching extensions.":"No published extensions yet.");empty.className="extension-empty";listing.append(empty);}
+      }
+      search.addEventListener("input",renderExtensions);filters.addEventListener("change",renderExtensions);renderExtensions();
+    }catch(e){if(live()){message.textContent=e instanceof Error?e.message:"Service unavailable.";if(section==="extensions"){const empty=node("div","Connect the social service to browse extensions.");empty.className="extension-empty";root.append(empty);}}}
   }
   return {open,close(){generation++;}};
 }

@@ -1,3 +1,4 @@
+import {setMenuRevealOrigin} from "../menu-transition";
 import {mountActivities} from "../menu-activities";
 import {activePad,padDefaults,padLabels,remapPad,type PadAction} from "./gamepad";
 import {History} from "./hud-share";
@@ -158,7 +159,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   }
   let committed="";
   function canDiscard(){return JSON.stringify(draft)===committed||confirm("Discard unapplied settings changes?");}
-  function open(page=false){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.toggleAttribute("data-page",page===true);dialog.showModal();}
+  function open(page=false){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.toggleAttribute("data-page",page===true);if(page)setMenuRevealOrigin(dialog);dialog.showModal();}
   dialog.addEventListener("close",()=>{if(dialog.hasAttribute("data-page")&&location.hash==="#/settings")window.history.replaceState(null,"",location.pathname+location.search);capture=undefined;cpsPanel?.close();cpsPanel=undefined;content.replaceChildren();});
   dialog.addEventListener("cancel",event=>{if(capture){capture=undefined;render();event.preventDefault();}else if(!canDiscard())event.preventDefault();});
   search.oninput=render;

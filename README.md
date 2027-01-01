@@ -477,7 +477,7 @@ The profile uses a viewport-responsive dashboard with a reserved character area,
 aligned icon-only social links and a separate identity/bio/languages editor.
 Overview, editor and detail views share the same full-page frame. Normal desktop
 layouts fit without scrolling; short or narrow screens and enlarged accessibility
-text can scroll rather than hide content. Unselected presence is hidden. Settings
+text can scroll rather than hide content. Unselected presence is hidden. About me is limited to 150 Unicode code points, with an emoji picker. The original landscape is permanent, and earned event artwork appears in a separate Cover tile. Menu pages use a lightweight click-origin reveal when motion is enabled. Settings
 include Light/Dark UI theme, Keybinds, FPS, room acknowledgement ping, rolling
 one-second CPS and incoming friend request permission. The local social server
 enforces the latter for new requests after preference synchronization. The

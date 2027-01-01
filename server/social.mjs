@@ -55,7 +55,7 @@ export function createSocialStore(file, now = Date.now) {
       }
       u.name = name; u.presence = preferred;
       if(input.links&&typeof input.links==="object")u.links=profileLinks(input.links);
-      if(typeof input.bio==="string")u.bio=clean(input.bio,400,false);
+      if(typeof input.bio==="string"){if(Array.from(input.bio).length>150)fail("About me must be at most 150 characters.");u.bio=input.bio.trim();}
       if(Array.isArray(input.languages))u.languages=input.languages.filter(x=>typeof x==="string"&&x.length<=24).slice(0,15);
       if(typeof input.allowFriendRequests==="boolean")u.allowFriendRequests=input.allowFriendRequests;
       return u;

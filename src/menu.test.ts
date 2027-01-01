@@ -99,7 +99,7 @@ describe("main menu foundation", () => {
     const {get}=harness();
     get("#profile-button").click();
     get("#profile-edit").click();
-    const biography="A long biography about voxel worlds. ".repeat(10).trim();
+    const biography="A long biography about voxel worlds. ".repeat(4).trim();
     get("#profile-name").value="Ever";
     get("#profile-bio").value=biography;
     get("#profile-language").value="Hindi";
@@ -250,12 +250,16 @@ describe("main menu foundation", () => {
     expect(get("#profile-name").attributes.get("aria-invalid")).toBe("true");
     expect(storage.has(PROFILE_KEY)).toBe(false);
     get("#profile-name").value = "Ever_1";
-    get("#profile-bio").value = "x".repeat(401);
+    get("#profile-bio").value = "x".repeat(151);
     get("#profile-save").click();
-    expect(get("#profile-status").textContent).toContain("400");
+    expect(get("#profile-status").textContent).toContain("150");
     get("#profile-bio").value = "Hello";
     get("#profile-bio").dispatch("input");
-    expect(get("#profile-bio-count").textContent).toBe("5 / 400");
+    expect(get("#profile-bio-count").textContent).toBe("5 / 150");
+    get("#profile-bio").value="a".repeat(180);
+    get("#profile-bio").dispatch("input");
+    expect(get("#profile-bio").value).toHaveLength(150);
+    get("#profile-bio").value="Hello";
     for (const value of ["English","Hindi","Hindi","Marathi"]) {
       get("#profile-language").value = value;
       get("#profile-language-add").click();
@@ -268,7 +272,7 @@ describe("main menu foundation", () => {
     const reloaded = harness(false,undefined,[],storage).get;
     reloaded("#profile-button").click();
     expect(reloaded("#profile-language-display").textContent).toBe("English, Hindi");
-    expect(reloaded("#profile-presence-display").textContent).toContain("Do not disturb (local)");
+    expect(reloaded("#profile-presence-display").textContent).toContain("Do not disturb");
     reloaded("#profile-edit").click();
     reloaded("#profile-language-chips").children[0].click();
     reloaded("#profile-cancel").click();

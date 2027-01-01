@@ -3,7 +3,14 @@ export const PROFILE_LANGUAGES = [
   "French", "German", "Arabic", "Japanese", "Korean", "Portuguese", "Chinese", "Other",
 ] as const;
 export type ProfileLanguage = typeof PROFILE_LANGUAGES[number];
-export const BIO_LIMIT = 400;
+export const BIO_LIMIT = 150;
+export const BIO_EMOJIS = ["😀","😎","😂","😊","❤️","🔥","✨","⭐","💎","🏆","🎮","🌍","🌲","⚡","🎉","👍"] as const;
+/** Insert at a UTF-16 textarea selection, while enforcing the same Unicode code-point limit as storage. */
+export function insertBioEmoji(value:string, emoji:string, start=value.length, end=start): {value:string;caret:number}|undefined {
+  const next=value.slice(0,start)+emoji+value.slice(end);
+  if (Array.from(next).length> BIO_LIMIT) return undefined;
+  return {value:next,caret:start+emoji.length};
+}
 export const PROFILE_PRESENCES = ["online", "idle", "dnd"] as const;
 export type ProfilePresence = typeof PROFILE_PRESENCES[number];
 export const PRESENCE_NAMES: Record<ProfilePresence, string> = {

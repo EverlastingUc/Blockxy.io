@@ -4,7 +4,7 @@ import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile
 import {readFirstPlay,nextGameDay} from "./profile-game-day";
 import {emptyProfile, readProfile, validateProfile, writeProfile, type LocalProfile} from "./menu-data";
 import {
-  BIO_LIMIT, PRESENCE_NAMES, SOCIAL_PLATFORMS, filterCaptures, normalizeLanguages, normalizeSocialLink,
+  BIO_LIMIT, BIO_EMOJIS, insertBioEmoji, PRESENCE_NAMES, SOCIAL_PLATFORMS, filterCaptures, normalizeLanguages, normalizeSocialLink,
   usernameError, type CaptureFilter, type ProfileCapture, type ProfileLanguage, type SocialPlatform,
 } from "./profile-model";
 
@@ -95,7 +95,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     element("profile-bio-display").textContent = profile.bio || "No bio yet.";
     element("profile-language-display").textContent = profile.languages?.join(", ") || "None selected";
     element("profile-presence-wrap").hidden = !profile.presence;
-    element("profile-presence-display").textContent = profile.presence ? PRESENCE_NAMES[profile.presence] + " (local)" : "";
+    element("profile-presence-display").textContent = profile.presence ? PRESENCE_NAMES[profile.presence] : "";
     name.value = profile.name;
     bio.value = profile.bio ?? "";
     presence.value = profile.presence ?? "";
@@ -122,7 +122,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     edit.hidden = value;
     element("profile-bio-display").hidden = value;
     element("profile-language-display").hidden = value;
-    if (!value) renderProfile();
+    if (!value) {renderProfile();element("profile-emoji-picker").hidden=true;element("profile-emoji-toggle").setAttribute("aria-expanded","false");}
   }
 
   function persist(next: LocalProfile): boolean {
@@ -189,7 +189,13 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       ? "Achievement definitions and progress will appear once gameplay achievements are available."
       : "Earned rewards will be listed here when the reward system is available.";
   }
-  function applyArt(image?:string){const about=overview.querySelector?.<HTMLElement>(".profile-about");if(about?.style){if(image&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(image))about.style.setProperty("--profile-art",'url("'+image+'")');else about.style.removeProperty("--profile-art");}}
+  function applyArt(image?:string,name?:string){
+    const cover=element<HTMLImageElement>("profile-cover-image");
+    const valid=!!image&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(image);
+    cover.hidden=!valid;
+    if(valid)cover.src=image!;else cover.removeAttribute("src");
+    element("profile-cover-name").textContent=valid?(name||"Event cover"):"None equipped";
+  }
   function renderActivity(){
     const data=readActivity(options.storage),days=activityDays(data),total=days.reduce((sum,day)=>sum+day.count,0);
     const grid=element("profile-activity-grid");grid.replaceChildren();
@@ -351,7 +357,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     feedback.textContent = remove ? "Link removed." : "Link saved on this browser.";
   }
 
-  const extraLabels:Record<ExtraId,string>={"about-full":"About me","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Background collection"};
+  const extraLabels:Record<ExtraId,string>={"about-full":"About me","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Cover collection"};
   async function showExtra(id:ExtraId,button:HTMLButtonElement){
     if(!openDetail(button,id,extraLabels[id],""))return;
     const root=element("profile-detail-extra");root.hidden=false;root.replaceChildren();
@@ -359,7 +365,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     const addButton=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
     const ticket=extraTicket,valid=()=>ticket===extraTicket&&options.isActive()&&activeDetail===id;
     const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
-    if(id==="backgrounds"){root.append(node("p","Profile artwork is unlocked by completing official event missions."));const result=node("div","Loading collection…");root.append(result);try{const art=await options.getArt?.();if(!valid())return;result.replaceChildren();if(!art?.items.length)result.append(node("p","No event artwork unlocked."));const choose=async(id:string,image?:string)=>{try{await options.selectArt?.(id);if(!valid())return;applyArt(image);result.append(node("p","Background selected."));}catch(e){result.append(node("p",e instanceof Error?e.message:"Could not select background."));}};result.append(addButton("Default landscape",()=>void choose("")));for(const item of art?.items??[]){const b=addButton(item.name,()=>void choose(item.id,item.image));result.append(b);}}catch(e){if(valid())result.textContent=e instanceof Error?e.message:"Collection unavailable.";}}
+    if(id==="backgrounds"){root.append(node("p","Covers are earned by completing official event missions. The original profile landscape is permanent."));const result=node("div","Loading collection…");root.append(result);try{const art=await options.getArt?.();if(!valid())return;result.replaceChildren();if(!art?.items.length)result.append(node("p","No event covers unlocked."));const choose=async(id:string,image?:string,name?:string)=>{try{await options.selectArt?.(id);if(!valid())return;applyArt(image,name);result.append(node("p","Cover updated."));}catch(e){result.append(node("p",e instanceof Error?e.message:"Could not select cover."));}};result.append(addButton("Unequip cover",()=>void choose("")));for(const item of art?.items??[]){const b=addButton(item.name,()=>void choose(item.id,item.image,item.name));result.append(b);}}catch(e){if(valid())result.textContent=e instanceof Error?e.message:"Collection unavailable.";}}
     else if(id==="about-full")root.append(node("p",profile.bio||"No bio yet."));
     else if(id==="languages-full")root.append(node("p",profile.languages?.join(", ")||"None selected"));
     else if(id==="visitors"){
@@ -401,7 +407,23 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     edit.focus?.();
   });
   name.addEventListener("input", () => { name.removeAttribute("aria-invalid"); report(""); });
-  bio.addEventListener("input", updateBioCount);
+  bio.addEventListener("input", ()=>{if(Array.from(bio.value).length>BIO_LIMIT)bio.value=Array.from(bio.value).slice(0,BIO_LIMIT).join("");updateBioCount();});
+  const emojiPicker=element("profile-emoji-picker"),emojiToggle=element("profile-emoji-toggle");
+  emojiToggle.addEventListener("click",()=>{
+    if(!editing)return;
+    emojiPicker.hidden=!emojiPicker.hidden;
+    emojiToggle.setAttribute("aria-expanded",String(!emojiPicker.hidden));
+  });
+  for(const emoji of BIO_EMOJIS){
+    const button=document.createElement("button");button.type="button";button.textContent=emoji;button.setAttribute("aria-label","Insert "+emoji);
+    button.addEventListener("click",()=>{
+      if(!editing)return;
+      const inserted=insertBioEmoji(bio.value,emoji,bio.selectionStart??bio.value.length,bio.selectionEnd??bio.value.length);
+      if(!inserted){report(`About me must be at most ${BIO_LIMIT} characters.`);return;}
+      bio.value=inserted.value;bio.focus?.();bio.setSelectionRange?.(inserted.caret,inserted.caret);updateBioCount();report("");
+    });
+    emojiPicker.append(button);
+  }
   element("profile-language-add").addEventListener("click", () => {
     if (!editing) return;
     draftLanguages = normalizeLanguages([...draftLanguages, language.value]);
@@ -477,7 +499,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       renderActivity();
       galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
       void refreshGallery();
-      if(options.getArt)void options.getArt().then(art=>{if(options.isActive())applyArt(art.items.find(item=>item.id===art.selected)?.image);}).catch(()=>undefined);
+      if(options.getArt)void options.getArt().then(art=>{if(options.isActive()){const selected=art.items.find(item=>item.id===art.selected);applyArt(selected?.image,selected?.name);}}).catch(()=>undefined);
       report("");
     },
     close() {

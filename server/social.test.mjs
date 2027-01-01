@@ -132,3 +132,12 @@ test("verified extension submission, approval, rewards and enablement",t=>{
   call(b,"extension-toggle",{id:pending.id});assert.equal(call(b,"extensions-state").items[0].enabled,true);
   call(b,"extension-toggle",{id:pending.id});assert.equal(call(b,"extensions-state").items[0].enabled,false);
 });
+
+test("profile bio accepts 150 Unicode code points and rejects overflow",t=>{
+  const {call,a,alice}=fixture(t);
+  const bio="😀".repeat(150);
+  call(a,"connect",{name:"Alice",bio});
+  assert.equal(call(undefined,"public-profile",{target:alice.id}).bio,bio);
+  assert.throws(()=>call(a,"connect",{name:"Alice",bio:bio+"x"}),/150 characters/);
+  assert.equal(call(undefined,"public-profile",{target:alice.id}).bio,bio);
+});
