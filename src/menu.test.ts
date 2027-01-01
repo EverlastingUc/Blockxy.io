@@ -87,7 +87,8 @@ describe("main menu foundation", () => {
     expect(get("#profile-bio-display").textContent).toBe(biography);
     expect(get("#profile-overview").hidden).toBe(false);
     get("#profile-languages-full").click();
-    expect(get("#profile-detail-extra").children[0].textContent).toBe("Hindi");
+    expect(get("#profile-overview").hidden).toBe(false);
+    expect(get("#profile-detail-extra").children).toHaveLength(0);
   });
   it("opens the rewarded ad placeholder without launching a game or granting coins", () => {
     const {get,menu,storage} = harness();

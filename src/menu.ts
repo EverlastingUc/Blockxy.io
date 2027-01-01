@@ -114,6 +114,10 @@ export function mountMenu(options: MenuOptions) {
   element("#dialog-close").addEventListener("click", () => closeMenuPage(dialog));
   dialog.addEventListener("cancel",event=>{event.preventDefault();closeMenuPage(dialog);});
   function openPublic(uid:string){
+    if(uid==="chatgpt-preview"){
+      if(open("Player profile","","public-profile","chatgpt-preview"))void community.open("public-profile",element("#public-profile-options"),uid);
+      return;
+    }
     if(!/^[A-Za-z0-9!_~-]{15}$/.test(uid))return;
     if(open("Player profile","","public-profile","profile/"+encodeURIComponent(uid)))void community.open("public-profile",element("#public-profile-options"),uid);
   }
@@ -128,6 +132,7 @@ export function mountMenu(options: MenuOptions) {
         if(path!=="settings")options.closeSettings?.();
         if(path==="settings"&&dialog.open){closeMenuImmediately(dialog);state.close();}
         if(isMenuClosing(dialog)){closeMenuImmediately(dialog);state.close();}
+        if(path==="chatgpt-preview"){openPublic("chatgpt-preview");return;}
         if(path.startsWith("profile/")){try{openPublic(decodeURIComponent(path.slice(8)));}catch{/* invalid link */}return;}
         const valid=["profile","friends","mail","notifications","settings","shop","pet","reward-ad","clans","community","extensions","leaderboard",...Object.keys(activityTitles)];
         if(valid.includes(path)){element("#"+path+"-button").click();return;}

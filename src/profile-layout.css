@@ -564,15 +564,6 @@ body.theme-dark .menu-dialog[data-section=profile] .profile-character{
   z-index:2;box-shadow:0 2px 6px #102d4450;
 }
 #profile-overview .profile-character .profile-presence>.profile-presence-icon{width:12px;height:12px}
-@keyframes profile-online-blink{
-  0%,45%,100%{opacity:1;box-shadow:0 0 7px #27ca77b0}
-  55%,80%{opacity:.12;box-shadow:none}
-}
-@media(prefers-reduced-motion:no-preference){
-  #profile-overview .profile-character .profile-presence[data-presence=online] .profile-presence-icon{
-    animation:profile-online-blink 2.4s ease-in-out infinite;
-  }
-}
 #profile-overview .profile-secondary .profile-extra-nav{
   grid-template-columns:repeat(6,minmax(0,1fr));
 }
@@ -734,11 +725,6 @@ body.theme-dark #profile-overview[data-about-background=plain] .profile-primary 
 #profile-overview .profile-character .profile-presence[data-presence=online]>.profile-presence-icon{
   background:#087d3c;border:1px solid #055c2b;
 }
-@keyframes profile-online-blink{
-  0%,45%,100%{opacity:1;box-shadow:0 0 6px #087d3c80}
-  55%,80%{opacity:.24;box-shadow:none}
-}
-
 /* The bio is the sole scroll surface, sized to the whole available artwork.
    Absolute inset prevents long biographies from growing the outer dashboard. */
 #profile-overview .profile-about .profile-about-content{
@@ -848,3 +834,12 @@ body.theme-dark #profile-overview[data-about-background=plain] .profile-primary 
 }
 #profile-overview .profile-xp-badge span{font-size:8px;letter-spacing:0}
 #profile-overview .profile-xp-badge strong{font-size:17px;font-weight:800}
+
+/* Dashboard labels stay fixed while form fields remain editable and selectable. */
+.menu-dialog[data-section=profile] #profile-overview,
+.block-menu .social-rail {user-select:none;-webkit-user-select:none}
+.menu-dialog[data-section=profile] :is(input,textarea,[contenteditable=true]){user-select:text;-webkit-user-select:text}
+.profile-static-label{display:inline-flex;align-items:center;gap:6px;cursor:default}
+#profile-overview .profile-presence-icon{animation:none!important}
+.block-menu,.menu-dialog{user-select:none;-webkit-user-select:none}
+.menu-dialog :is(input,textarea,[contenteditable=true]){user-select:text;-webkit-user-select:text}

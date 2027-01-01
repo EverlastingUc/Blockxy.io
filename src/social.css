@@ -28,3 +28,5 @@
 
 body.theme-dark .public-profile-bio[data-about-background=plain]{background:#21394def}
 body.theme-dark .public-profile-bio[data-about-background=plain]>p{color:#eaf4fa}
+#friend-list .friend-preview{border:1px solid #789bb0;border-radius:8px;padding:8px 10px;background:#dceef6;color:#19394c;cursor:pointer;font-weight:700}
+body.theme-dark #friend-list .friend-preview{background:#263e51;color:#e2f2fa}

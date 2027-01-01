@@ -25,7 +25,7 @@ type ProfilePanelOptions = {
   selectAboutArt?:(id:string)=>Promise<unknown>;
 };
 
-type ExtraId="about-background"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share"|"backgrounds";
+type ExtraId="about-background"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share"|"backgrounds";
 type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "gallery-card" | "mail" | "game-day" | "community-posts";
 const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["achievements", "Achievements", "Track your gameplay milestones here."],
@@ -400,7 +400,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     feedback.textContent = remove ? "Link removed." : "Link saved on this browser.";
   }
 
-  const extraLabels:Record<ExtraId,string>={"about-background":"About me background","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Cover collection"};
+  const extraLabels:Record<ExtraId,string>={"about-background":"About me background","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Cover collection"};
   async function showExtra(id:ExtraId,button:HTMLButtonElement){
     if(!openDetail(button,id,extraLabels[id],""))return;
     const root=element("profile-detail-extra");root.hidden=false;root.replaceChildren();
@@ -446,7 +446,6 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       }catch(e){if(valid()&&!isAbout)result.textContent=e instanceof Error?e.message:"Collection unavailable.";}
 
     }
-    else if(id==="languages-full")root.append(node("p",profile.languages?.join(", ")||"None selected"));
     else if(id==="visitors"){
       root.append(node("p","Only signed-in players who explicitly open your profile are listed. Self-visits are excluded."));
       const result=node("div","Loading visitors…");root.append(result);

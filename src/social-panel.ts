@@ -43,12 +43,19 @@ export function mountSocialPanel(storage?:StorageLike,openPublic?:(uid:string)=>
     const rail=el("friend-list");rail.replaceChildren();
     const friends=data?.relations.filter(r=>r.status==="accepted")??[];
     if(!friends.length)rail.append(node("p","No friends yet","friends-empty"));
-    else for(const r of friends.slice(0,20))rail.append(node("p",r.user.name+" · "+r.user.presence,"friends-empty"));
+    else for(const r of friends.slice(0,20))rail.append(button(r.user.name+" · "+r.user.presence,()=>userCard(r.user)));
+    const preview=button("CHATGPT",()=>openPublic?.("chatgpt-preview"));
+    preview.title="Local public profile preview";preview.className="friend-preview";rail.append(preview);
     if(data){
       el("profile-mail-address").textContent=data.me.address;(el("profile-copy-mail") as HTMLButtonElement).disabled=false;
       el("profile-uid").textContent=data.me.id;
       const copy=el("profile-copy-uid") as HTMLButtonElement;copy.disabled=false;
     }
+  }
+  if(openPublic){
+    const rail=el("friend-list");
+    const preview=button("CHATGPT",()=>openPublic("chatgpt-preview"));
+    preview.title="Local public profile preview";preview.className="friend-preview";rail.append(preview);
   }
   el("profile-copy-uid").addEventListener("click",()=>{if(data&&typeof navigator!=="undefined")void navigator.clipboard?.writeText(data.me.id).catch(()=>undefined);});
   el("profile-copy-mail").addEventListener("click",()=>{if(data&&typeof navigator!=="undefined")void navigator.clipboard?.writeText(data.me.address).catch(()=>undefined);});
@@ -105,6 +112,7 @@ export function mountSocialPanel(storage?:StorageLike,openPublic?:(uid:string)=>
     if(!section)return;
     const root=el(section+"-options");root.replaceChildren();
     if(error) {const msg=node("p",error,"social-error");msg.setAttribute("role","alert");root.append(msg);}
+    if(section==="friends"&&openPublic)root.append(button("View CHATGPT (preview)",()=>openPublic("chatgpt-preview")));
     if(!data){
       root.append(node("p","Connect your saved profile to the local social service. No public account is created."),button("Connect local profile",connect,busy));
       return;
