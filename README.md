@@ -522,14 +522,18 @@ moderation, account authentication, and real-money rewards are not enabled.
 
 ### Native toolkit
 
-Press **J** in the lobby or during gameplay to open the eight-slot radial toolkit.
-Settings → Toolkit configuration lets you drag tools between positions (or select
-two slots to swap), reset the layout, and Apply to retain it on this device.
-The wheel contains Display Enhancer, Stopwatch, Mouse Trail, Texture Packs,
-Keyboard, Notepad, Paint and Keybinds. The stopwatch supports laps and a HUD;
-the visual keyboard follows your current bindings. Notes save locally and
-Paint exports an optional local PNG. Display filters apply to the game canvas
-and the three built-in texture palettes modify the original terrain atlas.
+Press **J** in the lobby or during gameplay to open the four-slot radial toolkit.
+Settings → Toolkit lets you drag tools between fixed positions (or select two
+slots to swap), reset the layout, and Apply to retain it on this device.
+The wheel contains Stopwatch, Paint, Notepad and Keyboard. Stopwatch is a
+runtime tool only, with laps and an optional persistent HUD. Paint, Notepad
+and Keyboard appearance defaults are grouped in Toolkit settings; drawing
+and writing occur only from the wheel. Mouse Trail, Display Enhancer, Texture
+Packs and Keybinds remain independent categories. Texture Packs supports the
+original built-in palettes, local 216×216 atlas imports and a local 32×32
+cursor (including an optional crosshair image). Raster uploads are resized or
+validated locally and are not published to other players. The original
+block atlas template can be downloaded in a WebGL-capable session.
 Super Zoom is a standalone hold keybind (U by default), available in solo
 play, not a wheel slot. The previous hard-physics lab action uses I.
 No third-party userscripts are injected; the tools are native to Blockxy.

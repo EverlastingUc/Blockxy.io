@@ -295,15 +295,18 @@ const textureAtlas = createTextureAtlas(atlasTiles);
 const atlasCanvas=textureAtlas.texture.image as HTMLCanvasElement;
 const atlasContext=atlasCanvas.getContext("2d")!;
 const originalAtlas=atlasContext.getImageData(0,0,atlasCanvas.width,atlasCanvas.height);
-let appliedTexturePack="classic";
-function applyTexturePack(pack:string){
-  if(appliedTexturePack===pack)return;
+let appliedTexturePack="classic",appliedAtlas="",textureRequest=0;
+function applyTexturePack(pack:string,custom:string){
+  if(appliedTexturePack===pack&&appliedAtlas===custom)return;
+  const request=++textureRequest;appliedTexturePack=pack;appliedAtlas=custom;
   const image=new ImageData(new Uint8ClampedArray(originalAtlas.data),originalAtlas.width,originalAtlas.height);
   for(let i=0;i<image.data.length;i+=4)for(let c=0;c<3;c++){
     const v=image.data[i+c];image.data[i+c]=pack==="pastel"?v*.72+255*.28:pack==="crisp"?(v-128)*1.32+128:v;
   }
-  atlasContext.putImageData(image,0,0);textureAtlas.texture.needsUpdate=true;appliedTexturePack=pack;
+  atlasContext.putImageData(image,0,0);textureAtlas.texture.needsUpdate=true;
+  if(pack==="custom"&&custom){const img=new Image();img.onload=()=>{if(request!==textureRequest||img.naturalWidth!==atlasCanvas.width||img.naturalHeight!==atlasCanvas.height)return;atlasContext.clearRect(0,0,atlasCanvas.width,atlasCanvas.height);atlasContext.drawImage(img,0,0);textureAtlas.texture.needsUpdate=true;};img.src=custom;}
 }
+function downloadAtlasTemplate(){const c=document.createElement("canvas");c.width=originalAtlas.width;c.height=originalAtlas.height;c.getContext("2d")!.putImageData(originalAtlas,0,0);return c.toDataURL("image/png");}
 const chunkRenderer = new ChunkRenderManager(scene, voxelWorld, textureAtlas.texture, textureAtlas.layout);
 
 function addBlock(x:number,y:number,z:number,kind:BlockKind):void{
@@ -1141,7 +1144,7 @@ function applyPreferences(p:Preferences){
   reducedMotion=p.reducedMotion||matchMedia("(prefers-reduced-motion: reduce)").matches;
   camera.fov=p.fov;camera.updateProjectionMatrix();
   applyGraphics();
-  applyTexturePack(p.texturePack);toolkitEffects.refresh();
+  applyTexturePack(p.texturePack,p.blockAtlas);toolkitEffects.refresh();
   chunkRenderer.setVisualQuality(p.textureFiltering==="linear",p.waterQuality==="reflective",p.waterOpacity/100);
   if(sun.shadow.mapSize.x!==p.shadowResolution){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(p.shadowResolution,p.shadowResolution);}
   Object.assign(sun.shadow.camera,{left:-p.shadowDistance,right:p.shadowDistance,top:p.shadowDistance,bottom:-p.shadowDistance});sun.shadow.camera.updateProjectionMatrix();
@@ -1172,7 +1175,7 @@ const settingsPanel=mountSettings(()=>({...preferences,renderDistance}),p=>{
   const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
   const cores=navigator.hardwareConcurrency,maxTexture=renderer.capabilities.maxTextureSize;
   return {description:`Memory hint: ${memory??"unknown"} GiB · logical cores: ${cores||"unknown"} · max texture: ${maxTexture}`,tier:recommendedTier(memory,cores,maxTexture)};
-});
+},downloadAtlasTemplate);
 const captureLibrary=new LocalCaptureLibrary();
 const screenshotButton=document.querySelector<HTMLButtonElement>("#camera-screenshot")!;
 const recordButton=document.querySelector<HTMLButtonElement>("#camera-record")!;
@@ -1220,7 +1223,7 @@ renderer.domElement.addEventListener("webglcontextrestored",()=>{
   applyGraphics();showToast("Graphics context restored");
 });
 const toolkitEffects=mountToolkitEffects(()=>preferences,playing,renderer.domElement);
-const toolkit=mountToolkit(()=>preferences,category=>settingsPanel.open(false,category),()=>!settingsPanel.isOpen()&&!inventoryOpen,()=>{if(playing())leavePlay();});
+const toolkit=mountToolkit(()=>preferences,enabled=>{const p={...preferences,keyboardEnabled:enabled};applyPreferences(p);savePreferences(localStorage,p);},()=>!settingsPanel.isOpen()&&!inventoryOpen,()=>{if(playing())leavePlay();});
 const toolkitButton=document.createElement("button");toolkitButton.type="button";toolkitButton.className="toolkit-touch-open";toolkitButton.textContent="Toolkit";toolkitButton.title="Open toolkit (J)";toolkitButton.onclick=toolkit.open;document.querySelector("#game")!.append(toolkitButton);
 applyPreferences(preferences);
 updateMode();

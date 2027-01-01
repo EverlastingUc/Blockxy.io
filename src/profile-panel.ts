@@ -6,7 +6,7 @@ import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile
 import {readFirstPlay,nextGameDay} from "./profile-game-day";
 import {emptyProfile, readProfile, validateProfile, writeProfile, type LocalProfile} from "./menu-data";
 import {
-  BIO_LIMIT, BIO_EMOJIS, insertBioEmoji, PRESENCE_NAMES, SOCIAL_PLATFORMS, filterCaptures, normalizeLanguages, normalizeSocialLink,
+  BIO_LIMIT, insertBioEmoji, PRESENCE_NAMES, SOCIAL_PLATFORMS, filterCaptures, normalizeLanguages, normalizeSocialLink,
   usernameError, type CaptureFilter, type ProfileCapture, type ProfileLanguage, type SocialPlatform,
 } from "./profile-model";
 
@@ -508,21 +508,46 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   name.addEventListener("input", () => { name.removeAttribute("aria-invalid"); report(""); });
   bio.addEventListener("input", ()=>{if(bio.value.length>BIO_SOURCE_LIMIT)bio.value=bio.value.slice(0,BIO_SOURCE_LIMIT);if(!/[\\*_~`]/.test(bio.value)&&bioLength(bio.value)>BIO_LIMIT)bio.value=Array.from(bio.value).slice(0,BIO_LIMIT).join("");updateBioCount();});
   const emojiPicker=element("profile-emoji-picker"),emojiToggle=element("profile-emoji-toggle");
+  let emojiBuilt=false,emojiLoading=false;
+  async function buildEmojiPicker(){
+    if(emojiBuilt||emojiLoading)return;
+    emojiLoading=true;
+    try{
+      const {emojiGroups,searchEmoji,EMOJI_PAGE_SIZE}=await import("./profile-emoji");
+      const controls=document.createElement("div");controls.className="profile-emoji-controls";
+      const search=document.createElement("input");search.type="search";search.placeholder="Search emoji";search.setAttribute("aria-label","Search emoji");
+      const groups=document.createElement("select");groups.setAttribute("aria-label","Emoji category");
+      for(const [value,label] of [["","All emoji"],...emojiGroups.map(v=>[v,v])]){const option=document.createElement("option");option.value=value;option.textContent=label;groups.append(option);}
+      const grid=document.createElement("div");grid.className="profile-emoji-grid";
+      const pagination=document.createElement("div");pagination.className="profile-emoji-pagination";
+      const previous=document.createElement("button"),next=document.createElement("button"),status=document.createElement("span");
+      previous.type=next.type="button";previous.textContent="‹";next.textContent="›";previous.setAttribute("aria-label","Previous emoji page");next.setAttribute("aria-label","Next emoji page");status.setAttribute("aria-live","polite");
+      let page=0;
+      const render=()=>{
+        const items=searchEmoji(search.value,groups.value),pages=Math.max(1,Math.ceil(items.length/EMOJI_PAGE_SIZE));page=Math.max(0,Math.min(page,pages-1));
+        grid.replaceChildren();
+        for(const {emoji,name} of items.slice(page*EMOJI_PAGE_SIZE,(page+1)*EMOJI_PAGE_SIZE)){
+          const button=document.createElement("button");button.type="button";button.textContent=emoji;button.title=name;button.setAttribute("aria-label","Insert "+name);
+          button.addEventListener("click",()=>{
+            if(!editing)return;
+            const inserted=insertBioEmoji(bio.value,emoji,bio.selectionStart??bio.value.length,bio.selectionEnd??bio.value.length);
+            if(!inserted){report(`About me must be at most ${BIO_LIMIT} characters.`);return;}
+            bio.value=inserted.value;bio.focus?.();bio.setSelectionRange?.(inserted.caret,inserted.caret);updateBioCount();report("");
+          });grid.append(button);
+        }
+        previous.disabled=page===0;next.disabled=page===pages-1;status.textContent=items.length?`${page+1} / ${pages} · ${items.length} emoji`:"No matching emoji";
+      };
+      search.addEventListener("input",()=>{page=0;render();});groups.addEventListener("change",()=>{page=0;render();});
+      previous.addEventListener("click",()=>{page--;render();});next.addEventListener("click",()=>{page++;render();});
+      controls.append(search,groups);pagination.append(previous,status,next);emojiPicker.replaceChildren(controls,grid,pagination);emojiBuilt=true;render();
+    }catch{emojiPicker.textContent="Emoji picker could not load. You can still use your device emoji keyboard.";}finally{emojiLoading=false;}
+  }
   emojiToggle.addEventListener("click",()=>{
     if(!editing)return;
     emojiPicker.hidden=!emojiPicker.hidden;
     emojiToggle.setAttribute("aria-expanded",String(!emojiPicker.hidden));
+    if(!emojiPicker.hidden)void buildEmojiPicker();
   });
-  for(const emoji of BIO_EMOJIS){
-    const button=document.createElement("button");button.type="button";button.textContent=emoji;button.setAttribute("aria-label","Insert "+emoji);
-    button.addEventListener("click",()=>{
-      if(!editing)return;
-      const inserted=insertBioEmoji(bio.value,emoji,bio.selectionStart??bio.value.length,bio.selectionEnd??bio.value.length);
-      if(!inserted){report(`About me must be at most ${BIO_LIMIT} characters.`);return;}
-      bio.value=inserted.value;bio.focus?.();bio.setSelectionRange?.(inserted.caret,inserted.caret);updateBioCount();report("");
-    });
-    emojiPicker.append(button);
-  }
   element("profile-language-add").addEventListener("click", () => {
     if (!editing) return;
     draftLanguages = normalizeLanguages([...draftLanguages, language.value]);
@@ -547,7 +572,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     if (!persist(next)) { report("Could not save profile. Check browser storage."); return; }
     setEditing(false);
     renderAvatar();
-    report("Profile saved.");
+    report("");
     edit.focus?.();
   });
   for (const [id, heading, description] of details) {

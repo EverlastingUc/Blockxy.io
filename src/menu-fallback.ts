@@ -25,6 +25,6 @@ play.addEventListener("click",()=>menu.worldSetupError("WebGL2 is unavailable in
 document.querySelector("#menu-status")!.textContent="WebGL2 unavailable · interface preview only";
 (document.querySelector("#menu-status") as HTMLElement).hidden=false;
 const toolkitEffects=mountToolkitEffects(()=>preferences,()=>false);
-const toolkit=mountToolkit(()=>preferences,category=>settings.open(false,category),()=>!settings.isOpen(),()=>{});
+const toolkit=mountToolkit(()=>preferences,enabled=>{const p={...preferences,keyboardEnabled:enabled};apply(p);savePreferences(localStorage,p);},()=>!settings.isOpen(),()=>{});
 const toolkitButton=document.createElement("button");toolkitButton.type="button";toolkitButton.className="toolkit-touch-open";toolkitButton.textContent="Toolkit";toolkitButton.title="Open toolkit (J)";toolkitButton.onclick=toolkit.open;document.querySelector("#game")!.append(toolkitButton);
 apply(preferences);

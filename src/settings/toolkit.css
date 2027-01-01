@@ -15,3 +15,22 @@ body.theme-dark .toolkit-dialog{background:#172d42;color:#edf8fc;border-color:#6
 .toolkit-touch-open{display:none;position:fixed;right:12px;bottom:118px;z-index:17;padding:9px;border:1px solid #6a9cb6;border-radius:10px;background:#e0f4fa;color:#173a50;font-weight:700}
 @media(pointer:coarse){.toolkit-touch-open{display:block}}
 @media(max-width:480px){.toolkit-dialog{padding:10px}.toolkit-wheel{border-width:4px}.toolkit-wheel button.toolkit-slot{border-radius:10px}}
+
+/* Stable hitboxes: global menu hover motion must never override the slot centering. */
+.toolkit-wheel{background:repeating-conic-gradient(from -45deg,#173c55 0deg 88.5deg,#77b8d2 88.5deg 90deg);user-select:none;touch-action:none}
+body .settings-dialog .toolkit-wheel button.toolkit-slot,body .toolkit-dialog .toolkit-wheel button.toolkit-slot{transform:translate(-50%,-50%)!important;transition:background-color .12s,border-color .12s!important;width:28%;height:24%;font:650 13px/1.15 system-ui,sans-serif;letter-spacing:0}
+.toolkit-wheel button.toolkit-slot>*{pointer-events:none}
+.toolkit-wheel.is-dragging button.toolkit-slot:not(.drop-target):not(.dragging){outline:none;background:#224d67}
+.toolkit-wheel button.toolkit-slot.dragging{opacity:.55;outline:2px dashed #9eeaff}
+.toolkit-config .toolkit-wheel{width:min(330px,100%)}
+.toolkit-settings-heading{margin:22px 0 0;padding:12px 0 4px;border-top:1px solid #80a4b566;font-size:16px}
+.toolkit-paint.paint-grid{background-image:linear-gradient(90deg,#45687933 1px,transparent 1px),linear-gradient(#45687933 1px,transparent 1px);background-size:20px 20px}
+.toolkit-keyboard[data-position="bottom-right"]{left:auto;right:14px;transform-origin:right bottom}
+.toolkit-keyboard[data-position="top-left"]{bottom:auto;top:80px;transform-origin:left top}
+.toolkit-keyboard[data-position="top-right"]{left:auto;bottom:auto;right:14px;top:80px;transform-origin:right top}
+body[data-custom-cursor],body[data-custom-cursor] :is(button,a,select,.slot,label,input[type=checkbox],input[type=range]){cursor:var(--custom-cursor),auto}
+body[data-custom-aim] #crosshair{background:var(--custom-aim) center / contain no-repeat}
+body[data-custom-aim] #crosshair::before,body[data-custom-aim] #crosshair::after{display:none}
+.texture-upload{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:12px;border:1px solid #80a4b580;border-radius:10px}
+.texture-upload h3,.texture-upload p{width:100%;margin:0}
+.texture-upload img{width:64px;height:64px;object-fit:contain;image-rendering:pixelated;border:1px solid #80a4b5;border-radius:6px;background:repeating-conic-gradient(#b8cbd5 0% 25%,#e9f2f6 0% 50%) 0 0/16px 16px}

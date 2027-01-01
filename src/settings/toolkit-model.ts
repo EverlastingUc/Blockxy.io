@@ -1,7 +1,7 @@
-export const TOOL_IDS=["display","stopwatch","trail","textures","keyboard","notepad","paint","keybinds"] as const;
+export const TOOL_IDS=["stopwatch","paint","notepad","keyboard"] as const;
 export type ToolId=typeof TOOL_IDS[number];
-export const TOOL_LABELS:Record<ToolId,string>={display:"Display Enhancer",stopwatch:"Stopwatch",trail:"Mouse Trail",textures:"Texture Packs",keyboard:"Keyboard",notepad:"Notepad",paint:"Paint",keybinds:"Keybinds"};
-export const TOOL_ICONS:Record<ToolId,string>={display:"☀",stopwatch:"◴",trail:"✦",textures:"▦",keyboard:"⌨",notepad:"▤",paint:"✎",keybinds:"⚙"};
+export const TOOL_LABELS:Record<ToolId,string>={stopwatch:"Stopwatch",keyboard:"Keyboard",notepad:"Notepad",paint:"Paint"};
+export const TOOL_ICONS:Record<ToolId,string>={stopwatch:"◴",keyboard:"⌨",notepad:"▤",paint:"✎"};
 export function validateToolkitOrder(input:unknown):ToolId[]{
   const out:ToolId[]=[];
   if(Array.isArray(input))for(const id of input)if((TOOL_IDS as readonly string[]).includes(id)&&!out.includes(id))out.push(id as ToolId);

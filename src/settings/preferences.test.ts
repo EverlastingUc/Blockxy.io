@@ -4,8 +4,11 @@ describe("settings preferences",()=>{
   it("has one descriptor for every preference",()=>{
     expect(new Set(fields.map(f=>f.key)).size).toBe(fields.length);
     expect(fields.map(f=>f.key).sort()).toEqual(Object.keys(scalarDefaults).sort());
-    expect(categories.length).toBe(23);
-    expect(categories.map(c=>c.name)).toContain("Toolkit configuration");
+    expect(categories.length).toBe(19);
+    expect(categories.map(c=>c.name)).toContain("Toolkit");
+    expect(categories.map(c=>c.name)).not.toContain("Stopwatch");
+    expect(categories.find(c=>c.name==="Toolkit")?.fields.map(f=>f.key)).toEqual(expect.arrayContaining(["paintSize","noteFontSize","keyboardScale"]));
+    expect(categories.find(c=>c.name==="Mouse Trail")?.fields.map(f=>f.key)).toContain("trailEnabled");
     expect(categories.find(c=>c.name==="Social")?.fields.map(f=>f.key)).toContain("allowFriendRequests");
   });
   it("bounds and quantizes numbers and rejects invalid values",()=>{

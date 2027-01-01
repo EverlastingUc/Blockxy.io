@@ -1,4 +1,5 @@
-import {renderToolkitConfig,renderToolWorkspace} from "./toolkit";
+import {renderToolkitConfig} from "./toolkit";
+import {importRaster,BLOCK_ATLAS_SIZE} from "./texture-custom";
 import {TOOL_IDS} from "./toolkit-model";
 import {setMenuRevealOrigin} from "../menu-transition";
 import {mountActivities} from "../menu-activities";
@@ -9,7 +10,7 @@ import {actionLabels,bindingLabel,changeBinding,canonicalKey,keyDefaults,type Ac
 import {renderHudEditor} from "./hud-editor";
 import {defaultProfiles} from "./hud-layout";
 
-export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolean, preview:(p:Preferences)=>void, worldActions: (root:HTMLElement)=>void, getSeed:()=>string, deviceInfo:()=>{description:string;tier:keyof typeof presets}) {
+export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolean, preview:(p:Preferences)=>void, worldActions: (root:HTMLElement)=>void, getSeed:()=>string, deviceInfo:()=>{description:string;tier:keyof typeof presets},atlasTemplate?:()=>string) {
   const dialog=document.createElement("dialog");
   dialog.className="settings-dialog";
   dialog.setAttribute("aria-labelledby","settings-heading");
@@ -42,8 +43,8 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
     const current=draft[f.key];
     const input=document.createElement(f.choices||f.numbers?"select":"input");input.id=label.htmlFor;
     if(input instanceof HTMLSelectElement){
-      for(const c of f.choices??f.numbers?.map(String)??[])input.add(new Option(c==="0"&&f.key==="fpsLimit"?"Unlimited":f.key==="theme"?c[0].toUpperCase()+c.slice(1):c,c));
-      input.value=String(current);input.onchange=()=>updateField(f,f.numbers?Number(input.value):input.value);div.append(input);
+      for(const c of f.choices??f.numbers?.map(String)??[]){const option=new Option(c==="0"&&f.key==="fpsLimit"?"Unlimited":f.key==="theme"?c[0].toUpperCase()+c.slice(1):c,c);if(f.key==="texturePack"&&c==="custom"&&!draft.blockAtlas)option.disabled=true;input.add(option);}
+      input.value=String(current);input.onchange=()=>{updateField(f,f.numbers?Number(input.value):input.value);input.value=String(draft[f.key]);if(f.key==="texturePack"&&input.value==="custom"&&!draft.blockAtlas)status.textContent="Import a block atlas to use the Custom pack.";};div.append(input);
     }else if(typeof current==="number"){
       const controls=document.createElement("div");controls.className="settings-range";
       input.type="range";input.min=String(f.min);input.max=String(f.max);input.step=String(f.step??1);input.value=String(current);
@@ -76,7 +77,12 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       select.value=presetName(draft);select.onchange=()=>{if(select.value in presets){draft={...draft,...presets[select.value as keyof typeof presets]};render();}else select.value=presetName(draft);};
       div.append(label,select);content.append(div);
     }
-    content.append(...fields.map(row));
+    if(!term&&visibleCategories[active].name==="Toolkit"){
+      renderToolkitConfig(content,draft.toolkitOrder,toolkitOrder=>{draft={...draft,toolkitOrder};track();status.textContent="Wheel updated. Apply to save.";});
+      for(const [title,prefix] of [["Paint","paint"],["Notepad","note"],["Keyboard","keyboard"]]){
+        const h=document.createElement("h3");h.className="toolkit-settings-heading";h.textContent=title;content.append(h,...fields.filter(f=>f.key.startsWith(prefix)).map(row));
+      }
+    }else content.append(...fields.map(row));
     if(!fields.length&&term&&!["keybind","keybinds","controls"].includes(term))content.textContent="No matching settings.";
     if((!term&&visibleCategories[active].name==="PC Controls")||["keybind","keybinds","controls"].includes(term)){
       for(const action of Object.keys(keyDefaults) as Action[]){
@@ -87,10 +93,22 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
         row.append(label,b,reset);content.append(row);
       }
     }
-    if(!term&&visibleCategories[active].name==="Toolkit configuration")renderToolkitConfig(content,draft.toolkitOrder,toolkitOrder=>{draft={...draft,toolkitOrder};track();status.textContent="Wheel updated. Apply to save.";});
-    if(!term&&visibleCategories[active].name==="Stopwatch")renderToolWorkspace(content,"stopwatch");
-    if(!term&&visibleCategories[active].name==="Notepad")renderToolWorkspace(content,"notepad");
-    if(!term&&visibleCategories[active].name==="Paint")renderToolWorkspace(content,"paint");
+    if(!term&&visibleCategories[active].name==="Texture Packs"){
+      const renderUpload=(kind:"cursor"|"blocks")=>{
+        const section=document.createElement("section");section.className="texture-upload";
+        const title=document.createElement("h3");title.textContent=kind==="cursor"?"Custom cursor":"Custom block atlas";
+        const hint=document.createElement("p");hint.textContent=kind==="cursor"?"PNG, JPEG or WebP under 1 MB. Resized to 32 × 32 and stored only on this device.":"Use the original "+BLOCK_ATLAS_SIZE+" × "+BLOCK_ATLAS_SIZE+" atlas layout. Images stay on this device.";
+        const key=kind==="cursor"?"cursorImage":"blockAtlas",image=draft[key];section.append(title,hint);
+        if(image){const preview=document.createElement("img");preview.alt=kind==="cursor"?"Custom cursor preview":"Custom atlas preview";preview.src=image;section.append(preview);}
+        const select=document.createElement("input");select.type="file";select.accept="image/png,image/jpeg,image/webp";select.setAttribute("aria-label",kind==="cursor"?"Upload custom cursor":"Upload block texture atlas");
+        select.onchange=async()=>{const file=select.files?.[0];if(!file)return;const initialDraft=draft;select.disabled=true;try{const data=await importRaster(file,kind);if(!dialog.open||draft!==initialDraft||!section.isConnected)return;draft=validate({...draft,[key]:data,...(kind==="blocks"?{texturePack:"custom"}:{})});render();status.textContent="Imported locally. Apply to save.";}catch(e){status.textContent=e instanceof Error?e.message:"Invalid image.";}finally{select.disabled=false;}};
+        const reset=document.createElement("button");reset.type="button";reset.textContent="Remove custom "+(kind==="cursor"?"cursor":"atlas");reset.disabled=!image;reset.onclick=()=>{draft={...draft,[key]:"",...(kind==="blocks"&&draft.texturePack==="custom"?{texturePack:"classic"}:{})};render();};
+        section.append(select,reset);
+        if(kind==="blocks"&&atlasTemplate){const download=document.createElement("button");download.type="button";download.textContent="Download original atlas template";download.onclick=()=>{const link=document.createElement("a");link.href=atlasTemplate();link.download="blockxy-block-atlas.png";link.click();};section.append(download);}
+        else if(kind==="blocks"){const info=document.createElement("p");info.textContent="The original atlas template is available when WebGL2 gameplay is supported.";section.append(info);}
+        content.append(section);
+      };renderUpload("blocks");renderUpload("cursor");
+    }
     if(!term&&visibleCategories[active].name==="Custom HUD"){
       const device=document.createElement("div");device.className="settings-row";const label=document.createElement("span");label.textContent="Device-specific layouts";device.append(label);content.append(device);
       function deviceSelectors(){device.replaceChildren(label);for(const key of ["portrait","landscape","tablet"] as const){
@@ -141,7 +159,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       const button=(text:string,action:()=>void)=>{const b=document.createElement("button");b.textContent=text;b.onclick=action;return b;};
       content.append(button("Save current profile",()=>{if(draft.settingsProfiles.length>=6){status.textContent="Six profile limit reached.";return;}const name=prompt("Profile name");if(name?.trim()){draft.settingsProfiles.push({name:name.trim().slice(0,30),values:validateCore(draft)});render();}}));
       draft.settingsProfiles.forEach((p,i)=>{const row=document.createElement("div");row.className="settings-row";const label=document.createElement("span");label.textContent=p.name;row.append(label,button("Load",()=>{draft={...draft,...validateCore(p.values)};render();}),button("Rename",()=>{const name=prompt("Profile name",p.name);if(name?.trim()){p.name=name.slice(0,30);render();}}),button("Delete",()=>{draft.settingsProfiles.splice(i,1);render();}));content.append(row);});
-      content.append(button("Export settings",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportPreferences(draft)],{type:"application/json"}));a.download="blockxy-settings.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}),button("Import settings",()=>{const input=document.createElement("input");input.type="file";input.accept=".json";input.onchange=async()=>{try{const file=input.files?.[0];if(!file||file.size>500000)throw Error();draft=importPreferences(await file.text());render();status.textContent="Imported into draft. Apply to save.";}catch{status.textContent="Invalid settings file.";}};input.click();}));
+      content.append(button("Export settings",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportPreferences(draft)],{type:"application/json"}));a.download="blockxy-settings.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}),button("Import settings",()=>{const input=document.createElement("input");input.type="file";input.accept=".json";input.onchange=async()=>{try{const file=input.files?.[0];if(!file||file.size>2500000)throw Error();draft=importPreferences(await file.text());render();status.textContent="Imported into draft. Apply to save.";}catch{status.textContent="Invalid settings file.";}};input.click();}));
     }
     if(!term&&visibleCategories[active].name==="Performance"){
       const info=deviceInfo(),label=document.createElement("p");label.textContent=info.description+" Recommended preset: "+info.tier+" (estimate).";const b=document.createElement("button");b.textContent="Use recommendation";b.onclick=()=>{draft=validate({...draft,...presets[info.tier],lowMemory:info.tier==="Low"});render();};content.append(label,b);
@@ -193,7 +211,8 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       case "undo":{const old=history.undo(draft);if(old){draft=old;lastDraft=structuredClone(draft);render();status.textContent="Unapplied change undone.";}break;}
       case "reset-category":
         if(visibleCategories[active].name==="PC Controls")draft.bindings={...keyDefaults};
-        if(visibleCategories[active].name==="Toolkit configuration")draft.toolkitOrder=[...TOOL_IDS];
+        if(visibleCategories[active].name==="Toolkit")draft.toolkitOrder=[...TOOL_IDS];
+        if(visibleCategories[active].name==="Texture Packs"){draft.cursorImage="";draft.blockAtlas="";}
         if(visibleCategories[active].name==="Custom HUD"){draft.hudProfiles=defaultProfiles();draft.hudActive=0;draft.hudDevices={portrait:-1,landscape:-1,tablet:-1};}
         if(visibleCategories[active].name==="Controller")draft.padBindings={...padDefaults};
         if(visibleCategories[active].name==="World")draft.worldPreferences=draft.worldPreferences.filter(v=>v.seed!==getSeed());

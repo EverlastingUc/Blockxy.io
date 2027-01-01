@@ -171,7 +171,7 @@ describe("main menu foundation", () => {
     expect(get("#profile-options").hidden).toBe(false);
     get("#profile-edit").click();get("#profile-name").value=" Ever ";get("#profile-save").click();
     expect(JSON.parse(storage.get(PROFILE_KEY)!).profile.name).toBe("Ever");
-    expect(get("#profile-status").textContent).toBe("Profile saved.");
+    expect(get("#profile-status").textContent).toBe("");
     await Promise.resolve(); await Promise.resolve();
     expect(get("#profile-world-count").textContent).toContain("1");
     get("#profile-name").value="Unsaved";get("#dialog-close").click();

@@ -745,3 +745,12 @@ body.theme-dark #profile-overview[data-about-background=plain] .profile-primary 
 #profile-overview .profile-social-list[data-count="1"] button{height:clamp(48px,9vh,76px)}
 #profile-overview .profile-social-list[data-count="0"]{display:none}
 #profile-overview[data-about-background=plain] .profile-about #profile-bio-display{--bio-scroll-track:#9abccc35;--bio-scroll-thumb:#63859a;--bio-scroll-hover:#416579}
+
+/* Fixed-height editor, with a bounded paginated Unicode emoji palette. */
+#profile-bio{height:30dvh;min-height:30dvh;max-height:30dvh;resize:none;overflow:auto;flex:none;box-sizing:border-box}
+.profile-emoji-picker:not([hidden]){display:flex;flex-direction:column;gap:6px;min-height:0}
+.profile-emoji-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.menu-dialog[data-section=profile] .profile-emoji-controls :is(input,select){min-width:0;min-height:34px;padding:4px 6px;font-size:12px}
+.profile-emoji-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-height:clamp(76px,21dvh,180px);overflow:auto;overscroll-behavior:contain}
+.profile-emoji-pagination{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px}
+.profile-emoji-pagination button{width:32px;flex:0 0 32px}

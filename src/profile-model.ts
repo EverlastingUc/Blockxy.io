@@ -5,7 +5,6 @@ export const PROFILE_LANGUAGES = [
 export type ProfileLanguage = typeof PROFILE_LANGUAGES[number];
 import {bioValid} from "./profile-markdown.mjs";
 export {BIO_LIMIT} from "./profile-markdown.mjs";
-export const BIO_EMOJIS = ["😀","😎","😂","😊","❤️","🔥","✨","⭐","💎","🏆","🎮","🌍","🌲","⚡","🎉","👍"] as const;
 /** Insert at a UTF-16 textarea selection, while enforcing the same Unicode code-point limit as storage. */
 export function insertBioEmoji(value:string, emoji:string, start=value.length, end=start): {value:string;caret:number}|undefined {
   const next=value.slice(0,start)+emoji+value.slice(end);
