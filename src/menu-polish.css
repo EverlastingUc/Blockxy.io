@@ -20,29 +20,6 @@
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:13px}
 .calendar-grid span,.calendar-grid strong{padding:8px 0;border-radius:5px;min-width:0}
 .calendar-today{background:#176c9a;color:white;font-weight:700}
-.profile-social-list button{width:44px;min-width:44px;height:44px;padding:0!important;display:grid;place-items:center}
-.profile-social-list svg{width:24px;height:24px}
-.menu-dialog[data-section=profile] .profile-social-list button{border-radius:8px}
-.menu-dialog[data-section=profile] .profile-presence[hidden]{display:none!important}
-.menu-dialog[data-section=profile]:has(#profile-overview:not([hidden])) #dialog-message{display:none}
-.menu-dialog[data-section=profile] #profile-status:empty{display:none}
-@media(min-width:761px) {
-  .menu-dialog[data-section=profile]{padding:12px 16px}
-  .profile-frame{padding:8px;gap:9px}
-  .profile-character{min-height:0}
-  .profile-details,.profile-column,.profile-columns{gap:6px}
-  .profile-card{padding:7px 10px}
-  .profile-card h3{margin-bottom:3px;font-size:calc(15px * var(--text-scale,1))}
-  .profile-card p{font-size:calc(13px * var(--text-scale,1));line-height:1.32}
-  .profile-about{min-height:110px}
-  #profile-bio-display{max-height:none;overflow:visible}
-  .profile-stats button{margin-top:4px}
-  .profile-collection{gap:6px}
-  .profile-collection button span{font-size:17px}
-  .menu-dialog[data-section=profile] .profile-collection button,.menu-dialog[data-section=profile] button.profile-card,.menu-dialog[data-section=profile] #profile-edit,.menu-dialog[data-section=profile] #profile-copy-uid,.menu-dialog[data-section=profile] #profile-stats{min-height:36px;padding:5px 8px}
-  #profile-status-thumb,#profile-status-video{max-height:50px}
-  #profile-world-count{font-size:11px}
-}
 @media(max-width:900px){
   .menu-bottom{height:auto;flex-wrap:wrap;align-items:center}
   .event-carousel{flex-basis:100%;height:65px}
@@ -72,12 +49,6 @@ body.settings-reduced .event-slide img,body.menu-static .event-slide img{animati
 /* Independently addressable menu pages, with a stable profile viewport. */
 .menu-dialog[data-page],.settings-dialog[data-page]{position:fixed;inset:0;margin:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;border-radius:0;box-sizing:border-box;overflow:auto}
 .menu-dialog[data-page] .dialog-heading,.menu-dialog[data-page] #dialog-message,.menu-dialog[data-page]>div:not(.dialog-heading){max-width:1500px;margin-inline:auto;width:100%;box-sizing:border-box}
-.menu-dialog[data-section=profile][data-page]{padding:clamp(8px,2vw,26px);overflow:hidden}
-.menu-dialog[data-section=profile] #profile-detail-view{height:calc(100dvh - 115px);min-height:0;box-sizing:border-box;overflow:auto}
-.menu-dialog[data-section=profile] #profile-options{width:100%;max-width:1500px}
-.profile-social-list{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.menu-dialog[data-section=profile] .profile-social-list button{width:100%;min-width:0;min-height:32px;height:clamp(32px,4.4vh,44px)}
-.profile-social-list svg{width:clamp(19px,2vw,28px);height:clamp(19px,2vw,28px)}
 .profile-mail-card>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
 .profile-mail-card span{overflow-wrap:anywhere;font-size:12px}
 #profile-copy-mail{width:32px;min-width:32px;height:32px;padding:6px!important}
@@ -87,6 +58,6 @@ body.settings-reduced .event-slide img,body.menu-static .event-slide img{animati
 .calendar-grid button{min-width:0!important;padding:8px 2px!important}
 .calendar-grid button[aria-pressed=true]{outline:2px solid #278bb9;outline-offset:-2px}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){body:not(.settings-reduced) :is(.icon-button,.game-tile.available,.menu-dialog button,.settings-dialog button):not(:disabled){transition:transform .16s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease}body:not(.settings-reduced) :is(.icon-button,.game-tile.available,.menu-dialog button,.settings-dialog button):not(:disabled):hover{transform:translateY(-2px);box-shadow:0 4px 10px #16465d26}body:not(.settings-reduced) :is(.icon-button,.menu-dialog button,.settings-dialog button):not(:disabled):active{transform:translateY(1px)}}
-@media(max-width:760px){.menu-dialog[data-section=profile][data-page]{overflow:auto}.profile-social-list{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
 .community-layout{display:grid;gap:12px;max-width:960px;margin:auto}.community-card{padding:16px;border:1px solid #8fb7d2;border-radius:10px;background:#f0f8ff99;display:grid;gap:8px}.community-card p{white-space:pre-wrap;overflow-wrap:anywhere}.community-layout input,.community-layout textarea,.community-layout select{width:100%;box-sizing:border-box}.community-card nav{display:flex;flex-wrap:wrap;gap:8px}.theme-dark .community-card{background:#253d50}
 body[data-extension-accent=mint] .profile-frame{border-color:#219d78}body[data-extension-accent=sky] .profile-frame{border-color:#3298d6}body[data-extension-accent=violet] .profile-frame{border-color:#955dd0}

@@ -38,7 +38,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   const name = element<HTMLInputElement>("profile-name"), bio = element<HTMLTextAreaElement>("profile-bio");
   const language = element<HTMLSelectElement>("profile-language"), presence = element<HTMLSelectElement>("profile-presence");
   const status = element("profile-status"), edit = element<HTMLButtonElement>("profile-edit");
-  const overview = element("profile-overview"), detail = element("profile-detail-view");
+  const overview = element("profile-overview"), editor = element("profile-editor"), detail = element("profile-detail-view");
   const avatar = element<HTMLImageElement>("avatar-image");
   const socialInput = element<HTMLInputElement>("profile-social-url");
   const socialVisit = element<HTMLAnchorElement>("profile-social-visit");
@@ -71,32 +71,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   avatar.addEventListener("error", () => { avatar.hidden = true; });
   renderAvatar();
 
-  // Reflow first; only gently reduce overview density when a short viewport
-  // still overflows. Never clip text or force a smaller accessibility setting.
-  let fitFrame=0;
-  function fitOverview(){
-    if(typeof window==="undefined"||typeof requestAnimationFrame!=="function")return;
-    cancelAnimationFrame(fitFrame);
-    fitFrame=requestAnimationFrame(()=>{
-      overview.style.removeProperty("zoom");
-      const dialog=overview.closest<HTMLDialogElement>("dialog");
-      if(!dialog?.open||overview.hidden||editing||!options.isActive())return;
-      const textScale=Number(getComputedStyle(document.documentElement).getPropertyValue("--text-scale"))||1;
-      if(textScale>1||document.body.classList.contains("settings-large"))return;
-      let scale=1;
-      for(let attempt=0;attempt<3;attempt++){
-        const overflow=dialog.scrollHeight-dialog.clientHeight;
-        if(overflow<=1)break;
-        const height=overview.getBoundingClientRect().height;
-        if(height<=0)break;
-        const next=Math.max(0.75,scale*(height-overflow-3)/height);
-        if(next>=scale)break;
-        scale=next;overview.style.setProperty("zoom",String(scale));
-      }
-    });
-  }
-  if(typeof window!=="undefined")window.addEventListener("resize",fitOverview);
-  function report(message: string) { status.textContent = message;fitOverview(); }
+  function report(message: string) { status.textContent = message; }
   function updateBioCount() { element("profile-bio-count").textContent = `${Array.from(bio.value).length} / ${BIO_LIMIT}`; }
   function renderLanguages() {
     const chips = element("profile-language-chips");
@@ -139,13 +114,15 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   function setEditing(value: boolean) {
     editing = value;
     overview.setAttribute("data-editing",String(value));
+    overview.hidden = value;
+    editor.hidden = !value;
+    if (value) detail.hidden = true;
     for (const id of ["profile-name-editor", "profile-bio-editor", "profile-language-editor", "profile-edit-actions"])
       element(id).hidden = !value;
     edit.hidden = value;
     element("profile-bio-display").hidden = value;
     element("profile-language-display").hidden = value;
     if (!value) renderProfile();
-    fitOverview();
   }
 
   function persist(next: LocalProfile): boolean {
@@ -174,8 +151,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     closePreview();
     activeDetail = activePlatform = undefined;
     overview.hidden = false;
+    editor.hidden = true;
     detail.hidden = true;
-    fitOverview();
     for (const panel of detailPanels) element("profile-detail-" + panel).hidden = true;
   }
   function openDetail(button: HTMLButtonElement, id: DetailId | "social", heading: string, description: string) {
@@ -188,8 +165,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     activeDetail = id;
     activePlatform = undefined;
     overview.hidden = true;
+    editor.hidden = true;
     detail.hidden = false;
-    fitOverview();
     element("profile-detail-title").textContent = heading;
     element("profile-detail-message").textContent = description;
     for (const panel of detailPanels) element("profile-detail-" + panel).hidden = true;
@@ -251,7 +228,6 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     }
     element("profile-status-summary").textContent = galleryLoading ? "Checking camera gallery…" : galleryError ? "Camera gallery unavailable" :
       count ? `${count} local status${count===1?"":"es"}` : "No active status";
-    fitOverview();
   }
   async function refreshGallery() {
     if(!options.captureLibrary)return;
@@ -505,7 +481,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       report("");
     },
     close() {
-      editing = false;
+      setEditing(false);
       galleryGeneration++;galleryLoading=false;releaseStatusPreview();
       detailOpener = undefined;
       showOverview();

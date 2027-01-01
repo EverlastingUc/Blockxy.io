@@ -184,6 +184,29 @@ describe("main menu foundation", () => {
     expect(get("#profile-options").hidden).toBe(true);
     expect(get("#dialog-message").textContent).toContain("unavailable");
   });
+  it("isolates the profile editor from the dashboard and resets it on close", () => {
+    const {get,storage}=harness();
+    get("#profile-button").click();
+    expect(get("#profile-editor").hidden).toBe(true);
+    get("#profile-edit").click();
+    expect(get("#profile-overview").hidden).toBe(true);
+    expect(get("#profile-editor").hidden).toBe(false);
+    expect(get("#profile-edit-actions").hidden).toBe(false);
+    get("#profile-name").value="ab";
+    get("#profile-save").click();
+    expect(get("#profile-editor").hidden).toBe(false);
+    expect(storage.has(PROFILE_KEY)).toBe(false);
+    get("#profile-name").value="Ever";
+    get("#profile-save").click();
+    expect(get("#profile-editor").hidden).toBe(true);
+    expect(get("#profile-overview").hidden).toBe(false);
+    get("#profile-edit").click();
+    get("#profile-bio").value="Unsaved";
+    get("#dialog-close").click();
+    get("#profile-button").click();
+    expect(get("#profile-editor").hidden).toBe(true);
+    expect(get("#profile-bio").value).not.toBe("Unsaved");
+  });
   it("edits and cancels profile details and opens honest collection previews", () => {
     const {get, storage} = harness();
     get("#profile-button").click();

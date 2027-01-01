@@ -1,0 +1,262 @@
+/* Profile dimensions are driven by the viewport and normal flow, not zoom or clipping.
+   A single page scroll surface is the accessibility fallback for unusually tight screens. */
+.menu-dialog[data-page][open]{
+  --page-gutter:clamp(10px,1.7vw,28px);
+  padding:var(--page-gutter);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:auto;
+}
+.menu-dialog[data-page] .dialog-heading { margin-bottom:12px; min-height:44px; }
+.menu-dialog[data-page] .dialog-heading h2{margin:0;font-size:clamp(23px,2.3vw,30px);line-height:1.15}
+.menu-dialog[data-page] #dialog-message{margin:0 auto 12px;overflow-wrap:anywhere}
+.menu-dialog[data-page] :is(input,textarea,select){max-width:100%;min-width:0;box-sizing:border-box}
+.menu-dialog[data-page] :is(.social-actions,.social-tabs,.shop-toolbar){flex-wrap:wrap}
+.menu-dialog[data-page] :is(.social-item,.social-account,.community-card){overflow-wrap:anywhere;min-width:0}
+.menu-dialog[data-page] > div:not([hidden]){min-width:0}
+.menu-dialog[data-page][data-section=shop]{background:#e6f2f7}
+body.theme-dark .menu-dialog[data-page][data-section=shop]{background:#172b3e}
+.menu-dialog[data-page] #shop-options .shop-layout{align-items:stretch}
+.menu-dialog[data-page] .shop-products{min-height:0}
+.menu-dialog[data-page] .shop-empty{min-height:clamp(140px,35dvh,360px);flex:1}
+.menu-dialog[data-page] #activity-options{max-width:900px}
+.menu-dialog[data-page] .calendar-grid button{min-height:clamp(36px,6dvh,64px)}
+.menu-dialog[data-page] .community-layout{max-width:1000px}
+
+/* Full-height settings: the controls consume remaining space, not a fixed 48vh slice. */
+.settings-dialog[data-page][open]{
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+  gap:clamp(6px,1.3vh,14px);padding:clamp(10px,1.5vw,25px);
+  overflow:auto;overscroll-behavior:contain;
+}
+.settings-dialog[data-page] header h2{margin:0}
+.settings-dialog[data-page] .settings-search{margin:0;width:100%;box-sizing:border-box}
+.settings-dialog[data-page] .settings-body{min-height:0;align-items:stretch}
+.settings-dialog[data-page] .settings-body nav{min-height:0;overflow:auto;overscroll-behavior:contain}
+.settings-dialog[data-page] .settings-fields{height:auto;min-height:0;overflow:auto}
+.settings-dialog[data-page] .settings-status{margin:0;min-height:0}
+.settings-dialog[data-page] footer{justify-content:flex-end;margin:0}
+.settings-dialog[data-page] footer button{min-height:36px}
+@media(max-width:600px){
+  .settings-dialog[data-page] .settings-body{grid-template-rows:auto minmax(0,1fr)}
+  .settings-dialog[data-page] .settings-body nav{overflow-x:auto;overflow-y:hidden;flex-direction:row}
+}
+
+/* Shared profile shell. The full-page surface stays the same on every subview. */
+.menu-dialog[data-page][data-section=profile][open]{
+  display:flex;flex-direction:column;
+  --profile-gap:clamp(6px,1.1vh,12px);
+  --profile-pad:clamp(8px,1.3vh,15px);
+  --profile-edge:#658da7;
+  --profile-surface:#eef8fbed;
+  --profile-ink:#17384d;
+  --profile-muted:#45677b;
+  --profile-accent:#177696;
+  color:var(--profile-ink);
+  background:linear-gradient(120deg,#d7eef7e8,#a9cde2d9),url("./assets/profile-landscape.webp") center/cover;
+}
+body.theme-dark .menu-dialog[data-page][data-section=profile][open]{
+  --profile-edge:#46677f;
+  --profile-surface:#21394deF;
+  --profile-ink:#eaf4fa;
+  --profile-muted:#b3ccde;
+  --profile-accent:#7ad4ea;
+  background:linear-gradient(125deg,#122b3ede,#132333e8),url("./assets/profile-landscape.webp") center/cover;
+}
+.menu-dialog[data-section=profile] .dialog-heading{flex:none;width:100%;margin-bottom:var(--profile-gap)}
+.menu-dialog[data-section=profile] #dialog-title{color:var(--profile-ink)}
+.menu-dialog[data-section=profile] #dialog-message{display:none}
+.menu-dialog[data-section=profile] #profile-options:not([hidden]){
+  display:flex;flex-direction:column;flex:1 0 auto;min-height:0;gap:var(--profile-gap);
+  width:100%;max-width:1500px;margin-inline:auto;
+}
+.menu-dialog[data-section=profile] #profile-status{flex:none;margin:0;padding:7px 12px;overflow-wrap:anywhere}
+.menu-dialog[data-section=profile] #profile-status:empty{display:none}
+.menu-dialog[data-section=profile] .profile-card{
+  border:1px solid var(--profile-edge);border-radius:12px;padding:var(--profile-pad);
+  background:var(--profile-surface);color:var(--profile-ink);box-shadow:0 2px 8px #102d4320;
+  min-width:0;min-height:0;box-sizing:border-box;
+}
+.menu-dialog[data-section=profile] .profile-card h3{color:var(--profile-ink);font-size:calc(clamp(14px,1.35vw,17px)*var(--text-scale,1));margin:0 0 5px;line-height:1.2}
+.menu-dialog[data-section=profile] .profile-card p{color:var(--profile-muted);font-size:calc(14px*var(--text-scale,1));line-height:1.4}
+.menu-dialog[data-section=profile] .profile-presence[hidden]{display:none!important}
+.menu-dialog[data-section=profile] button.profile-text-link{
+  width:100%;min-height:0;padding:0!important;border:0;background:transparent;
+  color:inherit;box-shadow:none;font:inherit;display:flex;align-items:center;justify-content:space-between;text-align:left;
+}
+.menu-dialog[data-section=profile] button.profile-text-link:hover{background:transparent;color:var(--profile-accent);text-decoration:underline;transform:none}
+.menu-dialog[data-section=profile] :is(button,input,textarea,select):focus-visible{outline:2px solid var(--profile-accent);outline-offset:2px}
+
+/* Desktop: stable header rows, character column, expandable information cards,
+   then equally aligned activity and social panels. No content-dependent zoom. */
+#profile-overview:not([hidden]){
+  display:grid;grid-template-columns:minmax(175px,24%) minmax(0,1fr);
+  flex:1;min-height:min-content;gap:var(--profile-gap);
+  padding:0;border:0;align-items:stretch;background:transparent;
+}
+.menu-dialog[data-section=profile] .profile-character{
+  min-height:0;min-width:0;border-radius:14px;border:1px solid var(--profile-edge);
+  background:linear-gradient(160deg,#a8d9ee22,#123e5733),url("./assets/profile-landscape.webp") 48% center/cover;
+  box-shadow:inset 0 0 0 1px #ffffff2a;
+}
+body.theme-dark .menu-dialog[data-section=profile] .profile-character{
+  background:linear-gradient(150deg,#203b5233,#122d4666),url("./assets/profile-landscape.webp") 48% center/cover;
+}
+#profile-overview .profile-details{
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:auto auto auto minmax(min-content,1fr) auto;
+  gap:var(--profile-gap);min-width:0;min-height:0;align-content:stretch;
+}
+#profile-overview .profile-details>*{grid-column:1/-1;min-width:0}
+#profile-overview .profile-identity{grid-column:span 7;flex-wrap:wrap;gap:8px;align-content:center}
+#profile-overview .profile-uid{grid-column:span 5;gap:6px}
+#profile-overview .profile-identity-extras,#profile-overview .profile-collection{grid-column:span 6}
+#profile-overview .profile-activity-card{grid-column:span 7;align-self:stretch}
+#profile-overview .profile-social{grid-column:span 5;align-self:stretch}
+#profile-overview #profile-display-name{font-size:calc(clamp(19px,2vw,31px)*var(--text-scale,1));line-height:1.12}
+#profile-overview .profile-name-row{flex:1 1 120px}
+#profile-overview .profile-uid strong{margin-left:2px;overflow-wrap:anywhere}
+#profile-overview .profile-uid span{font-size:calc(13px*var(--text-scale,1))}
+#profile-overview .profile-identity-extras,#profile-overview .profile-collection,#profile-overview .profile-extra-nav{gap:var(--profile-gap)}
+.menu-dialog[data-section=profile] #profile-overview :is(.profile-identity-extras,.profile-collection,.profile-extra-nav) button{
+  min-width:0;min-height:clamp(38px,5.7vh,56px);padding:6px 7px;
+  font-size:calc(clamp(12px,1.1vw,14px)*var(--text-scale,1));line-height:1.2;overflow-wrap:anywhere;
+  border-radius:9px;justify-content:center;text-align:center;
+}
+#profile-overview .profile-identity-extras button{flex-direction:column;gap:3px}
+#profile-overview .profile-identity-extras button span{font-size:calc(11px*var(--text-scale,1))}
+#profile-overview .profile-collection button span{font-size:16px}
+#profile-overview .profile-columns{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--profile-gap);min-height:0}
+#profile-overview .profile-column{display:flex;flex-direction:column;gap:var(--profile-gap);min-height:0}
+#profile-overview .profile-primary .profile-about{
+  flex:1 1 auto;min-height:clamp(90px,15vh,190px);position:relative;
+  background:linear-gradient(90deg,#e3f4f9fa 5%,#e3f4f9ca 55%,#e3f4f94d),var(--profile-art,url("./assets/profile-landscape.webp")) right center/cover;
+}
+body.theme-dark #profile-overview .profile-primary .profile-about{
+  background:linear-gradient(90deg,#20384df5 5%,#20384dc2 55%,#20384d55),var(--profile-art,url("./assets/profile-landscape.webp")) right center/cover;
+}
+#profile-overview #profile-bio-display,#profile-overview #profile-language-display{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+  overflow:hidden;overflow-wrap:anywhere;max-height:none;
+}
+#profile-overview #profile-language-display{-webkit-line-clamp:2}
+.menu-dialog[data-section=profile] #profile-backgrounds{
+  display:inline-flex;width:auto;min-height:28px;margin-top:5px;padding:3px 9px!important;
+  border:1px solid var(--profile-edge);border-radius:6px;background:var(--profile-surface);
+  font-size:calc(12px*var(--text-scale,1));color:var(--profile-ink);
+}
+#profile-overview .profile-stats{flex:0 0 auto}
+#profile-overview #profile-stats{margin-top:6px}
+#profile-overview .profile-secondary>.profile-card{flex:1 1 auto;min-height:0}
+#profile-overview .profile-secondary>:is(#profile-mail,#profile-status-card){display:flex;flex-direction:column;align-items:stretch;justify-content:center}
+#profile-overview .profile-link-card strong{font-size:calc(15px*var(--text-scale,1))}
+#profile-overview .profile-link-card span{font-size:calc(13px*var(--text-scale,1));overflow-wrap:anywhere}
+#profile-overview #profile-mail-address{min-width:0;font-size:calc(13px*var(--text-scale,1));overflow-wrap:anywhere}
+#profile-overview :is(#profile-status-thumb,#profile-status-video){max-height:42px;width:auto;max-width:100%;object-fit:contain}
+#profile-overview .profile-activity-card{display:flex;flex-direction:column;justify-content:center}
+#profile-overview .profile-activity-grid{
+  width:100%;max-width:620px;height:auto;aspect-ratio:53/7;margin:6px 0;
+  grid-auto-columns:minmax(0,1fr);gap:clamp(1px,.15vw,3px);
+}
+#profile-overview .profile-activity-grid span{min-height:0;aspect-ratio:1}
+#profile-overview .activity-legend{flex-wrap:wrap;gap:4px;font-size:11px}
+#profile-mode-activity{min-width:0;overflow-wrap:anywhere}
+#profile-overview .profile-social{display:flex;flex-direction:column;justify-content:center}
+#profile-overview .profile-social-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;margin-top:5px}
+.menu-dialog[data-section=profile] #profile-overview .profile-social-list button{
+  box-sizing:border-box;position:relative;display:grid;place-items:center;
+  width:100%;min-width:0;min-height:0;height:clamp(32px,5.4vh,53px);
+  padding:4px!important;border:1px solid var(--profile-edge);border-radius:9px;
+  background:var(--profile-surface);color:var(--profile-ink);transition:background .18s,border-color .18s,transform .18s;
+}
+#profile-overview .profile-social-list svg{display:block;width:clamp(21px,2.1vw,30px);height:clamp(21px,2.1vw,30px);fill:none;stroke:none}
+.menu-dialog[data-section=profile] #profile-overview .profile-social-list button[data-linked=true]{border-color:#35a387;box-shadow:inset 0 -3px #35a387}
+.menu-dialog[data-section=profile] #profile-overview .profile-social-list button:hover{border-color:var(--profile-accent);background:#9ed8e433}
+.menu-dialog[data-section=profile] #profile-overview .profile-social-list button:focus-visible{outline-offset:1px}
+
+/* Editing replaces the dashboard rather than expanding it. */
+#profile-editor:not([hidden]){
+  display:flex;flex-direction:column;flex:1;gap:var(--profile-gap);
+  min-width:0;min-height:min-content;box-sizing:border-box;
+  padding:clamp(12px,2vw,24px);border:1px solid var(--profile-edge);border-radius:14px;
+  background:var(--profile-surface);
+}
+.profile-editor-heading{padding:0 0 10px;border-bottom:1px solid var(--profile-edge)}
+.profile-editor-heading h3{margin:0 0 5px;font-size:clamp(21px,2vw,28px)}
+.profile-editor-heading p{margin:0;color:var(--profile-muted);font-size:14px}
+.profile-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:var(--profile-gap);flex:1;align-content:center}
+.menu-dialog[data-section=profile] .profile-editor-grid .profile-card{padding:clamp(12px,1.6vw,22px);display:flex;flex-direction:column;gap:8px;box-shadow:none}
+.menu-dialog[data-section=profile] .profile-editor-grid .profile-card h3{font-size:calc(19px*var(--text-scale,1));margin-bottom:8px}
+.menu-dialog[data-section=profile] .profile-editor-grid label{margin:0;font-size:calc(14px*var(--text-scale,1));color:var(--profile-ink)}
+.menu-dialog[data-section=profile] .profile-editor-grid :is(input,select){width:100%;min-height:44px;font-size:calc(15px*var(--text-scale,1))}
+#profile-name-hint,#profile-presence+p{margin:0}
+#profile-bio{width:100%;min-height:clamp(120px,25vh,280px);max-height:45dvh;resize:vertical;font-size:calc(15px*var(--text-scale,1));line-height:1.5}
+.profile-visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#profile-language-chips{margin:0;gap:5px}
+.menu-dialog[data-section=profile] #profile-language-chips button{min-height:32px;padding:4px 7px;font-size:12px}
+#profile-language-editor .profile-input-row{flex-wrap:wrap}
+#profile-language-editor .profile-input-row select{flex:1 1 130px;width:auto}
+#profile-edit-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:var(--profile-gap);border-top:1px solid var(--profile-edge);margin-top:auto}
+.menu-dialog[data-section=profile] #profile-save{background:#197698;color:white;border-color:#197698;min-width:140px;font-weight:750}
+.menu-dialog[data-section=profile] #profile-save:hover{background:#126181}
+#profile-detail-view:not([hidden]){flex:1;min-height:0;height:auto;overflow:visible;padding:clamp(12px,2vw,24px)}
+#profile-detail-view>h3{font-size:clamp(21px,2vw,28px);margin-top:12px}
+#profile-detail-view .profile-detail-grid{gap:var(--profile-gap)}
+#profile-detail-view .profile-detail-grid .profile-card{min-height:100px}
+#profile-detail-social{max-width:640px;margin:clamp(16px,3vh,28px) auto}
+#profile-detail-extra p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Short landscape layouts use compact rows; the editor never exposes read-only cards. */
+@media(max-height:760px) and (min-width:850px){
+  .menu-dialog[data-page][data-section=profile][open]{--profile-gap:6px;--profile-pad:8px;padding:10px 15px}
+  #profile-overview .profile-identity-extras button,#profile-overview .profile-collection button,#profile-overview .profile-extra-nav button{min-height:36px}
+  #profile-overview .profile-primary .profile-about{min-height:75px}
+  #profile-overview .profile-card p{font-size:calc(13px*var(--text-scale,1))}
+  #profile-overview #profile-display-name{font-size:calc(23px*var(--text-scale,1))}
+  #profile-overview .profile-activity-grid{max-width:500px}
+  #profile-overview .profile-social-list{gap:4px}
+  #profile-overview .profile-social-list button{height:36px}
+  #profile-overview .profile-status-thumb{max-height:32px}
+  #profile-editor:not([hidden]){padding:12px}
+  .profile-editor-grid{gap:8px}
+}
+@media(max-width:1050px) and (min-width:761px){
+  #profile-overview:not([hidden]){grid-template-columns:minmax(110px,19%) minmax(0,1fr)}
+  #profile-overview .profile-identity{grid-column:span 7}
+  #profile-overview .profile-uid{grid-column:span 5}
+  #profile-overview .profile-collection button span{display:none}
+  #profile-overview .profile-identity-extras button span{font-size:10px}
+}
+@media(max-width:760px){
+  .menu-dialog[data-page][data-section=profile][open]{--profile-gap:6px;--profile-pad:8px;padding:8px}
+  #profile-overview:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .menu-dialog[data-section=profile] .profile-character{min-height:clamp(46px,9vh,76px);height:clamp(46px,9vh,76px);padding:0}
+  #profile-overview .profile-details{grid-template-rows:auto auto auto auto auto auto;gap:6px}
+  #profile-overview .profile-identity,#profile-overview .profile-uid{grid-column:1/-1}
+  #profile-overview .profile-identity-extras,#profile-overview .profile-collection{grid-column:1/-1}
+  #profile-overview .profile-identity-extras button{flex-direction:row;gap:4px}
+  #profile-overview .profile-collection button span{display:none}
+  #profile-overview .profile-extra-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #profile-overview .profile-columns{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:6px}
+  #profile-overview .profile-primary .profile-about{min-height:72px}
+  #profile-overview .profile-secondary>.profile-card{flex:1}
+  #profile-overview .profile-activity-card,#profile-overview .profile-social{grid-column:1/-1}
+  #profile-overview .profile-social-list{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:3px}
+  #profile-overview .profile-social-list svg{width:21px;height:21px}
+  .menu-dialog[data-section=profile] #profile-overview .profile-social-list button{height:34px;padding:2px!important}
+  #profile-overview .profile-game-day{font-size:12px}
+  #profile-overview .profile-game-day span:last-child{display:none}
+  #profile-overview .profile-link-card span{font-size:12px}
+  #profile-overview .profile-card p{font-size:13px}
+  #profile-overview .profile-identity .profile-name-row{flex-basis:110px}
+  .profile-editor-grid{grid-template-columns:minmax(0,1fr);align-content:start}
+  #profile-editor:not([hidden]){padding:10px}
+  .menu-dialog[data-section=profile] .profile-editor-grid .profile-card{padding:10px;gap:5px}
+  .menu-dialog[data-section=profile] .profile-editor-grid .profile-card h3{font-size:17px;margin:0}
+  #profile-bio{min-height:100px}
+  #profile-edit-actions{position:sticky;bottom:0;padding:8px 0;background:var(--profile-surface);z-index:1}
+  #profile-edit-actions button{flex:1}
+}
+@media(max-width:360px){#profile-overview .profile-social-list{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.menu-dialog[data-section=profile] #profile-overview .profile-social-list button{transition:none}}
+body.settings-reduced .menu-dialog[data-section=profile] #profile-overview .profile-social-list button{transition:none}

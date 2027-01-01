@@ -5,6 +5,7 @@ import "./menu-refresh.css";
 import "./menu.css";
 import "./profile.css";
 import "./menu-polish.css";
+import "./profile-layout.css";
 import {mountActivities,activityTitles,type Activity} from "./menu-activities";
 import {mountEventCarousel} from "./menu-events";
 import {mountSocialPanel} from "./social-panel";

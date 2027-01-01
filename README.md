@@ -473,9 +473,11 @@ and respects reduced motion. Populate the published event, update and mission
 lists in `src/menu-events.ts`; empty lists are intentional. No missions,
 event art, prizes, draws or currency mechanics are invented.
 
-The profile uses a compact desktop overview, square close controls, icon-only
-social links and hides unselected presence. Smaller screens and enlarged
-accessibility text may still scroll to keep all content accessible. Settings
+The profile uses a viewport-responsive dashboard with a reserved character area,
+aligned icon-only social links and a separate identity/bio/languages editor.
+Overview, editor and detail views share the same full-page frame. Normal desktop
+layouts fit without scrolling; short or narrow screens and enlarged accessibility
+text can scroll rather than hide content. Unselected presence is hidden. Settings
 include Light/Dark UI theme, Keybinds, FPS, room acknowledgement ping, rolling
 one-second CPS and incoming friend request permission. The local social server
 enforces the latter for new requests after preference synchronization. The

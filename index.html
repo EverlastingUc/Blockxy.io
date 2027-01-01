@@ -92,14 +92,7 @@
                     <button id="profile-edit" type="button">Edit</button>
                     <button id="profile-share" type="button" title="Share profile and QR code" aria-label="Share profile and QR code"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m-6 8 6 4"/></svg></button>
                   </div>
-                  <div id="profile-name-editor" class="profile-card" hidden>
-                    <label for="profile-name">Username</label>
-                    <input id="profile-name" type="text" maxlength="15" autocomplete="off" spellcheck="false" aria-describedby="profile-name-hint" placeholder="Enter a local username" />
-                    <p id="profile-name-hint">3–15 letters, numbers or underscores. Global availability is not checked yet.</p>
-                    <label for="profile-presence">Preferred presence</label>
-                    <select id="profile-presence"><option value="">Not selected</option><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option></select>
-                    <p>Saved on this device. Live presence is not connected.</p>
-                  </div>
+
                   <div class="profile-card profile-uid">
                     <span>UID <strong id="profile-uid">Not assigned yet</strong></span>
                     <button id="profile-copy-uid" type="button" disabled>Copy</button>
@@ -111,17 +104,13 @@
                     <button id="profile-medals" type="button">Medals <span aria-hidden="true">›</span></button>
                   </nav>
                   <nav class="profile-extra-nav" aria-label="More profile details"><button id="profile-history" type="button">Match history</button><button id="profile-gallery-card" type="button">Gallery</button><button id="profile-honor" type="button">Honor score</button><button id="profile-wishlist" type="button">Wishlist</button></nav>
-                  <section class="profile-card profile-activity-card"><div class="profile-activity-heading"><h3>Game activity</h3><span id="profile-activity-total">0 games played</span></div><div id="profile-activity-grid" class="profile-activity-grid" aria-label="Games played over the past year"></div><div class="activity-legend"><span id="profile-activity-date">Past year</span><span id="profile-mode-activity"></span><span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More</span></div></section>
+
                   <div class="profile-columns">
                     <div class="profile-column profile-primary">
                       <section class="profile-card profile-about">
                         <h3><button id="profile-about-full" class="profile-text-link" type="button" aria-label="Read full About me">About me <span aria-hidden="true">›</span></button></h3>
-                        <p id="profile-bio-display">No bio yet.</p><button id="profile-backgrounds" type="button" class="profile-text-link">Background collection ›</button>
-                        <div id="profile-bio-editor" hidden>
-                          <label for="profile-bio">About me</label>
-                          <textarea id="profile-bio" maxlength="400" rows="4" placeholder="Tell players about yourself" aria-describedby="profile-bio-count"></textarea>
-                          <p id="profile-bio-count" class="profile-counter">0 / 400</p>
-                        </div>
+                        <p id="profile-bio-display">No bio yet.</p><button id="profile-backgrounds" type="button" class="profile-text-link">Backgrounds</button>
+
                       </section>
                       <section class="profile-card profile-stats">
                         <h3>Stats</h3>
@@ -134,33 +123,56 @@
                       <section class="profile-card">
                         <h3><button id="profile-languages-full" class="profile-text-link" type="button" aria-label="View all languages">Languages <span aria-hidden="true">›</span></button></h3>
                         <p id="profile-language-display">None selected</p>
-                        <div id="profile-language-editor" hidden>
+
+                      </section>
+                      <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button>
+                      <section id="profile-mail" class="profile-card profile-mail-card"><strong>Blockxymail</strong><div><span id="profile-mail-address">No mailbox assigned</span><button id="profile-copy-mail" type="button" title="Copy Blockxymail" aria-label="Copy Blockxymail" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div></section>
+
+                    </div>
+                  </div>
+
+                  <section class="profile-card profile-activity-card"><div class="profile-activity-heading"><h3>Game activity</h3><span id="profile-activity-total">0 games played</span></div><div id="profile-activity-grid" class="profile-activity-grid" aria-label="Games played over the past year"></div><div class="activity-legend"><span id="profile-activity-date">Past year</span><span id="profile-mode-activity"></span><span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More</span></div></section>
+                      <section class="profile-card profile-social">
+                        <h3>Social links</h3>
+                        <div class="profile-social-list" aria-label="Supported social platforms">
+                          <button id="profile-youtube" type="button" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="#ff2838"/><path d="m10 9 5 3-5 3z" fill="white"/></svg></button>
+                          <button id="profile-reddit" type="button" aria-label="Reddit" title="Reddit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ff4500"/><path d="M12 8.8 13.2 4.8l4.1 1" stroke="white" stroke-width="1.4" fill="none"/><circle cx="18" cy="6" r="1.6" fill="white"/><ellipse cx="12" cy="13" rx="6.5" ry="4.3" fill="white"/><circle cx="6" cy="11" r="1.9" fill="white"/><circle cx="18" cy="11" r="1.9" fill="white"/><circle cx="9.5" cy="12.5" r="1" fill="#ff4500"/><circle cx="14.5" cy="12.5" r="1" fill="#ff4500"/><path d="M9 15q3 2 6 0" stroke="#ff4500" fill="none"/></svg></button>
+                          <button id="profile-instagram" type="button" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="#e24c8d" stroke-width="2.3"/><circle cx="12" cy="12" r="4" fill="none" stroke="#e24c8d" stroke-width="2.3"/><circle cx="17.4" cy="6.7" r="1.3" fill="#e24c8d"/></svg></button>
+                          <button id="profile-snapchat" type="button" aria-label="Snapchat" title="Snapchat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#ffed32"/><path d="M12 5c-3 0-4 2-4 5 0 2-2 2-3 3 0 1 2 1 3 2l1 2 3-1 3 1 1-2c1-1 3-1 3-2-1-1-3-1-3-3 0-3-1-5-4-5z" fill="white" stroke="#161616" stroke-width=".9"/></svg></button>
+                          <button id="profile-discord" type="button" aria-label="Discord" title="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6c4-2 8-2 12 0l3 10c-2 2-4 3-6 3l-1-2h-4l-1 2c-2 0-4-1-6-3z" fill="#6674ff"/><circle cx="9" cy="12" r="1.6" fill="white"/><circle cx="15" cy="12" r="1.6" fill="white"/></svg></button><button id="profile-pinterest" type="button" aria-label="Pinterest" title="Pinterest"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#c71b32"/><path d="M9 20 12 8m-2 7c-5-5 1-12 5-8 4 4-1 10-4 6" stroke="white" stroke-width="2.3" fill="none"/></svg></button><button id="profile-x" type="button" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h4.8L20 21h-4.8L4 3Zm16 0L4 21" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button><button id="profile-twitch" type="button" aria-label="Twitch" title="Twitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h19v13l-6 5h-4l-4 3v-4H3z" fill="#9256ed"/><path d="M8 5h12v10l-4 4h-4l-3 2v-4H8z" fill="white"/><path d="M12 8v5m5-5v5" stroke="#9256ed" stroke-width="2"/></svg></button><button id="profile-facebook" type="button" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1877f2"/><path d="M13 21V8q0-3 4-2m-8 6h8" fill="none" stroke="white" stroke-width="2.8"/></svg></button><button id="profile-linkedin" type="button" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="#0a66c2"/><path d="M7 11v7m5 0v-7m0 3q5-5 5 1v3" stroke="white" stroke-width="2.2" fill="none"/><circle cx="7" cy="7" r="1.3" fill="white"/></svg></button>
+                        </div>
+                      </section>
+                </div>
+              </div>
+              <section id="profile-editor" class="profile-editor" hidden aria-labelledby="profile-editor-title">
+                <header class="profile-editor-heading"><h3 id="profile-editor-title">Edit profile</h3><p>Update your identity, bio and spoken languages.</p></header>
+                <div class="profile-editor-grid">
+                  <div id="profile-name-editor" class="profile-card" hidden><h3>Identity</h3>
+                    <label for="profile-name">Username</label>
+                    <input id="profile-name" type="text" maxlength="15" autocomplete="off" spellcheck="false" aria-describedby="profile-name-hint" placeholder="Enter a local username" />
+                    <p id="profile-name-hint">3–15 letters, numbers or underscores.</p>
+                    <label for="profile-presence">Preferred presence</label>
+                    <select id="profile-presence"><option value="">Not selected</option><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option></select>
+                    <p>Local presence preference.</p>
+                  </div>
+                        <div id="profile-bio-editor" class="profile-card" hidden><h3>About me</h3>
+                          <label for="profile-bio" class="profile-visually-hidden">About me</label>
+                          <textarea id="profile-bio" maxlength="400" rows="4" placeholder="Tell players about yourself" aria-describedby="profile-bio-count"></textarea>
+                          <p id="profile-bio-count" class="profile-counter">0 / 400</p>
+                        </div>
+                        <div id="profile-language-editor" class="profile-card" hidden><h3>Languages</h3>
                           <label for="profile-language">Add a spoken language</label>
                           <div id="profile-language-chips" class="profile-language-chips" aria-label="Selected languages"></div>
                           <div class="profile-input-row">
                           <select id="profile-language"><option value="">Choose a language</option><option>English</option><option>Hindi</option><option>Marathi</option><option>Bengali</option><option>Tamil</option><option>Telugu</option><option>Spanish</option><option>French</option><option>German</option><option>Arabic</option><option>Japanese</option><option>Korean</option><option>Portuguese</option><option>Chinese</option><option>Other</option></select><button id="profile-language-add" type="button">Add</button></div>
                         </div>
-                      </section>
-                      <button id="profile-status-card" class="profile-card profile-link-card" type="button"><strong>Status</strong><span id="profile-status-summary">No camera captures yet</span><img id="profile-status-thumb" alt="Latest local status screenshot" hidden /><video id="profile-status-video" muted playsinline preload="metadata" aria-hidden="true" hidden></video></button>
-                      <section id="profile-mail" class="profile-card profile-mail-card"><strong>Blockxymail</strong><div><span id="profile-mail-address">No mailbox assigned</span><button id="profile-copy-mail" type="button" title="Copy Blockxymail" aria-label="Copy Blockxymail" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div></section>
-                      <section class="profile-card profile-social">
-                        <h3>Social links</h3>
-                        <div class="profile-social-list" aria-label="Supported social platforms">
-                          <button id="profile-youtube" type="button" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="#e12626" stroke="none"/><path d="m10 9 5 3-5 3z" fill="white" stroke="none"/></svg></button>
-                          <button id="profile-reddit" type="button" aria-label="Reddit" title="Reddit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ff4500" stroke="none"/><ellipse cx="12" cy="13" rx="6.5" ry="4.5" fill="white"/><circle cx="6" cy="11" r="2" fill="white"/><circle cx="18" cy="11" r="2" fill="white"/><path d="m12 9 1-5 4 1" stroke="white" fill="none"/><circle cx="18" cy="5" r="1.5" fill="white"/><circle cx="9.5" cy="12.5" r="1" fill="#ff4500"/><circle cx="14.5" cy="12.5" r="1" fill="#ff4500"/><path d="M9 15q3 2 6 0" stroke="#ff4500" fill="none"/></svg></button>
-                          <button id="profile-instagram" type="button" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="#ca397c" stroke-width="2.5"/><circle cx="12" cy="12" r="4" fill="none" stroke="#ca397c" stroke-width="2.5"/><circle cx="17.5" cy="6.7" r="1.3" fill="#ca397c"/></svg></button>
-                          <button id="profile-snapchat" type="button" aria-label="Snapchat" title="Snapchat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#ffef36"/><path d="M12 5c-3 0-4 2-4 5 0 2-2 2-3 3 0 1 2 1 3 2l1 2 3-1 3 1 1-2c1-1 3-1 3-2-1-1-3-1-3-3 0-3-1-5-4-5z" fill="white" stroke="#222" stroke-width="1"/></svg></button>
-                          <button id="profile-discord" type="button" aria-label="Discord" title="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6c4-2 8-2 12 0l3 10c-2 2-4 3-6 3l-1-2h-4l-1 2c-2 0-4-1-6-3z" fill="#5865f2"/><circle cx="9" cy="12" r="1.7" fill="white"/><circle cx="15" cy="12" r="1.7" fill="white"/></svg></button><button id="profile-pinterest" type="button" aria-label="Pinterest" title="Pinterest"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#bd081c" stroke="none"/><path d="M9 20 12 8m-2 7c-5-5 1-12 5-8 4 4-1 10-4 6" stroke="white" stroke-width="2.3" fill="none"/></svg></button><button id="profile-x" type="button" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h5l11 18h-5zM20 3 4 21" stroke="currentColor" stroke-width="2" fill="none"/></svg></button><button id="profile-twitch" type="button" aria-label="Twitch" title="Twitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h19v13l-6 5h-4l-4 3v-4H3z" fill="#9146ff" stroke="none"/><path d="M8 5h12v10l-4 4h-4l-3 2v-4H8z" fill="white"/><path d="M12 8v5m5-5v5" stroke="#9146ff" stroke-width="2"/></svg></button><button id="profile-facebook" type="button" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1877f2" stroke="none"/><path d="M13 21V7q0-3 4-2m-8 7h8" fill="none" stroke="white" stroke-width="3"/></svg></button><button id="profile-linkedin" type="button" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3" fill="#0a66c2" stroke="none"/><path d="M7 11v7m5 0v-7m0 3q5-5 5 1v3" stroke="white" stroke-width="2.4" fill="none"/><circle cx="7" cy="7" r="1.4" fill="white"/></svg></button>
-                        </div>
-                      </section>
-                    </div>
-                  </div>
+
+                </div>
                   <div id="profile-edit-actions" class="profile-edit-actions" hidden>
                     <button id="profile-cancel" type="button">Cancel</button>
                     <button id="profile-save" type="button">Save profile</button>
                   </div>
-                </div>
-              </div>
+              </section>
               <section id="profile-detail-view" class="profile-card profile-detail-view" hidden aria-labelledby="profile-detail-title">
                 <button id="profile-back" type="button">‹ Back to profile</button>
                 <h3 id="profile-detail-title"></h3>
