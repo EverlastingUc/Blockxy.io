@@ -1,3 +1,5 @@
+import {URL} from "node:url";
+import {communityAction,communityAdmin} from "./community.mjs";
 import { Buffer } from "node:buffer";
 import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
@@ -11,6 +13,8 @@ const clean = (value, max, required = true) => {
   return value.trim();
 };
 const limit = (list, count) => { if (list.length >= count) fail("Storage limit reached.", 409); };
+const profileHosts={YouTube:["youtube.com","www.youtube.com","m.youtube.com"],Reddit:["reddit.com","www.reddit.com","old.reddit.com"],Instagram:["instagram.com","www.instagram.com"],Snapchat:["snapchat.com","www.snapchat.com"],Discord:["discord.com","www.discord.com"],Pinterest:["pinterest.com","www.pinterest.com"],X:["x.com","www.x.com","twitter.com","www.twitter.com"],Twitch:["twitch.tv","www.twitch.tv"],Facebook:["facebook.com","www.facebook.com","m.facebook.com"],LinkedIn:["linkedin.com","www.linkedin.com"]};
+const profileLinks=value=>Object.fromEntries(Object.entries(profileHosts).flatMap(([platform,hosts])=>{try{const raw=value?.[platform];if(typeof raw!=="string"||raw.length>512)return [];const url=new URL(raw);if(url.protocol!=="https:"||url.username||url.password||url.port||!hosts.includes(url.hostname)||url.pathname==="/")return [];url.search="";url.hash="";return [[platform,url.href]];}catch{return [];}}));
 const tokenValid = token => typeof token === "string" && /^[a-f0-9]{64}$/.test(token);
 const pair = (a, b) => [a, b].sort().join(":");
 export function createSocialStore(file, now = Date.now) {
@@ -50,6 +54,9 @@ export function createSocialStore(file, now = Date.now) {
         d.users.push(u);
       }
       u.name = name; u.presence = preferred;
+      if(input.links&&typeof input.links==="object")u.links=profileLinks(input.links);
+      if(typeof input.bio==="string")u.bio=clean(input.bio,400,false);
+      if(Array.isArray(input.languages))u.languages=input.languages.filter(x=>typeof x==="string"&&x.length<=24).slice(0,15);
       if(typeof input.allowFriendRequests==="boolean")u.allowFriendRequests=input.allowFriendRequests;
       return u;
     });
@@ -74,6 +81,7 @@ export function createSocialStore(file, now = Date.now) {
   function action(token, op, input = {}) {
     if (op === "connect") return connect(token,input);
     const me = identify(token);
+    if(["public-profile","profile-backgrounds","profile-background-select"].includes(op)||typeof op==="string"&&(op.startsWith("community-")||op.startsWith("extension-")||op==="extensions-state"))return communityAction({db,mutate,me,op,input,now,blocked,publicUser});
     if (!me) fail("Connect your local profile first.", 401);
     if (op === "state") return snapshot(me);
     if(op==="profile-visitors"){
@@ -177,7 +185,7 @@ export function createSocialStore(file, now = Date.now) {
       return n.id;
     });
   }
-  return {action,publish};
+  return {action,publish,admin:(op,input)=>communityAdmin({db,mutate,op,input})};
 }
 export function adminAllowed(supplied, expected) {
   return typeof expected==="string" && expected.length>=32 && typeof supplied==="string" &&

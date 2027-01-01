@@ -13,7 +13,7 @@ type Conversation = {id:string;subject:string;messages:{id:string;sender:User;bo
 type StorageLike = Pick<Storage,"getItem"|"setItem">;
 const key = "blockxy.social.device.v1";
 const timestamp = (at:number) => new Date(at).toLocaleString();
-export function mountSocialPanel(storage?:StorageLike) {
+export function mountSocialPanel(storage?:StorageLike,openPublic?:(uid:string)=>void) {
   const el = (id:string) => document.querySelector<HTMLElement>("#"+id)!;
   let token = "", data:Snapshot|undefined, section:Section|undefined, tab="Friends", page=0, generation=0;
   let polling=false;
@@ -44,12 +44,13 @@ export function mountSocialPanel(storage?:StorageLike) {
     if(!friends.length)rail.append(node("p","No friends yet","friends-empty"));
     else for(const r of friends.slice(0,20))rail.append(node("p",r.user.name+" · "+r.user.presence,"friends-empty"));
     if(data){
-      el("profile-mail").querySelector?.("span")?.replaceChildren(data.me.address);
+      el("profile-mail-address").textContent=data.me.address;(el("profile-copy-mail") as HTMLButtonElement).disabled=false;
       el("profile-uid").textContent=data.me.id;
       const copy=el("profile-copy-uid") as HTMLButtonElement;copy.disabled=false;
     }
   }
   el("profile-copy-uid").addEventListener("click",()=>{if(data&&typeof navigator!=="undefined")void navigator.clipboard?.writeText(data.me.id).catch(()=>undefined);});
+  el("profile-copy-mail").addEventListener("click",()=>{if(data&&typeof navigator!=="undefined")void navigator.clipboard?.writeText(data.me.address).catch(()=>undefined);});
   let lastFriendPreference:boolean|undefined;
   async function syncFriendPreference(){
     if(!token||!storage)return;
@@ -80,7 +81,7 @@ export function mountSocialPanel(storage?:StorageLike) {
         token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
         storage.setItem(key,token);
       }
-      await api("connect",{name:p.name,presence:p.presence??"online",allowFriendRequests:loadPreferences(storage).allowFriendRequests});lastFriendPreference=undefined;await refresh(false);
+      await api("connect",{name:p.name,bio:p.bio??"",languages:p.languages??[],links:p.socialLinks??{},presence:p.presence??"online",allowFriendRequests:loadPreferences(storage).allowFriendRequests});lastFriendPreference=undefined;await refresh(false);
     });
   }
   function tabs(root:HTMLElement,names:string[]){
@@ -97,7 +98,7 @@ export function mountSocialPanel(storage?:StorageLike) {
   }
   function userCard(user:User){
     if(!data||!confirm("Open "+user.name+"'s profile? Your username and visit time will be visible to that player."))return;
-    void run(async()=>{const ticket=generation;const viewed=await api<User>("profile-view",{target:user.id});if(ticket===generation)viewingUser=viewed;});
+    void run(async()=>{const ticket=generation;const viewed=await api<User>("profile-view",{target:user.id});if(ticket===generation){if(openPublic)openPublic(viewed.id);else viewingUser=viewed;}});
   }
   function render(){
     if(!section)return;
@@ -168,9 +169,9 @@ export function mountSocialPanel(storage?:StorageLike) {
     }).catch(()=>{/* explicit refresh reports service failure */}).finally(()=>{polling=false;});};
     window.setInterval(poll,15000);poll();
   }
-  return {syncFriendPreference,
+  return {syncFriendPreference,api,
     async getVisitors(){if(!token)throw Error("Connect your profile to the social service to see visitors.");return api<ProfileVisitor[]>("profile-visitors");},
-    async getShareUrl(){if(!data){if(!token)throw Error("Connect your profile to the social service to share it.");await refresh(false);}if(!data)throw Error("Connect your profile first.");const url=new URL(location.pathname,location.origin);url.searchParams.set("player",data.me.id);return url.href;},
+    async getShareUrl(){if(!data){if(!token)throw Error("Connect your profile to the social service to share it.");await refresh(false);}if(!data)throw Error("Connect your profile first.");const url=new URL(location.pathname,location.origin);url.hash="/profile/"+encodeURIComponent(data.me.id);return url.href;},
     openShared(uid:string){generation++;section="friends";tab="Friends";error="";sharedTarget=uid;render();if(token)void run(()=>refresh(false));},
     open(next:Section){generation++;sharedTarget=undefined;section=next;tab=next==="friends"?"Friends":"Inbox";page=0;filter="";error="";target=null;compose=undefined;conversation=undefined;viewingUser=undefined;replyBody="";render();if(token)void run(()=>refresh(false));},
     close(){generation++;sharedTarget=undefined;section=undefined;compose=undefined;conversation=undefined;viewingUser=undefined;}};

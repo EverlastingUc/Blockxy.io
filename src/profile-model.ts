@@ -10,7 +10,7 @@ export const PRESENCE_NAMES: Record<ProfilePresence, string> = {
   online: "Online", idle: "Idle", dnd: "Do not disturb",
 };
 
-export const SOCIAL_PLATFORMS = ["YouTube", "Reddit", "Instagram", "Snapchat", "Discord"] as const;
+export const SOCIAL_PLATFORMS = ["YouTube", "Reddit", "Instagram", "Snapchat", "Discord", "Pinterest", "X", "Twitch", "Facebook", "LinkedIn"] as const;
 export type SocialPlatform = typeof SOCIAL_PLATFORMS[number];
 export type SocialLinks = Partial<Record<SocialPlatform, string>>;
 const socialHosts: Record<SocialPlatform, readonly string[]> = {
@@ -19,6 +19,7 @@ const socialHosts: Record<SocialPlatform, readonly string[]> = {
   Instagram: ["instagram.com", "www.instagram.com"],
   Snapchat: ["snapchat.com", "www.snapchat.com"],
   Discord: ["discord.com", "www.discord.com"],
+  Pinterest: ["pinterest.com", "www.pinterest.com"], X: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"], Twitch: ["twitch.tv", "www.twitch.tv"], Facebook: ["facebook.com", "www.facebook.com", "m.facebook.com"], LinkedIn: ["linkedin.com", "www.linkedin.com"],
 };
 
 export function usernameError(value: string): string | undefined {
@@ -64,7 +65,7 @@ export function normalizeSocialLinks(value: unknown): SocialLinks {
 }
 
 export type CaptureKind = "screenshot" | "video";
-export type ProfileCapture = { id: string; kind: CaptureKind; blob: Blob; capturedAt?: number; published?: boolean };
+export type ProfileCapture = { id: string; kind: CaptureKind; blob: Blob; capturedAt?: number; published?: boolean; purpose?: "gallery" | "status"; publishedAt?: number };
 export type CaptureFilter = "all" | "published" | CaptureKind;
 
 export function filterCaptures(captures: readonly ProfileCapture[], filter: CaptureFilter): ProfileCapture[] {

@@ -1,4 +1,4 @@
-import {activityDays,activityLevel,readActivity} from "./profile-activity";
+import {activityDays,activityLevel,readActivity,readModeActivity} from "./profile-activity";
 import type {ProfileVisitor} from "./social-panel";
 import {MAX_GALLERY_BYTES,MAX_GALLERY_COUNT,type CaptureLibrary} from "./profile-captures";
 import {readFirstPlay,nextGameDay} from "./profile-game-day";
@@ -16,17 +16,19 @@ type ProfilePanelOptions = {
   captureLibrary?: CaptureLibrary;
   getVisitors?:()=>Promise<ProfileVisitor[]>;
   getShareUrl?:()=>Promise<string>;
+  getArt?:()=>Promise<{items:{id:string;name:string;image:string}[];selected:string}>;
+  selectArt?:(id:string)=>Promise<unknown>;
 };
 
-type ExtraId="about-full"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share";
-type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "mail" | "game-day";
+type ExtraId="about-full"|"languages-full"|"title-card"|"emblem"|"history"|"honor"|"wishlist"|"visitors"|"share"|"backgrounds";
+type DetailId = ExtraId | "achievements" | "trophies" | "medals" | "stats" | "status-card" | "gallery-card" | "mail" | "game-day";
 const details: ReadonlyArray<readonly [DetailId, string, string]> = [
   ["achievements", "Achievements", "Track your gameplay milestones here."],
   ["trophies", "Trophies", "Your earned trophies will appear here."],
   ["medals", "Medals", "Your earned medals will appear here."],
   ["stats", "Stats", "Gameplay stats will be available when game modes are connected."],
   ["status-card", "Status", "Only captures from the in-game camera can appear here."],
-  ["mail", "Blockxymail", "Your internal mailbox will be available when the mail service is connected."],
+  
   ["game-day", "Game Day", "Your yearly celebration begins on the anniversary of your first play."],
 ];
 const detailPanels = ["stats", "collection", "gallery", "mail", "game-day", "social", "extra"] as const;
@@ -210,6 +212,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       ? "Achievement definitions and progress will appear once gameplay achievements are available."
       : "Earned rewards will be listed here when the reward system is available.";
   }
+  function applyArt(image?:string){const about=overview.querySelector?.<HTMLElement>(".profile-about");if(about?.style){if(image&&/^\/profile-art\/[a-zA-Z0-9_-]+\.webp$/.test(image))about.style.setProperty("--profile-art",'url("'+image+'")');else about.style.removeProperty("--profile-art");}}
   function renderActivity(){
     const data=readActivity(options.storage),days=activityDays(data),total=days.reduce((sum,day)=>sum+day.count,0);
     const grid=element("profile-activity-grid");grid.replaceChildren();
@@ -218,7 +221,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       const label=day.date+": "+day.count+" games played";cell.setAttribute("title",label);cell.setAttribute("aria-label",label);grid.append(cell);
     }
     element("profile-activity-total").textContent=total+" games played";
-    element("profile-activity-date").textContent="Past year · this device";
+    element("profile-activity-date").textContent="Past year";
+    element("profile-mode-activity").textContent=Object.entries(readModeActivity(options.storage)).map(([mode,count])=>mode+": "+count).join(" · ");
     element("profile-games-played").textContent=String(total);
   }
   function renderGameDay() {
@@ -237,7 +241,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   }
   function renderStatusSummary() {
     releaseStatusPreview();
-    const published=galleryItems.filter(item=>item.published);
+    const published=galleryItems.filter(item=>item.purpose==="status"&&item.published&&Date.now()-(item.publishedAt??0)<86400000);
     const count = published.length;
     if(count&&!galleryLoading&&!galleryError){
       const latest=published[0];
@@ -246,14 +250,14 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       media.src=statusUrl;media.hidden=false;
     }
     element("profile-status-summary").textContent = galleryLoading ? "Checking camera gallery…" : galleryError ? "Camera gallery unavailable" :
-      count ? `${count} local status${count===1?"":"es"}` : galleryItems.length ? `${galleryItems.length} camera capture${galleryItems.length===1?"":"s"}` : "No camera captures yet";
+      count ? `${count} local status${count===1?"":"es"}` : "No active status";
     fitOverview();
   }
   async function refreshGallery() {
     if(!options.captureLibrary)return;
     const generation=++galleryGeneration;
     galleryLoading=true;galleryError="";renderStatusSummary();
-    if(activeDetail==="status-card")renderGallery(galleryFilter);
+    if((activeDetail==="status-card"||activeDetail==="gallery-card"))renderGallery(galleryFilter);
     try{
       const items=await options.captureLibrary.list();
       if(generation!==galleryGeneration||!options.isActive())return;
@@ -264,7 +268,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     }
     if(generation!==galleryGeneration||!options.isActive())return;
     galleryLoading=false;renderStatusSummary();
-    if(activeDetail==="status-card")renderGallery(galleryFilter);
+    if((activeDetail==="status-card"||activeDetail==="gallery-card"))renderGallery(galleryFilter);
   }
   function showCapture(capture: ProfileCapture, button: HTMLButtonElement) {
     closePreview();
@@ -277,23 +281,24 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     element("profile-capture-title").textContent = isVideo ? "Video preview" : "Screenshot preview";
     element("profile-capture-preview").hidden = false;
     const publish=element<HTMLButtonElement>("profile-capture-publish"),remove=element<HTMLButtonElement>("profile-capture-delete");
-    publish.hidden=remove.hidden=!options.captureLibrary;
+    remove.hidden=!options.captureLibrary;publish.hidden=!options.captureLibrary||capture.purpose!=="status";
     publish.disabled=remove.disabled=mutationBusy;
-    publish.textContent=capture.published?"Unpublish local status":"Publish local status";
+    publish.textContent=capture.published?"Unpublish local status":"Publish 24h status";
     remove.textContent="Delete capture";
-    element("profile-capture-feedback").textContent=capture.published?"Published on this browser only.":"";
+    element("profile-capture-feedback").textContent=capture.published?"Visible locally for 24 hours after publishing.":"";
     element("profile-capture-close").focus?.();
   }
   function renderGallery(filter: CaptureFilter = "all") {
-    if (activeDetail !== "status-card") return;
+    if (activeDetail !== "status-card" && activeDetail !== "gallery-card") return;
     galleryFilter=filter;
+    element("profile-gallery-published").hidden=activeDetail==="gallery-card";
     closePreview();
     element("profile-detail-gallery").hidden = false;
     setPressed("profile-gallery-", ["all", "screenshot", "video", "published"], filter);
     const list = element("profile-gallery-list");
     list.replaceChildren();
     const all=options.captureLibrary ? galleryItems : options.getCaptures?.() ?? [];
-    const captures = filterCaptures(all, filter);
+    const captures = filterCaptures(all.filter(item=>activeDetail==="status-card"?item.purpose==="status":item.purpose!=="status"), filter).filter(item=>filter!=="published"||Date.now()-(item.publishedAt??0)<86400000);
     element("profile-gallery-usage").textContent=options.captureLibrary&&!galleryLoading&&!galleryError
       ? `${all.length} / ${MAX_GALLERY_COUNT} captures · ${(all.reduce((sum,item)=>sum+item.blob.size,0)/1048576).toFixed(1)} / ${MAX_GALLERY_BYTES/1048576} MiB local storage` : "";
     const empty = element("profile-gallery-empty");
@@ -306,7 +311,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       button.type = "button";
       const date = capture.capturedAt === undefined ? "" : " · " + new Date(capture.capturedAt).toLocaleString();
       button.textContent = (capture.kind === "video" ? "Video" : "Screenshot") + date + (capture.published?" · Local status":"");
-      button.addEventListener("click", () => { if (activeDetail === "status-card" && options.isActive()) showCapture(capture, button); });
+      button.addEventListener("click", () => { if ((activeDetail === "status-card" || activeDetail === "gallery-card") && options.isActive()) showCapture(capture, button); });
       list.append(button);
     }
   }
@@ -370,7 +375,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     feedback.textContent = remove ? "Link removed." : "Link saved on this browser.";
   }
 
-  const extraLabels:Record<ExtraId,string>={"about-full":"About me","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile"};
+  const extraLabels:Record<ExtraId,string>={"about-full":"About me","languages-full":"Languages","title-card":"Title",emblem:"Emblem",history:"Match history",honor:"Honor score",wishlist:"Wishlist",visitors:"Visitors",share:"Share profile",backgrounds:"Background collection"};
   async function showExtra(id:ExtraId,button:HTMLButtonElement){
     if(!openDetail(button,id,extraLabels[id],""))return;
     const root=element("profile-detail-extra");root.hidden=false;root.replaceChildren();
@@ -378,7 +383,8 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
     const addButton=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
     const ticket=extraTicket,valid=()=>ticket===extraTicket&&options.isActive()&&activeDetail===id;
     const messages:Partial<Record<ExtraId,string>>={"title-card":"No titles unlocked.",emblem:"No emblems unlocked.",history:"No matches recorded. Match history will appear when competitive modes are available.",honor:"Honor score is not rated yet.",wishlist:"No items in your wishlist."};
-    if(id==="about-full")root.append(node("p",profile.bio||"No bio yet."));
+    if(id==="backgrounds"){root.append(node("p","Profile artwork is unlocked by completing official event missions."));const result=node("div","Loading collection…");root.append(result);try{const art=await options.getArt?.();if(!valid())return;result.replaceChildren();if(!art?.items.length)result.append(node("p","No event artwork unlocked."));const choose=async(id:string,image?:string)=>{try{await options.selectArt?.(id);if(!valid())return;applyArt(image);result.append(node("p","Background selected."));}catch(e){result.append(node("p",e instanceof Error?e.message:"Could not select background."));}};result.append(addButton("Default landscape",()=>void choose("")));for(const item of art?.items??[]){const b=addButton(item.name,()=>void choose(item.id,item.image));result.append(b);}}catch(e){if(valid())result.textContent=e instanceof Error?e.message:"Collection unavailable.";}}
+    else if(id==="about-full")root.append(node("p",profile.bio||"No bio yet."));
     else if(id==="languages-full")root.append(node("p",profile.languages?.join(", ")||"None selected"));
     else if(id==="visitors"){
       root.append(node("p","Only signed-in players who explicitly open your profile are listed. Self-visits are excluded."));
@@ -403,7 +409,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
   }
   for(const id of Object.keys(extraLabels) as ExtraId[]){const button=element<HTMLButtonElement>("profile-"+id);button.addEventListener("click",()=>void showExtra(id,button));}
   const galleryButton=element<HTMLButtonElement>("profile-gallery-card");galleryButton.addEventListener("click",()=>{
-    if(!openDetail(galleryButton,"status-card","Gallery","Captures taken with the in-game camera only."))return;
+    if(!openDetail(galleryButton,"gallery-card","Gallery","Captures taken with the in-game camera only."))return;
     element("profile-gallery-feedback").textContent="";renderGallery();if(!galleryLoading)void refreshGallery();
   });
   edit.addEventListener("click", () => {
@@ -495,6 +501,7 @@ export function mountProfilePanel(options: ProfilePanelOptions) {
       renderActivity();
       galleryItems=[];galleryError="";galleryLoading=false;renderStatusSummary();
       void refreshGallery();
+      if(options.getArt)void options.getArt().then(art=>{if(options.isActive())applyArt(art.items.find(item=>item.id===art.selected)?.image);}).catch(()=>undefined);
       report("");
     },
     close() {

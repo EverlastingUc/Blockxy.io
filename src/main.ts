@@ -1169,12 +1169,13 @@ const gameCamera=new GameCamera(captureLibrary,showToast,()=>{
 });
 recordButton.disabled=!gameCamera.videoSupported;
 if(!gameCamera.videoSupported)recordButton.textContent="Video recording unavailable";
+document.querySelector("#camera-status")!.addEventListener("click",()=>{if(welcome.classList.contains("hidden")&&!contextLost)gameCamera.screenshot("status");});
 screenshotButton.addEventListener("click",()=>{if(welcome.classList.contains("hidden")&&!contextLost)gameCamera.screenshot();});
 recordButton.addEventListener("click",()=>{
   if(!welcome.classList.contains("hidden")||contextLost||!gameCamera.videoSupported)return;
   gameCamera.start();enterPlay();
 });
-const menu=mountMenu({openSettings:settingsPanel.open,online,captureLibrary,
+const menu=mountMenu({openSettings:settingsPanel.open,closeSettings:settingsPanel.close,online,captureLibrary,
   profileStorage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},
   savedWorlds:()=>listSavedWorlds({get length(){return localStorage.length;},key:index=>localStorage.key(index)},checkpointKeys),
 });
@@ -1191,7 +1192,7 @@ const profileScene=MENU_CHARACTER?new MenuSceneHost(renderer,document.querySelec
 }):undefined;
 const syncMenuVisibility=()=>{document.body.classList.toggle("menu-background-paused",document.hidden);if(document.hidden)gameCamera.cancelPending();};
 document.addEventListener("visibilitychange",syncMenuVisibility);syncMenuVisibility();
-document.querySelector("#pause-settings")!.addEventListener("click",settingsPanel.open);
+document.querySelector("#pause-settings")!.addEventListener("click",()=>settingsPanel.open());
 for(const kind of ["pointerdown","keydown"])document.addEventListener(kind,()=>document.body.classList.remove("controller-navigation"),{capture:true});
 for(const event of ["focus","blur","visibilitychange"]) {
   (event==="visibilitychange"?document:window).addEventListener(event,()=>audio.refreshVolume());

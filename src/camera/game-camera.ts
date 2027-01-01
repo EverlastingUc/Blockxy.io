@@ -17,6 +17,7 @@ type Recording={canvas:HTMLCanvasElement;context:CanvasRenderingContext2D;record
 /** Reads only the game's rendered canvas, on the same frame as the WebGL draw. */
 export class GameCamera {
   private screenshotPending=false;
+  private screenshotPurpose:"gallery"|"status"="gallery";
   private screenshotSaving=false;
   private recordPending=false;
   private recording?:Recording;
@@ -24,9 +25,9 @@ export class GameCamera {
   get recordingActive(){return this.recordPending||!!this.recording;}
   get busy(){return this.recordingActive||this.screenshotPending||this.screenshotSaving;}
   get videoSupported(){return typeof HTMLCanvasElement!=="undefined"&&typeof HTMLCanvasElement.prototype.captureStream==="function"&&!!recordingFormat();}
-  screenshot(){
+  screenshot(purpose:"gallery"|"status"="gallery"){
     if(this.screenshotPending||this.screenshotSaving){this.notify("Screenshot is already being saved.");return;}
-    this.screenshotPending=true;this.changed();
+    this.screenshotPurpose=purpose;this.screenshotPending=true;this.changed();
   }
   start(){
     if(this.recordingActive)return;
@@ -57,7 +58,7 @@ export class GameCamera {
       const {canvas,context}=this.canvas(source);
       context.drawImage(source,0,0,canvas.width,canvas.height);
       const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error("Could not encode screenshot.")),"image/png"));
-      await this.library.save("screenshot",blob);this.notify("Screenshot saved to camera gallery.");
+      await this.library.save("screenshot",blob,this.screenshotPurpose);this.notify(this.screenshotPurpose==="status"?"Status photo captured. Publish it from your profile.":"Screenshot saved to camera gallery.");
     }catch(error){this.notify(error instanceof Error?error.message:"Could not save screenshot.");}
     finally{this.screenshotSaving=false;this.changed();}
   }

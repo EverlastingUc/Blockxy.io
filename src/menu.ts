@@ -1,3 +1,4 @@
+import {mountCommunity} from "./community-panel";
 import {mountShop} from "./shop";
 import {recordPlay} from "./profile-activity";
 import "./menu-refresh.css";
@@ -15,7 +16,8 @@ import {recordFirstPlay} from "./profile-game-day";
 import {type ProfileCapture} from "./profile-model";
 
 type MenuOptions = {
-  openSettings: () => void;
+  openSettings: (page?:boolean) => void;
+  closeSettings?:()=>void;
   online?: boolean;
   profileStorage?: Pick<Storage, "getItem" | "setItem">;
   savedWorlds?: () => Promise<SavedWorldList>;
@@ -47,22 +49,27 @@ export function mountMenu(options: MenuOptions) {
   const activities=mountActivities(element("#activity-options"));
   const shop=mountShop(element("#shop-options"));
   mountEventCarousel();
-  const social = mountSocialPanel(options.profileStorage);
+  const social = mountSocialPanel(options.profileStorage,uid=>openPublic(uid));
+  const community=mountCommunity(social.api);
+  let routing=false;
+  const route=(name:string)=>{if(typeof window!=="undefined"&&!routing&&window.location.hash!=="#/"+name)window.history.pushState(null,"","#/"+name);};
   const profile = mountProfilePanel({storage: options.profileStorage,
-    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary, getVisitors:social.getVisitors, getShareUrl:social.getShareUrl});
+    isActive: () => state.screen === "profile" && dialog.open, getCaptures: options.getProfileCaptures, captureLibrary:options.captureLibrary, getVisitors:social.getVisitors, getShareUrl:social.getShareUrl,getArt:()=>social.api("profile-backgrounds"),selectArt:id=>social.api("profile-background-select",{id})});
   let memory = options.profileStorage ? readMenuMemory(options.profileStorage) : {lastCard:null,lastWorld:""};
   let opener:HTMLElement|undefined;
   function persistMemory(){if(options.profileStorage)saveMenuMemory(options.profileStorage,memory);}
 
   function clearError() { error.textContent = ""; error.hidden = true; }
   function showMenuStatus(description: string) { menuStatus.textContent = description; menuStatus.hidden = !description; }
-  function open(name: string, description: string, section: MenuSection = "message") {
+  function open(name: string, description: string, section: MenuSection = "message",pageName:string=section) {
     if (!dialog.open && typeof document.querySelectorAll === "function" && document.querySelectorAll("dialog[open]").length) return false;
     if (!state.open(section)) return false;
     if (section !== "profile") profile.close();
     if(section!=="activity")activities.close();
     if(!dialog.open)opener=document.activeElement as HTMLElement|undefined;
     dialog.setAttribute("data-section", section);
+    if(section!=="play"){dialog.setAttribute("data-page","");route(pageName);}else dialog.removeAttribute("data-page");
+    community.close();
     if (section !== "play") { selected?.classList.remove("selected"); selected = undefined; }
     title.textContent = name; message.textContent = description;
     clearError(); showMenuStatus("");
@@ -73,6 +80,7 @@ export function mountMenu(options: MenuOptions) {
     element("#notifications-options").hidden = section !== "notifications";
     element("#activity-options").hidden = section !== "activity";
     element("#shop-options").hidden = section !== "shop";
+    for(const name of ["public-profile","community","extensions","leaderboard"])element("#"+name+"-options").hidden=section!==name;
     if (section !== "friends" && section !== "mail" && section !== "notifications") social.close();
     if (!dialog.open) dialog.showModal();
     return true;
@@ -158,15 +166,35 @@ export function mountMenu(options: MenuOptions) {
   element("#mail-button").addEventListener("click",openMail);
   element("#profile-open-mail").addEventListener("click",openMail);
   element("#notifications-button").addEventListener("click",()=>{if(open("Notifications","Official updates and personal game notices.","notifications"))social.open("notifications");});
-  element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); options.openSettings(); });
+  element("#settings-button").addEventListener("click", () => { if(state.screen!=="home"||dialog.open)return;showMenuStatus(""); route("settings");options.openSettings(true); });
   element("#shop-button").addEventListener("click", () => {if(open("Shop", "", "shop")){opener=element("#shop-button");shop.open();}});
-  element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet."))opener=element("#pet-button");});
-  element("#reward-ad-button").addEventListener("click", () => {if(open("Watch Ad", "Rewarded ads are not available yet. No coins have been awarded."))opener=element("#reward-ad-button");});
-  for(const activity of Object.keys(activityTitles) as Activity[])element("#"+activity+"-button").addEventListener("click",()=>{if(open(activityTitles[activity],"","activity")){opener=element("#"+activity+"-button");activities.open(activity);}});
+  element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet.","message","pet"))opener=element("#pet-button");});
+  element("#reward-ad-button").addEventListener("click", () => {if(open("Watch Ad", "Rewarded ads are not available yet. No coins have been awarded.","message","reward-ad"))opener=element("#reward-ad-button");});
+  for(const activity of Object.keys(activityTitles) as Activity[])element("#"+activity+"-button").addEventListener("click",()=>{if(open(activityTitles[activity],"","activity",activity)){opener=element("#"+activity+"-button");activities.open(activity);}});
   element("#dialog-close").addEventListener("click", () => dialog.close());
+  function openPublic(uid:string){
+    if(!/^[A-Za-z0-9!_~-]{15}$/.test(uid))return;
+    if(open("Player profile","","public-profile","profile/"+encodeURIComponent(uid)))void community.open("public-profile",element("#public-profile-options"),uid);
+  }
+  for(const [name,label] of [["community","Blockxy social"],["extensions","Extensions"],["leaderboard","Leaderboard"]] as const){
+    element("#"+name+"-button").addEventListener("click",()=>{if(open(label,"",name))void community.open(name,element("#"+name+"-options"));});
+  }
   if(typeof window!=="undefined"){
+    const dispatch=()=>{
+      routing=true;
+      try{
+        const path=window.location.hash.replace(/^#\//,"");
+        if(path!=="settings")options.closeSettings?.();
+        if(path==="settings"&&dialog.open){dialog.close();state.close();}
+        if(path.startsWith("profile/")){try{openPublic(decodeURIComponent(path.slice(8)));}catch{/* invalid link */}return;}
+        const valid=["profile","friends","mail","notifications","settings","shop","pet","reward-ad","community","extensions","leaderboard",...Object.keys(activityTitles)];
+        if(valid.includes(path)){element("#"+path+"-button").click();return;}
+        if(dialog.open)dialog.close();
+      }finally{routing=false;}
+    };
+    window.addEventListener("popstate",dispatch);
     const shared=new URLSearchParams(window.location.search).get("player");
-    if(shared&&/^[A-Za-z0-9!_~-]{15}$/.test(shared)&&open("Shared profile","Open the linked player profile.","friends"))social.openShared(shared);
+    if(shared&&!window.location.hash)openPublic(shared);else if(window.location.hash)dispatch();
   }
   seed.addEventListener("input", () => { clearError(); syncSavedSeed(); });
   seed.addEventListener("keydown", event => { if (event.key === "Enter" && !playButton.disabled) { event.preventDefault(); playButton.click(); } });
@@ -177,7 +205,8 @@ export function mountMenu(options: MenuOptions) {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    state.close(); activities.close(); social.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
+    if(typeof window!=="undefined"&&window.location.hash.startsWith("#/")&&window.location.hash!=="#/settings"&&!routing)window.history.replaceState(null,"",window.location.pathname+window.location.search);
+    community.close();state.close(); activities.close(); social.close(); profile.close(); selected?.classList.remove("selected"); selected = undefined; clearError();
     if(state.screen==="home"&&opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
     opener=undefined;
   });
@@ -188,7 +217,7 @@ export function mountMenu(options: MenuOptions) {
     canLaunch() { return state.screen==="play"; },
     profileSceneVisible() {return state.screen==="profile"&&dialog.open&&!element("#profile-overview").hidden;},
     sceneVisible() { return state.screen!=="launching"&&state.screen!=="playing"; },
-    enteredWorld(seed?:string) {if(state.screen==="launching"&&options.profileStorage){recordFirstPlay(options.profileStorage);recordPlay(options.profileStorage);}state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
+    enteredWorld(seed?:string) {if(state.screen==="launching"&&options.profileStorage){recordFirstPlay(options.profileStorage);recordPlay(options.profileStorage,new Date(),options.online?"Local room":"Voxel world");}state.entered();if(seed){memory={lastCard:0,lastWorld:seed};persistMemory();}showMenuStatus("");},
     entryError(description: string) { state.failed();showMenuStatus(description); },
     worldSetupError(description: string) { error.textContent = description; error.hidden = false; },
   };

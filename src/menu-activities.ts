@@ -1,4 +1,4 @@
-import {calendarDays,gameEvents,gameUpdates,gameMissions} from "./menu-events";
+import {calendarDays,eventsOnDay,gameEvents,gameUpdates,gameMissions} from "./menu-events";
 export type Activity = "calendar"|"book"|"mission"|"wheel"|"battle-pass";
 export const activityTitles:Record<Activity,string>={calendar:"Event calendar",book:"Legal documents",mission:"Missions",wheel:"Royale","battle-pass":"Battle Pass"};
 export class ClickWindow{
@@ -36,18 +36,19 @@ export function mountActivities(root:HTMLElement){
       const label=node("label","Duration");label.append(duration);
       root.append(label,score,time,area,button("Reset",reset));timer=setInterval(update,100);
     }else if(activity==="calendar"){
-      const today=new Date();let year=today.getFullYear(),month=today.getMonth();
+      const today=new Date();let year=today.getFullYear(),month=today.getMonth(),selected=today.getDate();
       function draw(){root.replaceChildren();const header=node("div");header.className="calendar-header";
-        header.append(button("‹",()=>{const d=new Date(year,month-1,1);year=d.getFullYear();month=d.getMonth();draw();}),node("strong",new Date(year,month,1).toLocaleDateString(undefined,{month:"long",year:"numeric"})),button("›",()=>{const d=new Date(year,month+1,1);year=d.getFullYear();month=d.getMonth();draw();}));
+        header.append(button("‹",()=>{const d=new Date(year,month-1,1);year=d.getFullYear();month=d.getMonth();selected=1;draw();}),node("strong",new Date(year,month,1).toLocaleDateString(undefined,{month:"long",year:"numeric"})),button("›",()=>{const d=new Date(year,month+1,1);year=d.getFullYear();month=d.getMonth();selected=1;draw();}));
         const grid=node("div");grid.className="calendar-grid";for(const day of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"])grid.append(node("strong",day));
-        for(const day of calendarDays(year,month)){const cell=node("span",day===null?"":String(day));if(day===today.getDate()&&month===today.getMonth()&&year===today.getFullYear())cell.className="calendar-today";grid.append(cell);}
+        for(const day of calendarDays(year,month)){if(day===null){grid.append(node("span"));continue;}const events=eventsOnDay(gameEvents,year,month,day);const cell=button(String(day)+(events.length?" "+events.map(e=>e.icon??"◆").join(" "):""),()=>{selected=day;draw();});cell.setAttribute("aria-pressed",String(day===selected));cell.setAttribute("aria-label",new Date(year,month,day).toLocaleDateString()+": "+events.length+" events");if(day===today.getDate()&&month===today.getMonth()&&year===today.getFullYear())cell.className="calendar-today";grid.append(cell);}
         root.append(header,grid,button("Updates",()=>{
           root.replaceChildren(button("Back to calendar",draw),node("h3","Updates"));
           if(!gameUpdates.length)root.append(node("p","No official updates published yet."));
           else for(const update of gameUpdates)root.append(node("h3",update.title),node("small",update.date),node("p",update.body));
         }));
-        const events=gameEvents.filter(e=>Date.parse(e.starts)<new Date(year,month+1,1).getTime()&&Date.parse(e.ends)>new Date(year,month,1).getTime());
-        if(!events.length)root.append(node("p","No events scheduled this month."));else for(const event of events)root.append(node("h3",event.title),node("p",event.description+" · "+new Date(event.starts).toLocaleDateString()+" – "+new Date(event.ends).toLocaleDateString()));
+        root.append(node("h3",new Date(year,month,selected).toLocaleDateString(undefined,{dateStyle:"long"})));
+        const events=eventsOnDay(gameEvents,year,month,selected);
+        if(!events.length)root.append(node("p","No events scheduled for this day."));else for(const event of events)root.append(node("h3",(event.icon??"")+" "+event.title),node("p",event.description));
       }draw();
     }else if(activity==="book"){
       // Reserved for the legal documents; none have been published.

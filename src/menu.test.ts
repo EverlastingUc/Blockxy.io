@@ -205,7 +205,7 @@ describe("main menu foundation", () => {
     expect(get("#profile-detail-view").hidden).toBe(true);
     get("#profile-cancel").click();
     expect(get("#profile-bio").value).toBe("Building worlds");
-    for (const [id, heading] of [["achievements","Achievements"],["trophies","Trophies"],["medals","Medals"],["stats","Stats"],["status-card","Status"],["mail","Blockxymail"],["game-day","Game Day"],["reddit","Reddit"]]) {
+    for (const [id, heading] of [["achievements","Achievements"],["trophies","Trophies"],["medals","Medals"],["stats","Stats"],["status-card","Status"],["game-day","Game Day"],["reddit","Reddit"]]) {
       get("#profile-"+id).click();
       expect(get("#profile-overview").hidden).toBe(true);
       expect(get("#profile-detail-view").hidden).toBe(false);
@@ -286,9 +286,7 @@ describe("main menu foundation", () => {
     expect(get("#profile-detail-collection").hidden).toBe(true);
     get("#profile-back").click();
     get("#profile-mail").click();
-    get("#profile-mail-sent").click();
-    expect(get("#profile-mail-title").textContent).toBe("Sent");
-    get("#profile-back").click();
+    expect(get("#profile-overview").hidden).toBe(false);
     get("#profile-status-card").click();
     get("#profile-gallery-video").click();
     expect(get("#profile-gallery-empty").textContent).toBe("No videos yet.");
@@ -302,7 +300,7 @@ describe("main menu foundation", () => {
         {id:"v",kind:"video",blob:new Blob(["video"],{type:"video/webm"})},
       ]);
       get("#profile-button").click();
-      get("#profile-status-card").click();
+      get("#profile-gallery-card").click();
       expect(get("#profile-gallery-list").children).toHaveLength(2);
       get("#profile-gallery-list").children[0].click();
       expect(get("#profile-capture-image").hidden).toBe(false);
@@ -336,11 +334,11 @@ describe("main menu foundation", () => {
     expect(reloaded("#profile-next-game-day").textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
   it("loads persistent captures, publishes local status, unpublishes and confirms deletion", async () => {
-    let records:ProfileCapture[]=[{id:"capture",kind:"screenshot",blob:new Blob(["image"],{type:"image/png"}),published:false}];
+    let records:ProfileCapture[]=[{id:"capture",kind:"screenshot",purpose:"status",blob:new Blob(["image"],{type:"image/png"}),published:false}];
     const library:CaptureLibrary={
       list:async()=>records.map(item=>({...item})),
       save:async()=>{throw Error("Not used");},
-      publish:async(id,published)=>{records=records.map(item=>item.id===id?{...item,published}:item);},
+      publish:async(id,published)=>{records=records.map(item=>item.id===id?{...item,published,publishedAt:published?Date.now():undefined}:item);},
       remove:async id=>{records=records.filter(item=>item.id!==id);},
     };
     const {get}=harness(false,undefined,[],new Map(),library);
@@ -362,7 +360,7 @@ describe("main menu foundation", () => {
     expect(records).toHaveLength(1);
     expect(get("#profile-capture-delete").textContent).toBe("Confirm deletion");
     get("#profile-capture-delete").click();
-    await vi.waitFor(()=>expect(get("#profile-status-summary").textContent).toBe("No camera captures yet"));
+    await vi.waitFor(()=>expect(get("#profile-status-summary").textContent).toBe("No active status"));
     expect(records).toHaveLength(0);
     expect(get("#profile-status-thumb").hidden).toBe(true);
   });

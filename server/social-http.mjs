@@ -26,6 +26,7 @@ const server = createServer(async (req,res)=>{
     if(!body||typeof body!=="object"||Array.isArray(body))return send(400,{error:"Invalid request."});
     if(body.input!==undefined&&(!body.input||typeof body.input!=="object"||Array.isArray(body.input)))return send(400,{error:"Invalid input."});
     const token=req.headers.authorization?.replace(/^Bearer /,"");
+    if(["community-admin","developer-verify","extension-review","profile-background-grant"].includes(body.op)){if(!adminAllowed(token,process.env.BLOCKXY_SOCIAL_ADMIN_KEY))return send(403,{error:"Administrator required."});return send(200,store.admin(body.op,body.input??{}));}
     if(body.op==="publish"){
       if(!adminAllowed(token,process.env.BLOCKXY_SOCIAL_ADMIN_KEY))return send(403,{error:"Administrator required."});
       return send(200,{id:store.publish(body.input??{})});

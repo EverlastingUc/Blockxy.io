@@ -108,7 +108,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
         const rename=document.createElement("button");rename.textContent="Rename";rename.onclick=()=>{const n=prompt("Preset name",p.name);if(n?.trim()){p.name=n.trim().slice(0,30);render();}};
         const remove=document.createElement("button");remove.textContent="Delete";remove.onclick=()=>{draft.sensitivityProfiles.splice(i,1);render();};r.append(name,load,rename,remove);content.append(r);
       });
-      const area=document.createElement("div");area.className="sensitivity-test";area.tabIndex=0;area.textContent="Drag to test sensitivity";let x=0,y=0,px=0,py=0;area.onpointerdown=e=>{area.setPointerCapture(e.pointerId);px=e.clientX;py=e.clientY;};area.onpointermove=e=>{if(!area.hasPointerCapture(e.pointerId))return;const a=mobile?draft.touchSensitivity:draft.sensitivity;x+=(e.clientX-px)*a/80*(mobile?draft.touchHorizontal:draft.horizontal)/100;y+=(e.clientY-py)*a/80*(mobile?draft.touchVertical:draft.vertical)/100*(draft.invertY?-1:1);px=e.clientX;py=e.clientY;area.style.backgroundPosition=x+"px "+y+"px";};content.append(area);
+      const area=document.createElement("div");area.className="sensitivity-test";area.tabIndex=0;area.textContent="Drag to test sensitivity";let x=0,y=0,px=0,py=0;area.onpointerdown=e=>{e.preventDefault();area.setPointerCapture(e.pointerId);px=e.clientX;py=e.clientY;};area.onpointermove=e=>{if(!area.hasPointerCapture(e.pointerId))return;e.preventDefault();const a=mobile?draft.touchSensitivity:draft.sensitivity;x+=(e.clientX-px)*a/80*(mobile?draft.touchHorizontal:draft.horizontal)/100;y+=(e.clientY-py)*a/80*(mobile?draft.touchVertical:draft.vertical)/100*(draft.invertY?-1:1);px=e.clientX;py=e.clientY;area.style.backgroundPosition=x+"px "+y+"px";};content.append(area);
     }
     if(!term&&visibleCategories[active].name==="World"){
       const seed=getSeed();const line=document.createElement("div");line.className="settings-row";const label=document.createElement("span");label.textContent="Override settings for "+seed;const enabled=document.createElement("input");enabled.type="checkbox";enabled.setAttribute("aria-label","World-specific override");const override=draft.worldPreferences.find(v=>v.seed===seed);enabled.checked=!!override;
@@ -158,8 +158,8 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   }
   let committed="";
   function canDiscard(){return JSON.stringify(draft)===committed||confirm("Discard unapplied settings changes?");}
-  function open(){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.showModal();}
-  dialog.addEventListener("close",()=>{capture=undefined;cpsPanel?.close();cpsPanel=undefined;content.replaceChildren();});
+  function open(page=false){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=0;search.value="";status.textContent="";render();dialog.toggleAttribute("data-page",page===true);dialog.showModal();}
+  dialog.addEventListener("close",()=>{if(dialog.hasAttribute("data-page")&&location.hash==="#/settings")window.history.replaceState(null,"",location.pathname+location.search);capture=undefined;cpsPanel?.close();cpsPanel=undefined;content.replaceChildren();});
   dialog.addEventListener("cancel",event=>{if(capture){capture=undefined;render();event.preventDefault();}else if(!canDiscard())event.preventDefault();});
   search.oninput=render;
   function finishBinding(value:string){
@@ -196,5 +196,5 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
       case "apply":{const saved=apply(draft);committed=JSON.stringify(draft);if(saved)dialog.close();else status.textContent="Applied for this session. Browser storage is unavailable.";break;}
     }
   });
-  return {open, isOpen:()=>dialog.open};
+  return {open, close:()=>{if(dialog.open&&canDiscard())dialog.close();}, isOpen:()=>dialog.open};
 }

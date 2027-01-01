@@ -65,7 +65,7 @@
 .profile-about {
   flex: 1;
   min-height: 150px;
-  background: linear-gradient(90deg,#d5edfcf5 0%,#d5edfce8 52%,#d5edfc44 100%), url("./assets/profile-landscape.webp") right bottom / auto 145% no-repeat;
+  background: linear-gradient(90deg,#d5edfcf5 0%,#d5edfce8 52%,#d5edfc44 100%), var(--profile-art,url("./assets/profile-landscape.webp")) right bottom / auto 145% no-repeat;
 }
 #profile-bio-display { white-space: pre-wrap; max-height: 170px; overflow: auto; }
 .menu-dialog[data-section="profile"] textarea {

@@ -64,7 +64,7 @@ describe("camera and profile hard foundations",()=>{
     camera.frame(source,0,false);
     await vi.waitFor(()=>expect(camera.busy).toBe(false));
     expect(drawImage).toHaveBeenCalledWith(source,0,0,1280,720);
-    expect(save).toHaveBeenCalledWith("screenshot",expect.any(Blob));
+    expect(save).toHaveBeenCalledWith("screenshot",expect.any(Blob),"gallery");
     expect(notify).toHaveBeenCalledWith("Screenshot saved to camera gallery.");
   });
   it("starts only during play and finalizes a bounded video when time expires",async()=>{

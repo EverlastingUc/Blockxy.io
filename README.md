@@ -488,3 +488,32 @@ standalone CPS board supports 1, 5, 10, 15, 30 and 60-second tests.
 - The timed CPS board lives in Settings → Interface, and can be found through settings search.
 - Profile displays a rolling local game-entry heatmap, populated only after successful world entry. Match history and honor score await match/rating systems; titles and emblems await an inventory. Gallery uses in-game captures only.
 - Profile visitors are recorded by the authenticated social service when a player explicitly opens another profile, excluding self-visits and blocked players, with a one-minute repeat cooldown and a bounded list. The owner sees the visitor identity and time. Sharing and locally generated QR codes point to the same social-service-backed player link; they require a connected profile and reachable service. The static preview does not host this service.
+
+### Menu pages and community foundation
+
+Menu sections have their own shareable/reloadable URL routes (for example
+`/#/shop`, `/#/settings`, `/#/profile`, `/#/calendar`, `/#/community`,
+`/#/extensions`, and `/#/leaderboard`). Public profiles use
+`/#/profile/<UID>`; the owner-only visitor history is never included in the
+public response. Public profile information is updated when the connected
+profile is synced. Blockxymail is copy-only in the profile.
+
+Run `npm run social` with the existing local frontend to use the persistent
+social service. The static preview cannot host this local Node service.
+Community supports text posts, likes, comments, and public/private saved-post
+folders. Camera status photos are purpose-specific, local-only, and expire
+24 hours after publishing; ordinary gallery captures do not become statuses.
+No external file uploads are accepted. Per-mode activity records successful
+world entries on the local browser; earlier unclassified plays are not
+retroactively assigned to modes.
+
+Extension submissions require administrator-verified developers. The initial
+extension format is declarative profile accent configuration (not executable
+third-party code). Admin-only operations use the existing
+`BLOCKXY_SOCIAL_ADMIN_KEY`: `developer-verify`, `community-admin`,
+`extension-review` (with optional bounded reward), and
+`profile-background-grant` (requires an official mission/artwork catalog entry).
+The latter catalog starts empty in `server/profile-art.mjs`; real artwork
+assets and mission completion integration are future content. No ranked mode
+results or event images are fabricated. Production social hosting, media
+moderation, account authentication, and real-money rewards are not enabled.

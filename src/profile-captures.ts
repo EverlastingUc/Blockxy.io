@@ -6,7 +6,7 @@ export const MAX_GALLERY_COUNT = 40;
 
 export interface CaptureLibrary {
   list(): Promise<ProfileCapture[]>;
-  save(kind: CaptureKind, blob: Blob): Promise<ProfileCapture>;
+  save(kind: CaptureKind, blob: Blob, purpose?: "gallery"|"status"): Promise<ProfileCapture>;
   publish(id: string, published: boolean): Promise<void>;
   remove(id: string): Promise<void>;
 }
@@ -56,9 +56,9 @@ export class LocalCaptureLibrary implements CaptureLibrary {
     });
   }
 
-  async save(kind: CaptureKind, blob: Blob): Promise<ProfileCapture> {
+  async save(kind: CaptureKind, blob: Blob, purpose?: "gallery"|"status"): Promise<ProfileCapture> {
     if (!isCameraMedia(kind,blob)) throw Error("Unsupported camera media.");
-    const record: ProfileCapture = {id:captureId(),kind,blob,capturedAt:Date.now(),published:false};
+    const record: ProfileCapture = {id:captureId(),kind,blob,capturedAt:Date.now(),published:false,purpose:purpose??"gallery"};
     const db = await this.open();
     return new Promise((resolve,reject) => {
       const tx=db.transaction("captures","readwrite"), store=tx.objectStore("captures");
@@ -82,8 +82,8 @@ export class LocalCaptureLibrary implements CaptureLibrary {
       const request=store.get(id);
       request.onsuccess=()=>{
         const item=request.result as ProfileCapture|undefined;
-        if(!item){missing=true;tx.abort();return;}
-        store.put({...item,published});
+        if(!item||published&&item.purpose!=="status"){missing=true;tx.abort();return;}
+        store.put({...item,published,publishedAt:published?Date.now():undefined});
       };
       tx.oncomplete=()=>resolve();
       tx.onabort=()=>reject(Error(missing?"Capture no longer exists.":tx.error?.message??"Could not update status."));

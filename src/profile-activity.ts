@@ -15,8 +15,9 @@ export function readActivity(storage?:Pick<Storage,"getItem">):Record<string,num
   }catch{/* invalid or unavailable storage */}
   return result;
 }
-export function recordPlay(storage:StorageLike,now=new Date()){
+export function recordPlay(storage:StorageLike,now=new Date(),mode?:string){
   const data=readActivity(storage),day=dayKey(now);
+  if(mode){const modes=readModeActivity(storage);modes[mode]=Math.min(100000,(modes[mode]??0)+1);try{storage.setItem("blockxy.mode-activity.v1",JSON.stringify(modes));}catch{/* unavailable */}}
   data[day]=Math.min(100000,(data[day]??0)+1);
   try{storage.setItem(ACTIVITY_KEY,JSON.stringify(Object.fromEntries(Object.entries(data).sort().slice(-400))));}catch{/* storage unavailable */}
 }
@@ -30,3 +31,5 @@ export function activityDays(data:Record<string,number>,now=new Date()):PlayActi
   return result;
 }
 export function activityLevel(count:number){return count===0?0:count<=2?1:count<=5?2:count<=9?3:4;}
+
+export function readModeActivity(storage?:Pick<Storage,"getItem">):Record<string,number>{try{const data=JSON.parse(storage?.getItem("blockxy.mode-activity.v1")??"{}");return Object.fromEntries(Object.entries(data).filter(([k,v])=>["Voxel world","Local room"].includes(k)&&Number.isSafeInteger(v)&&Number(v)>0).map(([k,v])=>[k,Number(v)]));}catch{return {};}}

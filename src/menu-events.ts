@@ -1,4 +1,4 @@
-export type GameEvent = {id:string;title:string;image:string;starts:string;ends:string;description:string};
+export type GameEvent = {id:string;title:string;image:string;starts:string;ends:string;description:string;icon?:string};
 /** Add actual published event artwork and dates here. */
 export const gameEvents: readonly GameEvent[] = [];
 export const gameUpdates: readonly {title:string;date:string;body:string}[] = [];
@@ -32,3 +32,5 @@ export function mountEventCarousel(){
     if(!paused&&!document.hidden&&!document.body.classList.contains("settings-reduced")&&!document.body.classList.contains("menu-static")&&!document.querySelector("#welcome")?.classList.contains("hidden"))show(1);
   },5000);
 }
+
+export function eventsOnDay(events:readonly GameEvent[],year:number,month:number,day:number){const start=new Date(year,month,day).getTime(),end=new Date(year,month,day+1).getTime();return events.filter(e=>Date.parse(e.starts)<end&&Date.parse(e.ends)>start);}

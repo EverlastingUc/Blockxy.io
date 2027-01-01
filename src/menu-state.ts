@@ -1,5 +1,5 @@
 import { normalizeSeed } from "./world/generation";
-export type MenuSection = "play" | "profile" | "friends" | "mail" | "notifications" | "activity" | "shop" | "message";
+export type MenuSection = "play" | "profile" | "friends" | "mail" | "notifications" | "activity" | "shop" | "message" | "public-profile" | "community" | "extensions" | "leaderboard";
 export type MenuScreen = "home" | MenuSection | "launching" | "playing";
 
 export class MenuState {
