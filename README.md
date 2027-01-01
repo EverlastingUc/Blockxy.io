@@ -334,7 +334,7 @@ All settings are local, and hardware features depend on browser support. The cam
 | B / Shift+B | Spawn dynamic box / ball |
 | Alt+B / Ctrl+B | Spawn spring / lever demonstration |
 | P / Shift+P / X | Spawn moving deck / ramp / clear transient physics objects |
-| H / J | Cycle Hard physics lab / interact with active experiment |
+| H / I | Cycle Hard physics lab / interact with active experiment |
 | Space / Shift | Fly up / down in Creative |
 | Left click | Break block |
 | Right click | Place selected block |

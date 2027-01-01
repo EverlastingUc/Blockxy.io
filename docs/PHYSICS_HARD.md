@@ -84,7 +84,7 @@ gameplay mechanic. Some lab models are deliberately approximate.
 - **H** spawns/cycles one lab at a time, in front of the player: fluid tank,
   constraints/structures, thermal/terrain, optics/acoustics, gravity/fields,
   and advanced geometry.
-- **J** interacts with the active lab (displacement, stress/collapse, disturbance,
+- **I** interacts with the active lab (displacement, stress/collapse, disturbance,
   acoustic pulse, circuit switch, or fracture). **F3** displays live diagnostics.
 - **X** clears transient physics objects, including the current lab. Loading a
   saved world also clears them. Labs run on the fixed simulation clock while
