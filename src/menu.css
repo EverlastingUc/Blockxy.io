@@ -246,3 +246,9 @@ body.controller-navigation :is(.block-menu,.settings-dialog,#pause,#inventory) :
 /* Google Material Design icons: inline, no remote font requests. */
 #app svg.material-icon{fill:currentColor;stroke:none}
 #app svg.material-icon [fill="none"]{fill:none}
+
+.ticket-panel{display:grid;gap:12px;max-width:760px;margin:auto}
+.ticket-panel[hidden]{display:none}
+.ticket-panel label,.ticket-row{display:grid;gap:6px;min-width:0}
+.ticket-panel :is(input,textarea){width:100%;box-sizing:border-box;user-select:text;-webkit-user-select:text}
+.ticket-row{padding:12px;border:1px solid #789bb0;border-radius:10px;overflow-wrap:anywhere}

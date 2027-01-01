@@ -1,3 +1,4 @@
+import {mountTickets} from "./tickets";
 import {setMenuRevealOrigin,closeMenuPage,closeMenuImmediately,isMenuClosing} from "./menu-transition";
 import {mountCommunity} from "./community-panel";
 import {mountShop} from "./shop";
@@ -40,6 +41,7 @@ export function mountMenu(options: MenuOptions) {
   const profileCount = element("#profile-world-count");
   const state = new MenuState();
   const activities=mountActivities(element("#activity-options"));
+  const tickets=mountTickets(element("#ticket-options"),options.profileStorage);
   const shop=mountShop(element("#shop-options"));
   mountEventCarousel();
   const social = mountSocialPanel(options.profileStorage,uid=>openPublic(uid));
@@ -65,6 +67,7 @@ export function mountMenu(options: MenuOptions) {
     showMenuStatus("");
     profilePanel.hidden = section !== "profile";
     friendsPanel.hidden = section !== "friends";
+    element("#ticket-options").hidden = section !== "ticket";
     element("#mail-options").hidden = section !== "mail";
     element("#notifications-options").hidden = section !== "notifications";
     element("#activity-options").hidden = section !== "activity";
@@ -102,6 +105,7 @@ export function mountMenu(options: MenuOptions) {
   });
   element("#friends-button").addEventListener("click", () => {if(open("Friends", "Friend requests and live status are unavailable until you connect the local service.", "friends")){opener=element("#friends-button");social.open("friends");}});
   const openMail=()=>{if(open("Blockxymail","Internal player mail.","mail"))social.open("mail");};
+  element("#ticket-button").addEventListener("click",()=>{if(open("Tickets","","ticket")){opener=element("#ticket-button");tickets.open();}});
   element("#mail-button").addEventListener("click",openMail);
   element("#clans-button").addEventListener("click",()=>{if(open("Clans","Clan features are not available yet.","message","clans"))opener=element("#clans-button");});
   element("#profile-open-mail").addEventListener("click",openMail);
@@ -134,7 +138,7 @@ export function mountMenu(options: MenuOptions) {
         if(isMenuClosing(dialog)){closeMenuImmediately(dialog);state.close();}
         if(path==="chatgpt-preview"){openPublic("chatgpt-preview");return;}
         if(path.startsWith("profile/")){try{openPublic(decodeURIComponent(path.slice(8)));}catch{/* invalid link */}return;}
-        const valid=["profile","friends","mail","notifications","settings","shop","pet","reward-ad","clans","community","extensions","leaderboard",...Object.keys(activityTitles)];
+        const valid=["profile","friends","mail","ticket","notifications","settings","shop","pet","reward-ad","clans","community","extensions","leaderboard",...Object.keys(activityTitles)];
         if(valid.includes(path)){element("#"+path+"-button").click();return;}
         if(dialog.open)closeMenuImmediately(dialog);
       }finally{routing=false;}
