@@ -4,7 +4,7 @@ import {validateKeyboardLayout,validateTrailOptions} from "./toolkit-options";
 import {renderToolkitConfig} from "./toolkit";
 import {importRaster,BLOCK_ATLAS_SIZE} from "./texture-custom";
 import {TOOL_IDS} from "./toolkit-model";
-import {setMenuRevealOrigin} from "../menu-transition";
+import {setMenuRevealOrigin,closeMenuPage,closeMenuImmediately,isMenuClosing} from "../menu-transition";
 import {mountActivities} from "../menu-activities";
 import {activePad,padDefaults,padLabels,remapPad,type PadAction} from "./gamepad";
 import {History} from "./hud-share";
@@ -194,7 +194,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
   function canDiscard(){return JSON.stringify(draft)===committed||confirm("Discard unapplied settings changes?");}
   function open(page=false,category?:string){if(dialog.open||document.querySelector("dialog[open]"))return;draft=structuredClone(get());committed=JSON.stringify(draft);history=new History<Preferences>();lastDraft=structuredClone(draft);active=Math.max(0,visibleCategories.findIndex(c=>c.name===category));search.value="";status.textContent="";render();dialog.toggleAttribute("data-page",page===true);if(page)setMenuRevealOrigin(dialog);dialog.showModal();}
   dialog.addEventListener("close",()=>{if(dialog.hasAttribute("data-page")&&location.hash==="#/settings")window.history.replaceState(null,"",location.pathname+location.search);capture=undefined;cpsPanel?.close();cpsPanel=undefined;content.replaceChildren();});
-  dialog.addEventListener("cancel",event=>{if(capture){capture=undefined;render();event.preventDefault();}else if(!canDiscard())event.preventDefault();});
+  dialog.addEventListener("cancel",event=>{event.preventDefault();if(isMenuClosing(dialog))return;if(capture){capture=undefined;render();}else if(canDiscard())closeMenuPage(dialog);});
   search.oninput=render;
   function finishBinding(value:string){
     if(!capture)return;
@@ -216,7 +216,7 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
 
   dialog.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(b=>b.onclick=()=>{
     switch(b.dataset.action){
-      case "close":if(canDiscard())dialog.close();break;
+      case "close":if(!isMenuClosing(dialog)&&canDiscard())closeMenuPage(dialog);break;
       case "undo":{const old=history.undo(draft);if(old){draft=old;lastDraft=structuredClone(draft);render();status.textContent="Unapplied change undone.";}break;}
       case "reset-category":
         if(visibleCategories[active].name==="PC Controls")draft.bindings={...keyDefaults};
@@ -230,8 +230,8 @@ export function mountSettings(get:()=>Preferences, apply:(p:Preferences)=>boolea
         if(visibleCategories[active].name==="Sensitivity"){draft.sensitivityProfiles=[];for(const key of ["sensitivity","horizontal","vertical","touchSensitivity","touchHorizontal","touchVertical","controllerSensitivity","controllerHorizontal","controllerVertical"] as const)draft[key]=defaults[key];}
         for(const f of visibleCategories[active].fields)Object.assign(draft,{[f.key]:defaults[f.key]});search.value="";render();status.textContent="Defaults restored. Apply to save.";break;
       case "reset-all":draft=structuredClone(defaults);render();status.textContent="Defaults restored. Apply to save.";break;
-      case "apply":{const saved=apply(draft);committed=JSON.stringify(draft);if(saved)dialog.close();else status.textContent="Applied for this session. Browser storage is unavailable.";break;}
+      case "apply":{const saved=apply(draft);committed=JSON.stringify(draft);if(saved)closeMenuPage(dialog);else status.textContent="Applied for this session. Browser storage is unavailable.";break;}
     }
   });
-  return {open, close:()=>{if(dialog.open&&canDiscard())dialog.close();}, isOpen:()=>dialog.open};
+  return {open, close:()=>{if(dialog.open&&(isMenuClosing(dialog)||canDiscard()))closeMenuImmediately(dialog);}, isOpen:()=>dialog.open};
 }

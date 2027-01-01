@@ -1,4 +1,4 @@
-import {setMenuRevealOrigin} from "./menu-transition";
+import {setMenuRevealOrigin,closeMenuPage,closeMenuImmediately,isMenuClosing} from "./menu-transition";
 import {mountCommunity} from "./community-panel";
 import {mountShop} from "./shop";
 import {recordPlay} from "./profile-activity";
@@ -64,6 +64,7 @@ export function mountMenu(options: MenuOptions) {
   function clearError() { error.textContent = ""; error.hidden = true; }
   function showMenuStatus(description: string) { menuStatus.textContent = description; menuStatus.hidden = !description; }
   function open(name: string, description: string, section: MenuSection = "message",pageName:string=section) {
+    if (isMenuClosing(dialog)) return false;
     if (!dialog.open && typeof document.querySelectorAll === "function" && document.querySelectorAll("dialog[open]").length) return false;
     if (!state.open(section)) return false;
     if (section !== "profile") profile.close();
@@ -173,7 +174,8 @@ export function mountMenu(options: MenuOptions) {
   element("#pet-button").addEventListener("click", () => {if(open("Pet", "Pet features are not available yet.","message","pet"))opener=element("#pet-button");});
   element("#reward-ad-button").addEventListener("click", () => {if(open("Watch Ad", "Rewarded ads are not available yet. No coins have been awarded.","message","reward-ad"))opener=element("#reward-ad-button");});
   for(const activity of Object.keys(activityTitles) as Activity[])element("#"+activity+"-button").addEventListener("click",()=>{if(open(activityTitles[activity],"","activity",activity)){opener=element("#"+activity+"-button");activities.open(activity);}});
-  element("#dialog-close").addEventListener("click", () => dialog.close());
+  element("#dialog-close").addEventListener("click", () => closeMenuPage(dialog));
+  dialog.addEventListener("cancel",event=>{event.preventDefault();closeMenuPage(dialog);});
   function openPublic(uid:string){
     if(!/^[A-Za-z0-9!_~-]{15}$/.test(uid))return;
     if(open("Player profile","","public-profile","profile/"+encodeURIComponent(uid)))void community.open("public-profile",element("#public-profile-options"),uid);
@@ -187,11 +189,12 @@ export function mountMenu(options: MenuOptions) {
       try{
         const path=window.location.hash.replace(/^#\//,"");
         if(path!=="settings")options.closeSettings?.();
-        if(path==="settings"&&dialog.open){dialog.close();state.close();}
+        if(path==="settings"&&dialog.open){closeMenuImmediately(dialog);state.close();}
+        if(isMenuClosing(dialog)){closeMenuImmediately(dialog);state.close();}
         if(path.startsWith("profile/")){try{openPublic(decodeURIComponent(path.slice(8)));}catch{/* invalid link */}return;}
         const valid=["profile","friends","mail","notifications","settings","shop","pet","reward-ad","community","extensions","leaderboard",...Object.keys(activityTitles)];
         if(valid.includes(path)){element("#"+path+"-button").click();return;}
-        if(dialog.open)dialog.close();
+        if(dialog.open)closeMenuImmediately(dialog);
       }finally{routing=false;}
     };
     window.addEventListener("popstate",dispatch);
@@ -215,7 +218,7 @@ export function mountMenu(options: MenuOptions) {
 
   return {
     syncFriendPreference: social.syncFriendPreference,
-    closeWorldSetup() { if(!state.launch())return; if (dialog.open) dialog.close(); showMenuStatus("Opening world…"); },
+    closeWorldSetup() { if(!state.launch())return; if (dialog.open) closeMenuImmediately(dialog); showMenuStatus("Opening world…"); },
     canLaunch() { return state.screen==="play"; },
     profileSceneVisible() {return state.screen==="profile"&&dialog.open&&!element("#profile-overview").hidden;},
     sceneVisible() { return state.screen!=="launching"&&state.screen!=="playing"; },

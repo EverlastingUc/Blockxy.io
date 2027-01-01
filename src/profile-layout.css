@@ -354,6 +354,10 @@ body.theme-dark #profile-overview .profile-primary .profile-about{
   .block-menu .menu-bottom{--reward-tile:72px;grid-template-columns:minmax(0,1fr) repeat(2,var(--reward-tile));gap:5px;padding:6px}
   .block-menu .event-slide{font-size:11px;text-align:center}
 }
+/* Full-page dialogs manage their own reveal and conceal, without a second
+   discrete transition lingering after native close. */
+.menu-dialog[data-page]{transition:none;}
+@keyframes blockxy-backdrop-conceal{from{opacity:1}to{opacity:0}}
 /* Click-origin reveal, with the underlying dialog semantics unchanged. */
 @keyframes blockxy-page-reveal{
   0%{clip-path:circle(0 at var(--reveal-x,50%) var(--reveal-y,50%));opacity:.75}
@@ -361,8 +365,11 @@ body.theme-dark #profile-overview .profile-primary .profile-about{
 }
 @keyframes blockxy-section-rise{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:no-preference){
-  body:not(.settings-reduced):not(.menu-static) :is(.menu-dialog[data-page],.settings-dialog[data-page])[open]{
+  body:not(.settings-reduced):not(.menu-static) :is(.menu-dialog[data-page],.settings-dialog[data-page])[open]:not([data-closing]){
     animation:blockxy-page-reveal 650ms cubic-bezier(.42,0,.35,1) backwards;
+  }
+  :is(.menu-dialog,.settings-dialog)[data-closing]::backdrop{
+    animation:blockxy-backdrop-conceal 650ms cubic-bezier(.65,0,.58,1) forwards;
   }
   body:not(.settings-reduced):not(.menu-static) :is(#profile-editor,#profile-detail-view):not([hidden]){
     animation:blockxy-section-rise 180ms ease-out both;
