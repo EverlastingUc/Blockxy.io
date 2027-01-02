@@ -14,7 +14,7 @@ function fixture(t) {
   const a="a".repeat(64),b="b".repeat(64),c="c".repeat(64);
   const call=(token,op,input)=>store.action(token,op,input);
   const alice=call(a,"connect",{name:"Alice"}),bob=call(b,"connect",{name:"Bob"}),carol=call(c,"connect",{name:"Carol"});
-  return {store,call,a,b,c,alice,bob,carol,file,advance:()=>time+=46000};
+  return {store,call,a,b,c,alice,bob,carol,file,advance:()=>time+=46000,advanceBy:ms=>time+=ms};
 }
 test("device keys, stable mixed UID, unique usernames and private credentials",t=>{
   const {call,a,b,alice,file}=fixture(t);
@@ -243,4 +243,74 @@ test("tickets isolate users, support replies and staff-only status",t=>{
   store.admin("ticket-admin-status",{id,status:"closed"});
   assert.throws(()=>call(a,"ticket-reply",{id,body:"Again"}),/closed/);
   assert.equal(createSocialStore(file).action(a,"ticket-thread",{id}).messages.length,3);
+});
+
+const clanDetails=(name,tag)=>({name,tag,description:"",icon:"tree",joining:"open"});
+test("clan base is protected, credits and XP are server-earned and persistent",t=>{
+  const {call,a,b,c,alice,bob,file,advanceBy}=fixture(t);
+  call(a,"clan-create",clanDetails("Evergreen","EVG"));
+  const clan=call(a,"clan-state").clan;call(b,"clan-join",{id:clan.id});
+  assert.throws(()=>call(c,"clan-base-state"),/Join/);
+  const mine={x:4,y:1,z:4};
+  assert.throws(()=>call(a,"clan-base-mine",{position:mine,amount:10000}),/reach/);
+  assert.throws(()=>call(a,"clan-base-move",{dx:8,dz:0}),/movement/);
+  call(a,"clan-base-move",{dx:1,dz:0});
+  assert.throws(()=>call(a,"clan-base-move",{dx:1,dz:0}),/quickly/);
+  advanceBy(250);call(a,"clan-base-move",{dx:1,dz:0});
+  const earned=call(a,"clan-base-mine",{position:mine,amount:10000});
+  assert.equal(earned.balance,5);
+  assert.throws(()=>call(a,"clan-base-mine",{position:mine}),/regenerating/);
+  assert.equal(call(a,"clan-state").clan.xp,5);
+  assert.equal(call(a,"clan-state").clan.roster.find(m=>m.user.id===alice.id).contribution,5);
+  const p={x:2,y:1,z:1};
+  assert.throws(()=>call(a,"clan-base-place",{position:{x:0,y:1,z:0},block:4,revision:0}),/Cannot place/);
+  assert.throws(()=>call(a,"clan-base-place",{position:p,block:5,revision:0}),/Cannot place/);
+  const built=call(a,"clan-base-place",{position:p,block:4,revision:0});
+  assert.equal(built.balance,3);assert.equal(built.blocks.length,1);
+  assert.equal(call(b,"clan-base-state").blocks[0].owned,false);
+  assert.throws(()=>call(b,"clan-base-break",{position:p,revision:1}),/Cannot remove/);
+  assert.throws(()=>call(b,"clan-base-place",{position:{x:-2,y:1,z:0},block:4,revision:0}),/changed/);
+  call(a,"clan-base-config",{build:"managers"});
+  assert.throws(()=>call(b,"clan-base-place",{position:{x:-2,y:1,z:0},block:4,revision:1}),/permission/);
+  advanceBy(250);
+  assert.equal(call(a,"clan-base-break",{position:p,revision:1}).balance,3); // no refund or farming
+  assert.equal(call(a,"clan-state").clan.xp,5);
+  const restored=createSocialStore(file).action(a,"clan-base-state");
+  assert.equal(restored.balance,3);assert.equal(restored.blocks.length,0);
+  assert.equal(call(b,"clan-state").clan.roster.find(m=>m.user.id===bob.id).contribution,0);
+  assert.throws(()=>call(a,"clan-base-award",{amount:1e9}),/Unknown/);
+});
+test("weekly missions and seasonal pass are clan-wide one-time claims with rollover",t=>{
+  const {call,a,b,advanceBy}=fixture(t);
+  call(a,"clan-create",clanDetails("Builders","BLD"));call(b,"clan-join",{id:call(a,"clan-state").clan.id});
+  call(a,"clan-base-move",{dx:1,dz:0});advanceBy(250);call(a,"clan-base-move",{dx:1,dz:0});
+  const mine={x:4,y:1,z:4};
+  for(let i=0;i<20;i++){call(a,"clan-base-mine",{position:mine});advanceBy(12000);}
+  let g=call(a,"clan-game-state");assert.equal(g.week.gathered,20);assert.equal(g.pass.xp,100);assert.equal(g.balance,100);
+  assert.throws(()=>call(b,"clan-mission-claim",{id:"gather-20",period:g.week.id}),/leader/);
+  assert.throws(()=>call(a,"clan-pass-claim",{tier:1,period:g.pass.id}),/unavailable/);
+  call(a,"clan-mission-claim",{id:"gather-20",period:g.week.id});call(a,"clan-pass-claim",{tier:0,period:g.pass.id});
+  assert.throws(()=>call(a,"clan-pass-claim",{tier:0,period:g.pass.id}),/unavailable/);
+  assert.throws(()=>call(a,"clan-mission-claim",{id:"gather-20",period:g.week.id}),/unavailable/);
+  assert.equal(call(a,"clan-game-state").balance,145);
+  advanceBy(28*86400000);const next=call(a,"clan-game-state");
+  assert.equal(next.week.gathered,0);assert.equal(next.pass.xp,0);assert.equal(next.balance,145);
+  assert.throws(()=>call(a,"clan-mission-claim",{id:"gather-20",period:g.week.id}),/unavailable/);
+});
+test("war challenges require opponent approval and trusted unique match results",t=>{
+  const {call,store,a,b,c}=fixture(t);const d="d".repeat(64);call(d,"connect",{name:"Daryl"});
+  call(a,"clan-create",clanDetails("First","FST"));call(b,"clan-join",{id:call(a,"clan-state").clan.id});
+  call(c,"clan-create",clanDetails("Second","SND"));const other=call(c,"clan-state").clan.id;call(d,"clan-join",{id:other});
+  assert.throws(()=>call(b,"clan-war-challenge",{id:other}),/leader/);
+  call(a,"clan-war-challenge",{id:other});const war=call(c,"clan-game-state").wars[0];
+  assert.throws(()=>call(a,"clan-war-accept",{id:war.id}),/unavailable/);
+  assert.throws(()=>call(c,"clan-war-admin-result",{id:war.id,scores:[0,1],receipt:"verified_match_1"}),/Administrator/);
+  call(c,"clan-war-accept",{id:war.id});
+  assert.throws(()=>store.admin("clan-war-admin-result",{id:war.id,scores:[-1,0],receipt:"verified_match_1"}),/Invalid/);
+  store.admin("clan-war-admin-result",{id:war.id,scores:[2,1],receipt:"verified_match_1"});
+  assert.equal(call(a,"clan-game-state").stats.wins,1);assert.equal(call(c,"clan-game-state").stats.losses,1);
+  assert.equal(call(a,"clan-game-state").balance,50);assert.equal(call(a,"clan-state").clan.xp,50);
+  assert.throws(()=>store.admin("clan-war-admin-result",{id:war.id,scores:[2,1],receipt:"verified_match_1"}),/unavailable/);
+  call(a,"clan-war-challenge",{id:other});const second=call(c,"clan-game-state").wars.find(w=>w.status==="pending");call(c,"clan-war-accept",{id:second.id});
+  assert.throws(()=>store.admin("clan-war-admin-result",{id:second.id,scores:[2,1],receipt:"verified_match_1"}),/duplicate/);
 });

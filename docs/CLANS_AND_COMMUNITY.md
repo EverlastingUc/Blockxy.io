@@ -35,3 +35,16 @@ A Blockxy-specific execution environment is still required: isolated execution, 
 6. Staff support console, receipt messages, and verified extension runtime.
 
 The static website preview cannot host the local Node social service. Start `npm run social` and `npm run dev` for local end-to-end use; connect a saved profile via Friends first. No fake players, XP, rewards or war results are generated.
+
+## Integrated local clan gameplay
+
+The Clan Base is now a separate playable first-person scene, not a restored public Voxel World mode. It uses the existing voxel registry, VoxelWorld data model and block targeting. A bounded instanced renderer is loaded only on entry and disposed on exit. Drag the view to look, use WASD or the movement buttons, and F/E/R to gather/place/remove. The local service validates tile movement, reach, block obstruction, placement adjacency, ownership, building permissions, stale edit revisions and the balance. Movement currently uses server-authoritative cardinal steps with one-block step-up/down, not the continuous player controller. There is no multiplayer avatar replication yet; members share the persisted base and see accepted changes on refresh/poll.
+
+Provisional game design (no real-money connection):
+- The 17 × 17 plot has a protected spawn, a ground plane, a 12-block height limit and a maximum of 512 player-built blocks.
+- Four fixed regenerating resource nodes provide 5 clan credits, 5 clan XP and 5 member contribution XP for each successful gather. A node regenerates after 12 seconds. The per-account cooldown is 3 seconds and the daily cap is 100 gatherings, across clan changes. Resource nodes and ground cannot be removed.
+- Clan bank credits are shared and ledger-backed. Placement costs 2–4 credits depending on the existing block type. Removal refunds nothing and grants no XP; members can remove their own placed blocks, managers can remove others. Managers can restrict building to managers. No client-supplied amount or score is accepted.
+- The weekly mission thresholds are 20, 60 and 150 resource gatherings. The free 28-day clan pass uses 50, 150, 350 and 700 seasonal XP thresholds. Leaders/co-leaders claim each earned clan-wide reward once; credits are credited atomically. Lifetime progression and the bank survive rollover. Unclaimed rewards expire at the UTC period boundary.
+- Clan leaderboard separates XP, resource gathering and verified war wins. War challenges need two members per clan, opponent approval, one active challenge per clan and a 24-hour pending expiry. An accepted challenge awaits a real multiplayer match. A server-only result endpoint requires a unique verified match receipt and two bounded scores. MVP rewards: 50 clan XP and 50 credits for a verified win, 10 clan XP for a draw. The client cannot submit results. Staff can cancel an accepted war. The actual combat/match server, matchmaking, live roster and matchmaking anti-cheat are not yet implemented.
+
+The local JSON store is transactional for this single service process, not a production multiplayer database. Production hosting, durable shared infrastructure, rate limiting by authenticated identity, moderation, continuous physics synchronization and real war match integration remain deployment/gameplay work. The static preview cannot run the Node API.

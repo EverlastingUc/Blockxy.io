@@ -1,14 +1,15 @@
 import "./clan-panel.css";
 type Api=<T>(op:string,input?:object)=>Promise<T>;
 type User={id:string;name:string};
-type Summary={id:string;name:string;tag:string;description:string;icon:string;joining:string;members:number;xp:number;level:number;requested?:boolean};
+type Summary={id:string;name:string;tag:string;description:string;icon:string;joining:string;members:number;xp:number;level:number;wins:number;gathered:number;requested?:boolean};
 type Role={id:string;name:string};
 type Channel={id:string;name:string;view:string[];send:string[];writable:boolean;messages:{id:string;from:string;sender:User;body:string;at:number}[]};
 type Clan=Summary&{rules:string;role:string;roles:Role[];roster:{user:User;role:string;roles:string[];contribution:number}[];channels:Channel[];requests:User[];invites:User[]};
+type GameState={balance:number;ledger:{id:string;amount:number;reason:string;at:number}[];week:{id:number;ends:number;gathered:number;claimed:string[];missions:{id:string;label:string;goal:number;credits:number}[]};pass:{id:number;ends:number;xp:number;claimed:number[];tiers:{goal:number;credits:number}[]};stats:{gathered:number;wins:number;losses:number;draws:number};wars:{id:string;clans:string[];names:string[];status:string;created:number;expires:number;scores?:number[]}[];build:string;leaderboard:{id:string;name:string;tag:string;xp:number;wins:number;gathered:number}[]};
 type State={clan:Clan|null;directory:Summary[];invitations:Summary[];leaderboard:Summary[];icons:string[]};
 const glyphs:Record<string,string>={shield:"⬟",mountain:"▲",star:"★",tree:"♠",flame:"◆",wave:"≈"};
 export function mountClans(root:HTMLElement,api:Api,connect:()=>void){
-  let rev=0,tab="Overview",channelId="";
+  let rev=0,tab="Overview",channelId="",ranking:"xp"|"wins"|"gathered"="xp",disposeBase:(()=>void)|undefined;
   const node=(tag:string,text="",className="")=>{const el=document.createElement(tag);el.textContent=text;el.className=className;return el;};
   const button=(label:string,onClick:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=onClick;return b;};
   const field=(label:string,value="",max=100,multi=false)=>{
@@ -18,14 +19,14 @@ export function mountClans(root:HTMLElement,api:Api,connect:()=>void){
     const wrap=node("label",label),input=document.createElement("select");for(const x of values){const opt=document.createElement("option");opt.value=x;opt.textContent=x;input.append(opt);}input.value=value;wrap.append(input);return {wrap,input};
   };
   async function open(){
-    const ticket=++rev;root.replaceChildren();root.className="clan-panel";const status=node("p","Loading…","clan-status");status.role="status";root.append(status);
+    disposeBase?.();disposeBase=undefined;const ticket=++rev;root.replaceChildren();root.className="clan-panel";const status=node("p","Loading…","clan-status");status.role="status";root.append(status);
     let busy=false;
     const act=async(op:string,payload:object={})=>{if(busy||ticket!==rev)return;busy=true;try{await api(op,payload);if(ticket===rev)void open();}catch(e){if(ticket===rev)status.textContent=e instanceof Error?e.message:"Request failed.";}finally{busy=false;}};
     try{
       const state=await api<State>("clan-state");if(ticket!==rev)return;status.textContent="";
       const clan=state.clan,manager=clan&&["leader","co-leader"].includes(clan.role);
       const grid=node("div","","clan-grid"),rail=node("nav","","clan-rail"),main=node("section","","clan-main");root.append(grid);grid.append(rail,main);
-      const tabs=clan?["Overview","Channels","Members","Settings","Leaderboard","Progression"]:["Discover","Create","Invitations","Leaderboard"];
+      const tabs=clan?["Overview","Channels","Members","Settings","Leaderboard","Progression","Missions","Clan Pass","Bank","Clan Base","Wars"]:["Discover","Create","Invitations","Leaderboard"];
       if(!tabs.includes(tab))tab=tabs[0];
       for(const name of tabs){const b=button(name,()=>{tab=name;void open();});b.setAttribute("aria-pressed",String(name===tab));rail.append(b);}
       const card=(heading:string)=>{const el=node("article","","clan-card");el.append(node("h3",heading));main.append(el);return el;};
@@ -49,16 +50,44 @@ export function mountClans(root:HTMLElement,api:Api,connect:()=>void){
         function draw(){for(const el of Array.from(main.querySelectorAll(".clan-card")))el.remove();const filtered=list.filter(c=>(c.name+" "+c.tag).toLowerCase().includes(search.input.value.toLowerCase()));results.textContent=filtered.length?"":"No clans found.";for(const c of filtered)clanRow(c,tab==="Invitations");}
         search.input.oninput=draw;draw();return;
       }
-      if(tab==="Leaderboard"){const box=card("Clan XP");for(const [i,c] of state.leaderboard.entries())box.append(node("p",(i+1)+". ["+c.tag+"] "+c.name+" · "+c.xp+" XP"));if(!state.leaderboard.length)box.append(node("p","No clans yet."));return;}
+      if(tab==="Leaderboard"){const box=card("Clan leaderboard"),sort=select("Rank by",["xp","wins","gathered"],ranking);sort.input.onchange=()=>{ranking=sort.input.value as typeof ranking;void open();};box.append(sort.wrap);const ranked=[...state.leaderboard].sort((a,b)=>b[ranking]-a[ranking]||a.name.localeCompare(b.name));for(const [i,c] of ranked.entries())box.append(node("p",(i+1)+". ["+c.tag+"] "+c.name+" · "+c[ranking]+(ranking==="xp"?" XP":ranking==="wins"?" wins":" resources")));if(!ranked.length)box.append(node("p","No clans yet."));return;}
       if(!clan)return;
       if(tab==="Overview"){
         const box=card("["+clan.tag+"] "+clan.name);box.append(node("span",glyphs[clan.icon]??"","clan-emblem"),node("p",clan.description),node("p","Level "+clan.level+" · "+clan.xp+" XP · "+clan.members+" / 50 members"),node("p","Your role: "+clan.role));
         const rules=card("Rules");rules.append(node("p",clan.rules||"No rules set."));
         box.append(button("Leave clan",()=>{if(confirm("Leave this clan? The final member removes the clan."))void act("clan-leave");}));return;
       }
-      if(tab==="Progression"){
-        const contrib=card("Member contribution");for(const m of [...clan.roster].sort((a,b)=>b.contribution-a.contribution))contrib.append(node("p",m.user.name+" · "+m.contribution+" XP"));
-        for(const name of ["Clan Pass","Rewards","Missions","Wars","Clan Base"]){card(name).append(node("p","Not available until gameplay systems are connected."));}return;
+      if(tab==="Clan Base"){
+        const box=card("Clan Base");
+        const module=await import("./clan-base");if(ticket!==rev)return;disposeBase=module.mountClanBase(box,api);return;
+      }
+      if(["Progression","Missions","Clan Pass","Bank","Wars"].includes(tab)){
+        const game=await api<GameState>("clan-game-state");if(ticket!==rev)return;
+        const progress=(value:number,max:number)=>{const meter=document.createElement("progress");meter.className="clan-progress-meter";meter.max=max;meter.value=Math.min(value,max);meter.setAttribute("aria-label",value+" of "+max);return meter;};
+        if(tab==="Progression"){
+          const box=card("Clan progression");box.append(node("p","Level "+clan.level+" · "+clan.xp+" XP"),node("p",game.stats.gathered+" resources gathered · "+game.stats.wins+" war wins"));
+          const contrib=card("Member contribution");for(const m of [...clan.roster].sort((a,b)=>b.contribution-a.contribution))contrib.append(node("p",m.user.name+" · "+m.contribution+" XP"));return;
+        }
+        if(tab==="Missions"){
+          const box=card("Weekly missions");box.append(node("small","Resets "+new Date(game.week.ends).toLocaleString()));
+          for(const mission of game.week.missions){const row=card(mission.label);row.append(progress(game.week.gathered,mission.goal),node("p",Math.min(game.week.gathered,mission.goal)+" / "+mission.goal+" · "+mission.credits+" clan credits"));
+            if(game.week.claimed.includes(mission.id))row.append(node("p","Claimed"));else if(manager&&game.week.gathered>=mission.goal)row.append(button("Claim",()=>void act("clan-mission-claim",{id:mission.id,period:game.week.id})));}return;
+        }
+        if(tab==="Clan Pass"){
+          const box=card("Clan Pass");box.append(node("p",game.pass.xp+" season XP"),node("small","Season ends "+new Date(game.pass.ends).toLocaleString()));
+          for(const [i,tier] of game.pass.tiers.entries()){const row=card("Tier "+(i+1));row.append(progress(game.pass.xp,tier.goal),node("p",tier.goal+" XP · "+tier.credits+" clan credits"));if(game.pass.claimed.includes(i))row.append(node("p","Claimed"));else if(manager&&game.pass.xp>=tier.goal)row.append(button("Claim",()=>void act("clan-pass-claim",{tier:i,period:game.pass.id})));}return;
+        }
+        if(tab==="Bank"){
+          const box=card("Clan bank");box.append(node("p",game.balance+" clan credits","clan-amount"));
+          if(manager){const setting=select("Who can build",["members","managers"],game.build);box.append(setting.wrap,button("Save permissions",()=>void act("clan-base-config",{build:setting.input.value})));}
+          const log=card("Transactions"),list=node("div","","clan-ledger");for(const entry of game.ledger)list.append(node("p",(entry.amount>0?"+":"")+entry.amount+" · "+entry.reason+" · "+new Date(entry.at).toLocaleString()));if(!game.ledger.length)list.append(node("p","No transactions yet."));log.append(list);return;
+        }
+        if(tab==="Wars"){
+          const record=card("War record");record.append(node("p",game.stats.wins+" wins · "+game.stats.losses+" losses · "+game.stats.draws+" draws"));
+          if(manager){const available=state.directory.filter(c=>c.members>=2);const box=card("Challenge a clan");const picker=document.createElement("select");picker.setAttribute("aria-label","Opponent clan");for(const c of available){const opt=document.createElement("option");opt.value=c.id;opt.textContent="["+c.tag+"] "+c.name;picker.append(opt);}const send=button("Challenge",()=>void act("clan-war-challenge",{id:picker.value}));send.disabled=!available.length||clan.members<2;box.append(picker,send);if(clan.members<2)box.append(node("p","At least two clan members are required."));}
+          for(const w of game.wars){const box=card(w.names.join(" vs "));box.append(node("p",w.status+(w.scores?" · "+w.scores.join(" : "):"")));if(w.status==="accepted")box.append(node("p","Awaiting a verified multiplayer match result."));if(w.status==="pending"&&manager){if(w.clans[1]===clan.id)box.append(button("Accept",()=>void act("clan-war-accept",{id:w.id})),button("Decline",()=>void act("clan-war-decline",{id:w.id})));else box.append(button("Cancel",()=>void act("clan-war-cancel",{id:w.id})));}}
+          if(!game.wars.length)record.append(node("p","No clan wars yet."));return;
+        }
       }
       if(tab==="Members"){
         if(manager){const box=card("Invite player"),query=field("Username or UID","",80);box.append(query.wrap,button("Invite",()=>{void (async()=>{try{const u=await api<User|null>("search",{query:query.input.value});if(!u)throw Error("Player unavailable.");await act("clan-invite",{target:u.id});}catch(e){status.textContent=String(e);}})();}));for(const r of clan.requests){box.append(node("p",r.name),button("Accept "+r.name,()=>void act("clan-accept",{target:r.id})),button("Decline "+r.name,()=>void act("clan-decline",{target:r.id})));}for(const i of clan.invites)box.append(node("p","Invited: "+i.name));}
@@ -82,5 +111,5 @@ export function mountClans(root:HTMLElement,api:Api,connect:()=>void){
       }
     }catch(e){if(ticket===rev){status.textContent=e instanceof Error?e.message:"Clan service unavailable.";root.append(button("Connect local profile",connect),button("Retry",()=>void open()));}}
   }
-  return {open(){tab="Overview";void open();},close(){rev++;}};
+  return {open(){tab="Overview";void open();},close(){rev++;disposeBase?.();disposeBase=undefined;}};
 }

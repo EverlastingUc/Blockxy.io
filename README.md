@@ -569,3 +569,7 @@ Hover feedback avoids moving positioned or draggable controls.
 Clans now have persistent identity, joining policies, membership, leader/co-leader controls, custom roles, text channels and per-channel permissions through the local social service. Clan level, XP leaderboard and contributions have read-only foundations; gameplay awards are not yet connected. Blockxymail has a folder rail, support tickets have private threads and staff API actions, and the extension page has a local source library without arbitrary code execution.
 
 See [Clan, mail, support and extensions](docs/CLANS_AND_COMMUNITY.md) for current scope, limits, local testing and the remaining gameplay dependencies.
+
+### Clan gameplay
+
+A separate, bounded first-person clan base now connects the local social service to a shared credit bank, server-validated gathering and block edits, XP/member contribution, weekly missions, seasonal clan pass and clan war challenge lifecycle. Wars await a trusted multiplayer result rather than accepting client scores. See [Clan gameplay details](docs/CLANS_AND_COMMUNITY.md#integrated-local-clan-gameplay) for provisional balance values and deployment limits.

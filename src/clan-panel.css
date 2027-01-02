@@ -20,3 +20,13 @@
 .clan-status:empty{display:none}
 body.theme-dark .clan-card{background:#253c50;border-color:#52758a;color:#e5f3fa}
 @media(max-width:640px){.clan-grid{grid-template-columns:1fr}.clan-rail{position:static;display:flex;flex-wrap:wrap}.clan-rail button{flex:1}}
+.clan-base-view{position:relative;width:100%;height:clamp(220px,46vh,480px);overflow:hidden;border:1px solid #526b76;border-radius:8px;background:#a5d9ed}
+.clan-base-view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+.clan-base-view canvas:active{cursor:grabbing}
+.clan-base-crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;color:white;text-shadow:0 1px 3px #233d48;pointer-events:none}
+.clan-base-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.clan-base-controls select{flex:1;min-width:130px}
+.clan-base-target{min-height:1.4em}
+.clan-progress-meter{width:100%;height:10px;accent-color:#258c79}
+.clan-amount{font-size:1.5rem;font-weight:800}
+.clan-ledger{max-height:250px;overflow:auto;display:grid;gap:7px}

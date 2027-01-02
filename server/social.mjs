@@ -1,3 +1,4 @@
+import {clanGameAction,clanGameAdmin} from "./clan-game.mjs";
 import {ticketAction,ticketAdmin} from "./tickets.mjs";
 import {clanAction} from "./clans.mjs";
 import {bioValid} from "../src/profile-markdown.mjs";
@@ -88,6 +89,8 @@ export function createSocialStore(file, now = Date.now) {
     if (!me) fail("Connect your local profile first.", 401);
     if (op === "state") return snapshot(me);
     if(typeof op==="string"&&op.startsWith("ticket-")){if(op.startsWith("ticket-admin-"))fail("Administrator required.",403);return ticketAction({db,mutate,me,op,input,now});}
+    if(typeof op==="string"&&op.startsWith("clan-war-admin-"))fail("Administrator required.",403);
+    if(typeof op==="string"&&(/^clan-(base|game|mission|pass|war)-/.test(op)))return clanGameAction({db,mutate,me,op,input,now});
     if(typeof op==="string"&&op.startsWith("clan-"))return clanAction({db,mutate,me,op,input,now,publicUser,blocked});
     if(op==="profile-visitors"){
       return (db.visits??[]).filter(v=>v.owner===me.id&&!blocked(db,me.id,v.viewer)&&userFor(db,v.viewer))
@@ -190,7 +193,7 @@ export function createSocialStore(file, now = Date.now) {
       return n.id;
     });
   }
-  return {action,publish,admin:(op,input)=>op.startsWith("ticket-admin-")?ticketAdmin({db,mutate,op,input,now}):communityAdmin({db,mutate,op,input})};
+  return {action,publish,admin:(op,input)=>op.startsWith("clan-war-admin-")?clanGameAdmin({mutate,op,input,now}):op.startsWith("ticket-admin-")?ticketAdmin({db,mutate,op,input,now}):communityAdmin({db,mutate,op,input})};
 }
 export function adminAllowed(supplied, expected) {
   return typeof expected==="string" && expected.length>=32 && typeof supplied==="string" &&

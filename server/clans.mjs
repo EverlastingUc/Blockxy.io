@@ -7,7 +7,7 @@ const joins=["open","request","invite"];
 const roles=["leader","co-leader","member"];
 const id=()=>randomUUID();
 const level=xp=>1+Math.floor(Math.sqrt(xp/1000));
-const summary=c=>({id:c.id,name:c.name,tag:c.tag,description:c.description,icon:c.icon,joining:c.joining,members:c.members.length,xp:c.xp,level:level(c.xp)});
+const summary=c=>({id:c.id,name:c.name,tag:c.tag,description:c.description,icon:c.icon,joining:c.joining,members:c.members.length,xp:c.xp,level:level(c.xp),wins:c.game?.wins??0,gathered:c.game?.lifetime??0});
 const manager=m=>m&&["leader","co-leader"].includes(m.role);
 const channelVisible=(ch,m)=>manager(m)||ch.view.includes(m.role)||m.roles.some(r=>ch.view.includes(r));
 const channelWritable=(ch,m)=>manager(m)||ch.send.includes(m.role)||m.roles.some(r=>ch.send.includes(r));
@@ -64,7 +64,7 @@ export function clanAction({db,mutate,me,op,input,now,publicUser,blocked}){
         if(op==="clan-accept")join(c,input.target);else c.requests=c.requests.filter(p=>p!==input.target);break;
       case "clan-leave":
         requireClan();if(m.role==="leader"&&c.members.length>1)fail("Transfer leadership before leaving.",409);
-        if(c.members.length===1)d.clans=d.clans.filter(x=>x!==c);else c.members=c.members.filter(p=>p!==m);break;
+        if(c.members.length===1){d.clans=d.clans.filter(x=>x!==c);for(const w of d.clanWars??[])if(w.clans.includes(c.id)&&["pending","accepted"].includes(w.status)){w.status="cancelled";w.updated=now();}}else c.members=c.members.filter(p=>p!==m);break;
       case "clan-member-role":case "clan-transfer":case "clan-kick":{
         requireManager();const target=c.members.find(p=>p.user===input.target);
         if(!target||target===m||target.role==="leader")fail("Member unavailable.",404);
